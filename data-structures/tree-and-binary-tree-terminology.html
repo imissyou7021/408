@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研408数据结构：树与二叉树“奇怪名称”全图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比极简卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 节点脉冲光环 */
+        @keyframes pulse-ring {
+            0%, 100% { transform: scale(1); opacity: 0.42; }
+            50% { transform: scale(1.24); opacity: 0.10; }
+        }
+        .node-pulse {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pulse-ring 1.5s ease-in-out infinite;
+        }
+
+        /* 线索虚线流动动画 */
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -20;
+            }
+        }
+        .thread-flow {
+            stroke-dasharray: 4 4;
+            animation: dash-flow 0.85s linear infinite;
+        }
+
+        /* 可点击 SVG 元素交互 feedback */
+        .svg-tap {
+            cursor: pointer;
+            transition: transform 0.14s ease, opacity 0.14s ease;
+        }
+        .svg-tap:active {
+            transform: scale(0.93);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 右上角步骤状态胶囊 + 3 个主胶囊 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block shrink-0"></span>
+                    <h1 class="text-[13.5px] font-black text-slate-900 tracking-tight truncate">树与二叉树“奇怪名称”全图解</h1>
+                </div>
+                <span id="header-badge" class="font-mono-code text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1">
+                    黑话 1/5
+                </span>
+            </div>
+
+            <!-- 3 个主胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    1. 树家族基础黑话
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. 4种特殊二叉树
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. 变形动画与自测
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 树家族基础黑话图谱 ==================== -->
+        <section id="view-tab-1" class="my-auto py-1 flex-1 flex flex-col justify-between gap-1.5">
+
+            <!-- 5 组基础黑话快捷胶囊 -->
+            <div class="grid grid-cols-5 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[9.5px] font-bold">
+                <button id="t1-sub-0" onclick="setSub1(0)" class="py-1.5 px-0.5 rounded-xl bg-white text-blue-600 shadow-2xs transition-all truncate">
+                    ① 度数
+                </button>
+                <button id="t1-sub-1" onclick="setSub1(1)" class="py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate">
+                    ② 分支/叶
+                </button>
+                <button id="t1-sub-2" onclick="setSub1(2)" class="py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate">
+                    ③ 深与高
+                </button>
+                <button id="t1-sub-3" onclick="setSub1(3)" class="py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate">
+                    ④ 亲戚链
+                </button>
+                <button id="t1-sub-4" onclick="setSub1(4)" class="py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate">
+                    ⑤ 有序/林
+                </button>
+            </div>
+
+            <!-- 顶部实时数据指标卡 -->
+            <div id="t1-stat-card" class="card-pure rounded-2xl px-2.5 py-1.5 bg-slate-50/75 text-[10.5px]">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 4层高、9个节点的标准一般树 SVG 舞台 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between relative min-h-[224px]">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span id="t1-svg-title" class="text-slate-900">👆 点击任意节点（A~I）看它的各项指标</span>
+                    <span id="t1-svg-pill" class="font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                        树的度 = 3
+                    </span>
+                </div>
+
+                <div class="w-full h-[196px] my-auto select-none">
+                    <svg id="t1-svg" viewBox="0 0 360 196" class="w-full h-full overflow-visible">
+                        <g id="t1-svg-layer"></g>
+                    </svg>
+                </div>
+
+                <!-- 家族生活类比条 -->
+                <div id="t1-analogy-strip" class="bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1 text-[10.5px] text-amber-950 font-medium leading-snug">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: 4种特殊二叉树辨析 ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 4 种特殊二叉树切换胶囊 -->
+            <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[9.5px] font-bold">
+                <button id="t2-sub-0" onclick="setSub2(0)" class="py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all leading-tight">
+                    <div>① 满二叉树</div>
+                    <div class="text-[8.5px] opacity-80">全员塞满</div>
+                </button>
+                <button id="t2-sub-1" onclick="setSub2(1)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>② 完全二叉树</div>
+                    <div class="text-[8.5px] opacity-80">按序排队</div>
+                </button>
+                <button id="t2-sub-2" onclick="setSub2(2)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>③ 二叉排序树</div>
+                    <div class="text-[8.5px] opacity-80">左&lt;根&lt;右</div>
+                </button>
+                <button id="t2-sub-3" onclick="setSub2(3)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>④ 平衡二叉树</div>
+                    <div class="text-[8.5px] opacity-80">|BF| ≤ 1</div>
+                </button>
+            </div>
+
+            <!-- 互动控制/实验条 -->
+            <div id="t2-ctrl-card" class="card-pure rounded-2xl px-2.5 py-1.5 bg-slate-50/75 text-[10.5px]">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- SVG 二叉树舞台 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between relative min-h-[205px]">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span id="t2-svg-title" class="text-slate-900">满二叉树（h=3, 共 7 个节点）</span>
+                    <span id="t2-svg-pill" class="font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        n = 2ʰ - 1 = 7
+                    </span>
+                </div>
+
+                <div class="w-full h-[182px] my-auto select-none">
+                    <svg id="t2-svg" viewBox="0 0 360 182" class="w-full h-full overflow-visible">
+                        <g id="t2-svg-layer"></g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 408 必考性质公式速算条 -->
+            <div id="t2-formula-card" class="card-pure rounded-2xl px-2.5 py-1.5 bg-blue-50/70 border-blue-200 font-mono-code text-[10px] text-blue-950">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 左孩子右兄弟变形动画 & 线索二叉树 + 4题自测 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 上半区：变形魔法 & 线索二叉树切换 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-1 mb-1">
+                    <div class="flex gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[9.5px] font-black">
+                        <button id="t3-mode-morph" onclick="setT3Mode('morph')" class="px-2 py-1 rounded-lg bg-white text-blue-600 shadow-2xs transition-all">
+                            🪄 树/森林变二叉树(3步)
+                        </button>
+                        <button id="t3-mode-thread" onclick="setT3Mode('thread')" class="px-2 py-1 rounded-lg text-slate-600 transition-all">
+                            🧵 线索二叉树(废物利用)
+                        </button>
+                    </div>
+                    <span id="t3-top-badge" class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                        初始：普通树
+                    </span>
+                </div>
+
+                <!-- 变形步骤快捷胶囊（仅 morph 模式显示） -->
+                <div id="t3-morph-pills" class="grid grid-cols-4 gap-1 text-[9px] font-bold mb-1">
+                    <button id="m-step-0" onclick="setMorphStep(0)" class="py-1 rounded-lg bg-slate-800 text-white">0.原普通树</button>
+                    <button id="m-step-1" onclick="setMorphStep(1)" class="py-1 rounded-lg bg-slate-100 text-slate-600">1.兄弟牵手</button>
+                    <button id="m-step-2" onclick="setMorphStep(2)" class="py-1 rounded-lg bg-slate-100 text-slate-600">2.砍偏房线</button>
+                    <button id="m-step-3" onclick="setMorphStep(3)" class="py-1 rounded-lg bg-slate-100 text-slate-600">3.顺转45°</button>
+                </div>
+
+                <!-- SVG 动画舞台 -->
+                <div class="w-full h-[142px] my-auto select-none">
+                    <svg id="t3-svg" viewBox="0 0 360 142" class="w-full h-full overflow-visible">
+                        <defs>
+                            <marker id="t3-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+                            </marker>
+                            <marker id="t3-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706" />
+                            </marker>
+                        </defs>
+                        <g id="t3-svg-layer"></g>
+                    </svg>
+                </div>
+
+                <div id="t3-sub-tip" class="bg-slate-50 border border-slate-200/80 rounded-xl px-2 py-1 text-[9.5px] font-bold text-slate-700 leading-tight">
+                    口诀：<strong>左指针指长子，右指针指亲弟弟</strong>（凡是转换后的二叉树，根节点一定没有右子树！）
+                </div>
+            </div>
+
+            <!-- 下半区：4 道精选 408 树概念易错选择题 -->
+            <div class="card-pure rounded-2xl p-2 bg-amber-50/45 border-amber-200">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10.5px] font-black text-amber-900">⚡ 408 树概念防坑自测 (<span id="q3-num">1</span>/4)</span>
+                    <button onclick="nextQuiz()" class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white active:scale-95">
+                        下一题 ↻
+                    </button>
+                </div>
+                <div id="q3-question" class="text-[10.5px] font-black text-slate-900 mb-1.5 leading-snug">
+                    1. 已知一棵完全二叉树共有 699 个节点，则该二叉树中的叶子节点个数为（ ）。
+                </div>
+                <div id="q3-options" class="grid grid-cols-2 gap-1 text-[9.5px] font-bold">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态白话解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-blue-700">① 结点的度 vs 树的度：有几个亲儿子 vs 全家族最多孩子数</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">STEP 1/5</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    树里的“度”和图不一样，<strong>只往下数亲儿子，不算头顶的爸妈</strong>！全树所有节点里孩子最多的那个数，就是<strong>树的度</strong>。
+                </p>
+            </div>
+
+            <!-- 单手拇指步进按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button onclick="resetCurrent()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (2/5) →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * Tab 1 标准 4 层高、9 个节点的一般树数据集
+         * A(根, 3孩子: B,C,D) -> B(2孩子: E,F), C(0孩子), D(1孩子: G) -> E(2孩子: H,I), F(0), G(0) -> H(0), I(0)
+         */
+        const TREE9 = [
+            { id: 'A', x: 180, y: 26,  parent: null, children: ['B', 'C', 'D'], depth: 1, height: 4, orderIdx: 1 },
+            { id: 'B', x: 85,  y: 78,  parent: 'A',  children: ['E', 'F'],      depth: 2, height: 3, orderIdx: 1 },
+            { id: 'C', x: 180, y: 78,  parent: 'A',  children: [],              depth: 2, height: 1, orderIdx: 2 },
+            { id: 'D', x: 275, y: 78,  parent: 'A',  children: ['G'],           depth: 2, height: 2, orderIdx: 3 },
+            { id: 'E', x: 52,  y: 130, parent: 'B',  children: ['H', 'I'],      depth: 3, height: 2, orderIdx: 1 },
+            { id: 'F', x: 118, y: 130, parent: 'B',  children: [],              depth: 3, height: 1, orderIdx: 2 },
+            { id: 'G', x: 275, y: 130, parent: 'D',  children: [],              depth: 3, height: 1, orderIdx: 1 },
+            { id: 'H', x: 30,  y: 176, parent: 'E',  children: [],              depth: 4, height: 1, orderIdx: 1 },
+            { id: 'I', x: 76,  y: 176, parent: 'E',  children: [],              depth: 4, height: 1, orderIdx: 2 }
+        ];
+
+        const TREE9_EDGES = [
+            ['A', 'B'], ['A', 'C'], ['A', 'D'],
+            ['B', 'E'], ['B', 'F'], ['D', 'G'],
+            ['E', 'H'], ['E', 'I']
+        ];
+
+        // Tab 3 自测题库 (4道经典408防坑题)
+        const QUIZ_BANK = [
+            {
+                q: '1. 已知一棵完全二叉树共有 699 个节点，则该二叉树中的叶子节点个数为（ ）。',
+                opts: ['A. 349', 'B. 350', 'C. 255', 'D. 351'],
+                ans: 1,
+                tip: '秒杀公式：n = n₀ + n₁ + n₂，且 n₀ = n₂ + 1 → 2n₀ + n₁ - 1 = 699。因 699 为奇数，n₁ = 0，故 2n₀ = 700 → n₀ = 350！'
+            },
+            {
+                q: '2. 把一棵有 3 个根节点的【森林】转换成一棵【二叉树】后，该二叉树中根节点（ ）。',
+                opts: ['A. 只有左子树，无右子树', 'B. 只有右子树，无左子树', 'C. 既有左子树又有右子树', 'D. 既无左子树又无右子树'],
+                ans: 2,
+                tip: '防坑必考！单棵树转二叉树时根节点无右子树；但【森林】中第 2 棵、第 3 棵树的树根会变成第 1 棵树根的“右兄弟”（右子树）！'
+            },
+            {
+                q: '3. 在一棵有 n 个节点的【线索二叉树】中，利用空指针存放的线索总数一共有多少条？',
+                opts: ['A. n 条', 'B. n - 1 条', 'C. n + 1 条', 'D. 2n 条'],
+                ans: 2,
+                tip: '口诀：n 个节点共有 2n 个指针域，除了根节点外其余 n-1 个节点各占用了 1 条父指针，所以剩下 2n - (n-1) = n + 1 个空链域全部变线索！'
+            },
+            {
+                q: '4. 某节点在树中位于第 2 层（设根为第 1 层），且其下方最长分支到达第 4 层，则该节点的【深度】与【高度】分别是（ ）。',
+                opts: ['A. 深度2，高度2', 'B. 深度2，高度3', 'C. 深度3，高度3', 'D. 深度3，高度2'],
+                ans: 1,
+                tip: '向下看深度（从根第1层往下数到第2层 → 深度=2）；向上看高度（从最底第4层叶子算1往上数：第4层高1→第3层高2→第2层高3 → 高度=3）！'
+            }
+        ];
+
+        const state = {
+            tab: 1,
+            // Tab 1 状态
+            sub1: 0, // 0:度数, 1:分支/叶子, 2:深度vs高度, 3:亲戚链, 4:有序树vs森林
+            selNode1: 'B', // 默认高亮节点 B (度=2, 深度=2, 高度=3)
+            showForest: false, // sub1===4 时演示砍掉根A变3棵树森林
+
+            // Tab 2 状态
+            sub2: 0, // 0:满二叉树, 1:完全二叉树, 2:二叉排序树BST, 3:平衡二叉树AVL
+            cbtGapMode: false, // Tab 2 完全二叉树：false=合法完全二叉树(1..6), true=中间跳号(缺5号变非完全!)
+            avlUnbalanced: false, // Tab 2 平衡二叉树：false=平衡(|BF|<=1), true=左偏失衡(BF=2)
+
+            // Tab 3 状态
+            t3Mode: 'morph', // 'morph' | 'thread'
+            morphStep: 0, // 0:原普通树, 1:兄弟牵手, 2:砍偏房线, 3:顺转45°成二叉树
+            morphAnim: 0, // 0..1 平滑旋转插值
+            quizIdx: 0,
+            quizPicked: -1
+        };
+
+        function switchTab(t) {
+            state.tab = t;
+            render();
+        }
+
+        function setSub1(idx) {
+            state.sub1 = idx;
+            if (idx === 2 && state.selNode1 === 'C') state.selNode1 = 'B'; // 选个非叶非根节点更易对比深度和高度
+            if (idx === 3) state.selNode1 = 'E'; // 选 E 演示双亲B、兄弟F、堂兄弟G
+            render();
+        }
+
+        function selectNode1(id) {
+            state.selNode1 = id;
+            renderTab1();
+        }
+
+        function setSub2(idx) {
+            state.sub2 = idx;
+            render();
+        }
+
+        function setT3Mode(mode) {
+            state.t3Mode = mode;
+            render();
+        }
+
+        function setMorphStep(s) {
+            state.morphStep = s;
+            render();
+        }
+
+        function pickQuiz(idx) {
+            state.quizPicked = idx;
+            renderTab3();
+        }
+
+        function nextQuiz() {
+            state.quizIdx = (state.quizIdx + 1) % QUIZ_BANK.length;
+            state.quizPicked = -1;
+            renderTab3();
+        }
+
+        function resetCurrent() {
+            if (state.tab === 1) {
+                state.sub1 = 0;
+                state.selNode1 = 'B';
+                state.showForest = false;
+            } else if (state.tab === 2) {
+                state.sub2 = 0;
+                state.cbtGapMode = false;
+                state.avlUnbalanced = false;
+            } else {
+                state.t3Mode = 'morph';
+                state.morphStep = 0;
+                state.quizIdx = 0;
+                state.quizPicked = -1;
+            }
+            render();
+        }
+
+        function prevStep() {
+            if (state.tab === 1 && state.sub1 > 0) {
+                setSub1(state.sub1 - 1);
+            } else if (state.tab === 2 && state.sub2 > 0) {
+                setSub2(state.sub2 - 1);
+            } else if (state.tab === 3) {
+                if (state.t3Mode === 'thread') {
+                    state.t3Mode = 'morph';
+                    state.morphStep = 3;
+                    render();
+                } else if (state.morphStep > 0) {
+                    setMorphStep(state.morphStep - 1);
+                }
+            }
+        }
+
+        function nextStep() {
+            if (state.tab === 1 && state.sub1 < 4) {
+                setSub1(state.sub1 + 1);
+            } else if (state.tab === 2 && state.sub2 < 3) {
+                setSub2(state.sub2 + 1);
+            } else if (state.tab === 3) {
+                if (state.t3Mode === 'morph' && state.morphStep < 3) {
+                    setMorphStep(state.morphStep + 1);
+                } else if (state.t3Mode === 'morph' && state.morphStep === 3) {
+                    state.t3Mode = 'thread';
+                    render();
+                }
+            }
+        }
+
+        function render() {
+            // 1. 顶部 3 个主胶囊 Tab 样式
+            [1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                const view = document.getElementById(`view-tab-${i}`);
+                if (state.tab === i) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            const badge = document.getElementById('header-badge');
+            if (state.tab === 1) {
+                badge.textContent = `黑话 ${state.sub1 + 1}/5`;
+                renderTab1();
+            } else if (state.tab === 2) {
+                badge.textContent = `特殊树 ${state.sub2 + 1}/4`;
+                renderTab2();
+            } else {
+                badge.textContent = state.t3Mode === 'morph' ? `变形 ${state.morphStep}/3` : '线索二叉树';
+                renderTab3();
+            }
+        }
+
+        function updateBottomButtons(cur, max, nextText, doneText) {
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = cur === 0;
+            btnPrev.className = cur === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (cur === max) {
+                btnNext.disabled = true;
+                btnNext.textContent = doneText;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = nextText;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+        }
+
+        /**
+         * ==================== TAB 1：树家族基础黑话图谱 ====================
+         */
+        function renderTab1() {
+            [0, 1, 2, 3, 4].forEach(i => {
+                document.getElementById(`t1-sub-${i}`).className = state.sub1 === i
+                    ? 'py-1.5 px-0.5 rounded-xl bg-white text-blue-600 shadow-2xs transition-all truncate'
+                    : 'py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate';
+            });
+
+            const nextTexts = ['下一步 (2/5：分支与叶子) →', '下一步 (3/5：深度与高度) →', '下一步 (4/5：兄弟与堂兄弟) →', '下一步 (5/5：有序树与森林) →', ''];
+            updateBottomButtons(state.sub1, 4, nextTexts[state.sub1], '5组基础黑话全掌握 ✓');
+
+            const nodeMap = new Map(TREE9.map(n => [n.id, n]));
+            const sel = nodeMap.get(state.selNode1) || TREE9[1];
+            const statCard = document.getElementById('t1-stat-card');
+            const svgTitle = document.getElementById('t1-svg-title');
+            const svgPill = document.getElementById('t1-svg-pill');
+            const svgLayer = document.getElementById('t1-svg-layer');
+            const analogy = document.getElementById('t1-analogy-strip');
+
+            let svgHtml = '';
+
+            if (state.sub1 === 0) {
+                // ① 结点的度 vs 树的度
+                statCard.innerHTML = `
+                    <div class="flex items-center justify-between font-mono-code">
+                        <span>选中 <strong class="text-blue-700">${sel.id}</strong> 的度 = <strong class="text-blue-700 text-[12px]">${sel.children.length}</strong> 个直系孩子</span>
+                        <span class="px-2 py-0.2 rounded bg-amber-100 text-amber-900 font-black">树的度 = max = 3 (A有3娃)</span>
+                    </div>
+                `;
+                svgTitle.textContent = '👆 点任意节点（如 A、B、C），对比它的度与树的度';
+                svgPill.textContent = '全树最大度 = 3';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+
+                TREE9_EDGES.forEach(([u, v]) => {
+                    const p1 = nodeMap.get(u), p2 = nodeMap.get(v);
+                    const isChildEdge = u === sel.id;
+                    svgHtml += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${isChildEdge ? '#2563eb' : '#cbd5e1'}" stroke-width="${isChildEdge ? 3 : 1.7}" />`;
+                });
+
+                TREE9.forEach(n => {
+                    const isSel = n.id === sel.id;
+                    const isChild = sel.children.includes(n.id);
+                    const fill = isSel ? '#2563eb' : (isChild ? '#eff6ff' : '#ffffff');
+                    const stroke = isSel ? '#1d4ed8' : (isChild ? '#3b82f6' : (n.id === 'A' ? '#f59e0b' : '#94a3b8'));
+                    const txt = isSel ? '#ffffff' : '#0f172a';
+                    svgHtml += `
+                        <g class="svg-tap" onclick="selectNode1('${n.id}')">
+                            ${isSel ? `<circle cx="${n.x}" cy="${n.y}" r="19" fill="none" stroke="#2563eb" stroke-width="2" class="node-pulse" />` : ''}
+                            <circle cx="${n.x}" cy="${n.y}" r="15" fill="${fill}" stroke="${stroke}" stroke-width="2.2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="${txt}">${n.id}</text>
+                            <rect x="${n.x + 10}" y="${n.y - 16}" width="24" height="12" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="0.9" />
+                            <text x="${n.x + 22}" y="${n.y - 7.5}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="800" fill="#475569">度${n.children.length}</text>
+                        </g>
+                    `;
+                });
+
+                analogy.innerHTML = `👨‍👧‍👦 <strong>家族类比：</strong>结点的度 = <strong>你生了几个亲娃</strong>（不管爸妈也不管孙子）；树的度 = <strong>全家族最能生的那个人有几个娃</strong>！`;
+                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', 'STEP 1/5 · 度数', '① 结点的度 vs 树的度：只往下数亲儿子', '408 必考性质：树中<strong>所有节点的度数之和 = 总边数 = 总节点数 - 1</strong>（因为除了根节点，每个节点头上都顶着 1 条边）。');
+
+            } else if (state.sub1 === 1) {
+                // ② 分支结点 vs 叶子结点
+                statCard.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-blue-700">🔵 分支结点（非终端）：A, B, D, E（共 4 个）</span>
+                        <span class="font-bold text-emerald-700">🟢 叶子结点（度=0）：C, F, G, H, I（共 5 个）</span>
+                    </div>
+                `;
+                svgTitle.textContent = '有娃叫分支结点（蓝色），没娃光棍叫叶子结点（绿色）';
+                svgPill.textContent = '总节点 9 = 分支4 + 叶子5';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                TREE9_EDGES.forEach(([u, v]) => {
+                    const p1 = nodeMap.get(u), p2 = nodeMap.get(v);
+                    svgHtml += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#cbd5e1" stroke-width="1.8" />`;
+                });
+
+                TREE9.forEach(n => {
+                    const isLeaf = n.children.length === 0;
+                    const fill = isLeaf ? '#ecfdf5' : '#eff6ff';
+                    const stroke = isLeaf ? '#10b981' : '#2563eb';
+                    const txt = isLeaf ? '#065f46' : '#1d4ed8';
+                    const tag = isLeaf ? '叶' : '支';
+                    svgHtml += `
+                        <g class="svg-tap" onclick="selectNode1('${n.id}')">
+                            <circle cx="${n.x}" cy="${n.y}" r="15" fill="${fill}" stroke="${stroke}" stroke-width="2.2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="${txt}">${n.id}</text>
+                            <text x="${n.x + 19}" y="${n.y + 3}" font-size="8.5" font-weight="900" fill="${stroke}">${tag}</text>
+                        </g>
+                    `;
+                });
+
+                analogy.innerHTML = `🌿 <strong>大白话记忆：</strong>叶子结点 = <strong>绝后单身汉（度 = 0，终端结点）</strong>；分支结点 = <strong>有后代的家长（度 > 0，非终端结点）</strong>。`;
+                setExplain('bg-emerald-50/75 border-emerald-200', 'text-emerald-800', 'STEP 2/5 · 节点分类', '② 分支结点(非终端) vs 叶子结点(终端)', '做题看到“终端结点”千万别懵，它就是<strong>叶子结点（度为 0）</strong>的文言文说法！');
+
+            } else if (state.sub1 === 2) {
+                // ③ 深度 vs 高度（同屏对比！）
+                statCard.innerHTML = `
+                    <div class="flex items-center justify-between font-mono-code">
+                        <span>节点 <strong class="text-slate-900">${sel.id}</strong>：</span>
+                        <span class="text-blue-700 font-black">⬇️ 深度 = ${sel.depth} (从根往下)</span>
+                        <span class="text-rose-600 font-black">⬆️ 高度 = ${sel.height} (从叶往上)</span>
+                    </div>
+                `;
+                svgTitle.textContent = '👆 点任意节点（如 B 或 D），看深度和高度怎么相反数';
+                svgPill.textContent = '整棵树高度 = 深度 = 4';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200';
+
+                // 左侧标深度层数 1..4，右侧标参考层
+                [26, 78, 130, 176].forEach((yPos, idx) => {
+                    svgHtml += `<line x1="8" y1="${yPos}" x2="352" y2="${yPos}" stroke="#f1f5f9" stroke-width="1.2" stroke-dasharray="3 3" />`;
+                    svgHtml += `<text x="6" y="${yPos - 3}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="800" fill="#3b82f6">↓深${idx + 1}</text>`;
+                });
+
+                TREE9_EDGES.forEach(([u, v]) => {
+                    const p1 = nodeMap.get(u), p2 = nodeMap.get(v);
+                    svgHtml += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#cbd5e1" stroke-width="1.8" />`;
+                });
+
+                TREE9.forEach(n => {
+                    const isSel = n.id === sel.id;
+                    svgHtml += `
+                        <g class="svg-tap" onclick="selectNode1('${n.id}')">
+                            ${isSel ? `<circle cx="${n.x}" cy="${n.y}" r="19" fill="none" stroke="#e11d48" stroke-width="2" class="node-pulse" />` : ''}
+                            <circle cx="${n.x}" cy="${n.y}" r="15" fill="${isSel ? '#0f172a' : '#ffffff'}" stroke="${isSel ? '#0f172a' : '#64748b'}" stroke-width="2.2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="${isSel ? '#ffffff' : '#0f172a'}">${n.id}</text>
+                            ${isSel ? `
+                                <rect x="${n.x + 16}" y="${n.y - 13}" width="48" height="25" rx="6" fill="#fff1f2" stroke="#fb7185" stroke-width="1.2" />
+                                <text x="${n.x + 40}" y="${n.y - 2}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="900" fill="#1d4ed8">深:${n.depth}</text>
+                                <text x="${n.x + 40}" y="${n.y + 9}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="900" fill="#e11d48">高:${n.height}</text>
+                            ` : ''}
+                        </g>
+                    `;
+                });
+
+                analogy.innerHTML = `🏢 <strong>大楼类比：</strong><strong>深度 = 地下室层数</strong>（从地面 1 楼往下挖，越往下越深）；<strong>高度 = 楼层高度</strong>（从最底层地面 1 米往上量，越往上越高）！`;
+                setExplain('bg-rose-50/75 border-rose-200', 'text-rose-800', 'STEP 3/5 · 深度与高度', '③ 深度(从根往下数) vs 高度(从最深叶子往上数)', '注意看节点 <strong>D</strong>：它在第 2 层所以<strong>深度 = 2</strong>，但它下面只有 1 层叶子 G，所以<strong>高度 = 2</strong>（不是 3 哦，因为高是从自己往下的最长脚丫子算 1 往上数）！');
+
+            } else if (state.sub1 === 3) {
+                // ④ 双亲/孩子/兄弟/堂兄弟 与 祖先/子孙
+                const parentId = sel.parent;
+                const siblings = TREE9.filter(n => n.parent === parentId && n.id !== sel.id && parentId !== null).map(n => n.id);
+                const cousins = TREE9.filter(n => n.depth === sel.depth && n.parent !== parentId).map(n => n.id);
+
+                statCard.innerHTML = `
+                    <div class="flex items-center justify-between text-[10px]">
+                        <span>选中 <strong class="text-slate-900">${sel.id}</strong>：</span>
+                        <span class="text-purple-700 font-bold">双亲:${parentId || '无'}</span>
+                        <span class="text-emerald-700 font-bold">亲兄弟:${siblings.join(',') || '无'}</span>
+                        <span class="text-amber-700 font-bold">堂兄弟:${cousins.join(',') || '无'}</span>
+                    </div>
+                `;
+                svgTitle.textContent = '👆 点任意节点（如 E、F、G），分清亲兄弟与堂兄弟';
+                svgPill.textContent = '同层不同爸 = 堂兄弟';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+
+                TREE9_EDGES.forEach(([u, v]) => {
+                    const p1 = nodeMap.get(u), p2 = nodeMap.get(v);
+                    svgHtml += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#cbd5e1" stroke-width="1.8" />`;
+                });
+
+                TREE9.forEach(n => {
+                    const isSel = n.id === sel.id;
+                    const isParent = n.id === parentId;
+                    const isSib = siblings.includes(n.id);
+                    const isCousin = cousins.includes(n.id);
+
+                    let fill = '#ffffff', stroke = '#94a3b8', txt = '#0f172a', role = '';
+                    if (isSel) { fill = '#2563eb'; stroke = '#1d4ed8'; txt = '#ffffff'; role = '自己'; }
+                    else if (isParent) { fill = '#f3e8ff'; stroke = '#9333ea'; txt = '#6b21a8'; role = '双亲'; }
+                    else if (isSib) { fill = '#ecfdf5'; stroke = '#10b981'; txt = '#065f46'; role = '亲兄弟'; }
+                    else if (isCousin) { fill = '#fef3c7'; stroke = '#f59e0b'; txt = '#92400e'; role = '堂兄弟'; }
+
+                    svgHtml += `
+                        <g class="svg-tap" onclick="selectNode1('${n.id}')">
+                            <circle cx="${n.x}" cy="${n.y}" r="15" fill="${fill}" stroke="${stroke}" stroke-width="2.2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="${txt}">${n.id}</text>
+                            ${role ? `<text x="${n.x}" y="${n.y - 18}" text-anchor="middle" font-size="8.5" font-weight="900" fill="${stroke}">${role}</text>` : ''}
+                        </g>
+                    `;
+                });
+
+                analogy.innerHTML = `👨‍👩‍👧‍👦 <strong>家族类比：</strong><strong>亲兄弟</strong> = 同一个爸妈生出来的；<strong>堂兄弟</strong> = 辈分（层数）完全一样，但<strong>不是同一个爸妈</strong>（比如 E 的亲兄弟是 F，堂兄弟是 G）！`;
+                setExplain('bg-purple-50/75 border-purple-200', 'text-purple-900', 'STEP 4/5 · 亲属关系', '④ 双亲、亲兄弟、堂兄弟 与 祖先、子孙', '从根节点 A 一路走下来的整条路径上的所有老祖宗（如 A 和 B），全都是 E 的<strong>祖先</strong>；反过来 E 下面挂的所有后代都是 E 的<strong>子孙</strong>。');
+
+            } else {
+                // ⑤ 有序树 vs 无序树、森林
+                statCard.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-800">点击按钮砍掉树根 A，看 1 棵树如何变成森林：</span>
+                        <button onclick="state.showForest=!state.showForest;renderTab1()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${state.showForest ? 'bg-slate-800 text-white' : 'bg-emerald-600 text-white shadow-2xs'}">
+                            ${state.showForest ? '↺ 恢复树根 A' : '✂️ 砍掉树根 A 变森林'}
+                        </button>
+                    </div>
+                `;
+                svgTitle.textContent = state.showForest ? '森林 = m (m≥0) 棵互不相交的树（当前 m=3）' : '有序树：老大 B、老二 C、老三 D 左右顺序不能乱换';
+                svgPill.textContent = state.showForest ? '🌲 当前：3 棵树的森林' : '有序树 (长幼有序)';
+                svgPill.className = state.showForest
+                    ? 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : 'font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200';
+
+                if (state.showForest) {
+                    // 画出 3 棵独立子树虚线框
+                    svgHtml += `<rect x="14" y="56" width="124" height="136" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-dasharray="4 3" />`;
+                    svgHtml += `<text x="76" y="72" text-anchor="middle" font-size="8.5" font-weight="900" fill="#1d4ed8">第1棵树</text>`;
+
+                    svgHtml += `<rect x="150" y="56" width="60" height="54" rx="14" fill="#ecfdf5" stroke="#6ee7b7" stroke-dasharray="4 3" />`;
+                    svgHtml += `<text x="180" y="102" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">第2棵树</text>`;
+
+                    svgHtml += `<rect x="226" y="56" width="98" height="96" rx="14" fill="#fef3c7" stroke="#fcd34d" stroke-dasharray="4 3" />`;
+                    svgHtml += `<text x="275" y="146" text-anchor="middle" font-size="8.5" font-weight="900" fill="#b45309">第3棵树</text>`;
+                }
+
+                TREE9_EDGES.forEach(([u, v]) => {
+                    if (state.showForest && u === 'A') return;
+                    const p1 = nodeMap.get(u), p2 = nodeMap.get(v);
+                    svgHtml += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#64748b" stroke-width="2" />`;
+                });
+
+                TREE9.forEach(n => {
+                    if (state.showForest && n.id === 'A') return;
+                    const orderTag = (!state.showForest && n.parent === 'A') ? `老${n.orderIdx}` : '';
+                    svgHtml += `
+                        <g>
+                            <circle cx="${n.x}" cy="${n.y}" r="14.5" fill="#ffffff" stroke="#2563eb" stroke-width="2.2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#0f172a">${n.id}</text>
+                            ${orderTag ? `<text x="${n.x}" y="${n.y - 17}" text-anchor="middle" font-size="8.5" font-weight="900" fill="#d97706">${orderTag}</text>` : ''}
+                        </g>
+                    `;
+                });
+
+                analogy.innerHTML = `🌲 <strong>大白话记忆：</strong><strong>有序树</strong> = 排座位必须分老大、老二（左右互换算两棵不同的树，<strong>二叉树就是有序树</strong>）；<strong>森林</strong> = 砍掉树根后散落一地的几棵独立小树！`;
+                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', 'STEP 5/5 · 有序与森林', '⑤ 有序树 vs 无序树、森林（m ≥ 0 棵互不相交的树）', '考研小坑：空集（m=0）也算森林！砍掉任何一棵非空树的根节点，它立刻变成由各子树组成的森林。');
+            }
+
+            svgLayer.innerHTML = svgHtml;
+        }
+
+        /**
+         * ==================== TAB 2：4种特殊二叉树辨析 ====================
+         */
+        function renderTab2() {
+            [0, 1, 2, 3].forEach(i => {
+                document.getElementById(`t2-sub-${i}`).className = state.sub2 === i
+                    ? 'py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all leading-tight'
+                    : 'py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight';
+            });
+
+            const nextTexts = ['下一步 (2/4：完全二叉树) →', '下一步 (3/4：二叉排序树) →', '下一步 (4/4：平衡二叉树) →', ''];
+            updateBottomButtons(state.sub2, 3, nextTexts[state.sub2], '4种特殊二叉树全分清 ✓');
+
+            const ctrlCard = document.getElementById('t2-ctrl-card');
+            const svgTitle = document.getElementById('t2-svg-title');
+            const svgPill = document.getElementById('t2-svg-pill');
+            const svgLayer = document.getElementById('t2-svg-layer');
+            const formulaCard = document.getElementById('t2-formula-card');
+
+            // 通用 3 层二叉树坐标 (编号 1..7)
+            const BT7 = [
+                null,
+                { id: 1, x: 180, y: 28,  p: null },
+                { id: 2, x: 96,  y: 86,  p: 1 },
+                { id: 3, x: 264, y: 86,  p: 1 },
+                { id: 4, x: 54,  y: 146, p: 2 },
+                { id: 5, x: 138, y: 146, p: 2 },
+                { id: 6, x: 222, y: 146, p: 3 },
+                { id: 7, x: 306, y: 146, p: 3 }
+            ];
+
+            let html = '';
+
+            if (state.sub2 === 0) {
+                // ① 满二叉树
+                ctrlCard.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-black text-slate-900">特点：每一层都塞到爆满，没有半个空缺！</span>
+                        <span class="px-2 py-0.2 rounded bg-emerald-100 text-emerald-800 font-black">只有度2和度0节点</span>
+                    </div>
+                `;
+                svgTitle.textContent = '满二叉树（按层序从 1 到 7 连续编号）';
+                svgPill.textContent = 'n = 2ʰ - 1 = 7';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                for (let i = 2; i <= 7; i++) {
+                    const p = BT7[BT7[i].p], c = BT7[i];
+                    html += `<line x1="${p.x}" y1="${p.y}" x2="${c.x}" y2="${c.y}" stroke="#10b981" stroke-width="2.2" />`;
+                }
+                for (let i = 1; i <= 7; i++) {
+                    const n = BT7[i], isLeaf = i >= 4;
+                    html += `
+                        <g>
+                            <circle cx="${n.x}" cy="${n.y}" r="16" fill="${isLeaf ? '#ecfdf5' : '#eff6ff'}" stroke="${isLeaf ? '#10b981' : '#2563eb'}" stroke-width="2.2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="800" fill="#0f172a">${i}</text>
+                        </g>
+                    `;
+                }
+
+                formulaCard.innerHTML = `📐 <strong>必背公式：</strong>第 i 层有 <span class="text-blue-700 font-black">2ⁱ⁻¹</span> 个节点；总节点 <span class="text-emerald-700 font-black">n = 2ʰ - 1</span>；绝对不存在度为 1 的节点（<span class="text-rose-600 font-black">n₁ = 0</span>）。`;
+                setExplain('bg-emerald-50/75 border-emerald-200', 'text-emerald-800', 'SPECIAL 1/4 · 满二叉树', '① 满二叉树：金字塔形完美填满（全树最胖状态）', '记住口诀：<strong>满二叉树一定是完全二叉树，但完全二叉树不一定是满二叉树</strong>！');
+
+            } else if (state.sub2 === 1) {
+                // ② 完全二叉树（支持点击切换“中间跳号变非完全二叉树”对比！）
+                const gap = state.cbtGapMode;
+                ctrlCard.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-900">判别铁律：编号必须 1..n 连续不跳号！</span>
+                        <button onclick="state.cbtGapMode=!state.cbtGapMode;renderTab2()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${gap ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white shadow-2xs'}">
+                            ${gap ? '↺ 恢复5号(合法完全树)' : '⚠️ 挖掉5号对比(非完全!)'}
+                        </button>
+                    </div>
+                `;
+                svgTitle.textContent = gap ? '❌ 缺了 5 号却有 6 号 → 中间跳号断档！' : '✅ 编号 1~6 挨个排队，一个没跳号！';
+                svgPill.textContent = gap ? '❌ 非完全二叉树' : '✅ 合法完全二叉树 (n=6)';
+                svgPill.className = gap
+                    ? 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300'
+                    : 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                const activeIds = gap ? [1, 2, 3, 4, 6] : [1, 2, 3, 4, 5, 6];
+                activeIds.forEach(id => {
+                    if (id === 1) return;
+                    const p = BT7[BT7[id].p], c = BT7[id];
+                    html += `<line x1="${p.x}" y1="${p.y}" x2="${c.x}" y2="${c.y}" stroke="${gap && id === 6 ? '#e11d48' : '#2563eb'}" stroke-width="2.2" />`;
+                });
+
+                for (let i = 1; i <= 7; i++) {
+                    const n = BT7[i];
+                    if (activeIds.includes(i)) {
+                        const isBad = gap && i === 6;
+                        html += `
+                            <g>
+                                <circle cx="${n.x}" cy="${n.y}" r="16" fill="${isBad ? '#ffe4e6' : '#eff6ff'}" stroke="${isBad ? '#e11d48' : '#2563eb'}" stroke-width="2.2" />
+                                <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="800" fill="${isBad ? '#be123c' : '#0f172a'}">${i}</text>
+                            </g>
+                        `;
+                    } else if (gap && i === 5) {
+                        html += `
+                            <g>
+                                <circle cx="${n.x}" cy="${n.y}" r="15" fill="#fff1f2" stroke="#fb7185" stroke-width="1.8" stroke-dasharray="3 3" />
+                                <text x="${n.x}" y="${n.y + 3.5}" text-anchor="middle" font-size="9" font-weight="900" fill="#e11d48">缺5!</text>
+                            </g>
+                        `;
+                    }
+                }
+
+                formulaCard.innerHTML = `📐 <strong>408 必考公式：</strong>树高 <span class="text-blue-700 font-black">h = ⌊log₂n⌋ + 1</span>；度为 1 的节点 <span class="text-amber-700 font-black">n₁ 只能是 0 或 1</span>（n为偶数时 n₁=1，n为奇数时 n₁=0）。`;
+                setExplain(
+                    gap ? 'bg-rose-50/80 border-rose-200' : 'bg-blue-50/75 border-blue-200',
+                    gap ? 'text-rose-800' : 'text-blue-800',
+                    'SPECIAL 2/4 · 完全二叉树',
+                    gap ? '❌ 为什么挖掉 5 号就不是完全二叉树？' : '② 完全二叉树：食堂打饭按顺序排队（只能缺队尾）',
+                    gap ? '完全二叉树要求<strong>每个节点的位置必须和同深度的满二叉树 1~n 编号一一对应</strong>！跳过 5 号直接排 6 号，相当于排队插队留空位，判错！'
+                        : '只有<strong>最下面两层</strong>允许出现叶子，且最后一层叶子必须<strong>从左到右连续紧挨着排满</strong>！'
+                );
+
+            } else if (state.sub2 === 2) {
+                // ③ 二叉排序树 (BST)
+                ctrlCard.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-black text-slate-900">铁律：左子树全 &lt; 根节点 &lt; 右子树全</span>
+                        <span class="px-2 py-0.2 rounded bg-purple-100 text-purple-800 font-black">中序遍历 = 严格递增</span>
+                    </div>
+                `;
+                svgTitle.textContent = '二叉排序树 BST（中序遍历：12 → 25 → 38 → 50 → 65 → 80）';
+                svgPill.textContent = '左 < 根 < 右';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
+
+                const bstNodes = [
+                    { x: 180, y: 28,  val: 50, p: null },
+                    { x: 96,  y: 86,  val: 25, p: 0 },
+                    { x: 264, y: 86,  val: 80, p: 0 },
+                    { x: 54,  y: 146, val: 12, p: 1 },
+                    { x: 138, y: 146, val: 38, p: 1 },
+                    { x: 222, y: 146, val: 65, p: 2 }
+                ];
+
+                bstNodes.forEach((n, idx) => {
+                    if (n.p === null) return;
+                    const par = bstNodes[n.p];
+                    const isLeft = n.val < par.val;
+                    html += `<line x1="${par.x}" y1="${par.y}" x2="${n.x}" y2="${n.y}" stroke="${isLeft ? '#2563eb' : '#059669'}" stroke-width="2.2" />`;
+                });
+
+                bstNodes.forEach(n => {
+                    html += `
+                        <g>
+                            <circle cx="${n.x}" cy="${n.y}" r="16" fill="#ffffff" stroke="#7e22ce" stroke-width="2.2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#0f172a">${n.val}</text>
+                        </g>
+                    `;
+                });
+
+                formulaCard.innerHTML = `📐 <strong>考场特征：</strong>对二叉排序树做<strong>中序遍历（左→根→右）</strong>，输出序列一定是从小到大<strong>严格递增有序</strong>的！`;
+                setExplain('bg-purple-50/75 border-purple-200', 'text-purple-900', 'SPECIAL 3/4 · BST', '③ 二叉排序树 (BST)：天生为了二分查找而生的有序树', '注意不仅要满足直接左右孩子“左小右大”，还要保证<strong>整个左子树所有节点都小于根，整个右子树所有节点都大于根</strong>！');
+
+            } else {
+                // ④ 平衡二叉树 (AVL)
+                const unbal = state.avlUnbalanced;
+                ctrlCard.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-900">平衡因子 BF = 左子树高 - 右子树高</span>
+                        <button onclick="state.avlUnbalanced=!state.avlUnbalanced;renderTab2()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${unbal ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white shadow-2xs'}">
+                            ${unbal ? '↺ 恢复平衡 (|BF|≤1)' : '⚠️ 砍掉右子树看失衡(BF=2)'}
+                        </button>
+                    </div>
+                `;
+                svgTitle.textContent = unbal ? '❌ 根节点 BF = 2 - 0 = 2（超过 1，失去平衡！）' : '✅ 所有节点平衡因子 BF 只能是 -1, 0, +1';
+                svgPill.textContent = unbal ? '❌ 非平衡树 (|BF| > 1)' : '✅ 平衡二叉树 (AVL)';
+                svgPill.className = unbal
+                    ? 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300'
+                    : 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                const avlNodes = unbal
+                    ? [
+                        { x: 180, y: 28,  val: 50, bf: '+2', bad: true,  p: null },
+                        { x: 105, y: 86,  val: 25, bf: '+1', bad: false, p: 0 },
+                        { x: 60,  y: 146, val: 12, bf: '0',  bad: false, p: 1 }
+                    ]
+                    : [
+                        { x: 180, y: 28,  val: 50, bf: '+1', bad: false, p: null },
+                        { x: 96,  y: 86,  val: 25, bf: '0',  bad: false, p: 0 },
+                        { x: 264, y: 86,  val: 80, bf: '0',  bad: false, p: 0 },
+                        { x: 54,  y: 146, val: 12, bf: '0',  bad: false, p: 1 },
+                        { x: 138, y: 146, val: 38, bf: '0',  bad: false, p: 1 }
+                    ];
+
+                avlNodes.forEach(n => {
+                    if (n.p === null) return;
+                    const par = avlNodes[n.p];
+                    html += `<line x1="${par.x}" y1="${par.y}" x2="${n.x}" y2="${n.y}" stroke="${unbal ? '#e11d48' : '#10b981'}" stroke-width="2.2" />`;
+                });
+
+                avlNodes.forEach(n => {
+                    html += `
+                        <g>
+                            <circle cx="${n.x}" cy="${n.y}" r="16" fill="${n.bad ? '#ffe4e6' : '#ffffff'}" stroke="${n.bad ? '#e11d48' : '#10b981'}" stroke-width="2.2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#0f172a">${n.val}</text>
+                            <rect x="${n.x + 12}" y="${n.y - 16}" width="32" height="12" rx="4" fill="${n.bad ? '#e11d48' : '#ecfdf5'}" stroke="${n.bad ? '#be123c' : '#6ee7b7'}" stroke-width="0.9" />
+                            <text x="${n.x + 28}" y="${n.y - 7.5}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="900" fill="${n.bad ? '#ffffff' : '#065f46'}">BF:${n.bf}</text>
+                        </g>
+                    `;
+                });
+
+                formulaCard.innerHTML = `📐 <strong>AVL 黄金法则：</strong>任意节点左右子树高度差的绝对值 <span class="text-emerald-700 font-black">|BF| ≤ 1</span>，查找时间复杂度死死锁在 <span class="text-blue-700 font-black">O(log₂n)</span>！`;
+                setExplain(
+                    unbal ? 'bg-rose-50/80 border-rose-200' : 'bg-emerald-50/75 border-emerald-200',
+                    unbal ? 'text-rose-800' : 'text-emerald-800',
+                    'SPECIAL 4/4 · AVL树',
+                    unbal ? '❌ 瘸腿失衡（BF = 2）：需要做 LL 右旋恢复平衡' : '④ 平衡二叉树 (AVL)：不准任何节点两条腿长得差太多',
+                    '如果二叉排序树一直往左边插入（如 50→25→12），就会退化成一条单链表（查找变慢成 O(n)），所以必须限制<strong>任意节点左右高度差不超过 1</strong>！'
+                );
+            }
+
+            svgLayer.innerHTML = html;
+        }
+
+        /**
+         * ==================== TAB 3：左孩子右兄弟变形动画 & 线索二叉树 + 4题自测 ====================
+         */
+        function renderTab3() {
+            const isMorph = state.t3Mode === 'morph';
+            document.getElementById('t3-mode-morph').className = isMorph
+                ? 'px-2 py-1 rounded-lg bg-white text-blue-600 shadow-2xs transition-all'
+                : 'px-2 py-1 rounded-lg text-slate-600 transition-all';
+            document.getElementById('t3-mode-thread').className = !isMorph
+                ? 'px-2 py-1 rounded-lg bg-white text-blue-600 shadow-2xs transition-all'
+                : 'px-2 py-1 rounded-lg text-slate-600 transition-all';
+
+            const morphPills = document.getElementById('t3-morph-pills');
+            const topBadge = document.getElementById('t3-top-badge');
+            const subTip = document.getElementById('t3-sub-tip');
+
+            if (isMorph) {
+                morphPills.classList.remove('hidden');
+                morphPills.classList.add('grid');
+                [0, 1, 2, 3].forEach(s => {
+                    document.getElementById(`m-step-${s}`).className = state.morphStep === s
+                        ? 'py-1 rounded-lg bg-blue-600 text-white shadow-2xs'
+                        : 'py-1 rounded-lg bg-slate-100 text-slate-600';
+                });
+
+                const stepTitles = ['0. 原普通树(A有3娃)', '1. 亲兄弟手拉手连横线', '2. 砍掉除长子外的父子线', '3. 顺时针转45°摆正成二叉树'];
+                topBadge.textContent = stepTitles[state.morphStep];
+
+                const nextText = state.morphStep < 3 ? `下一步 (变形 ${state.morphStep + 1}/3) →` : '下一步 (看线索二叉树) →';
+                updateBottomButtons(state.morphStep, 4, nextText, '');
+
+                const morphExplains = [
+                    ['STEP 0 · 变形起点', '普通多叉树怎么存进只有 left/right 两个指针的二叉树里？', '普通树每个节点孩子个数不固定（A有3个娃，B有2个娃），用二叉树存储必须做<strong>“左孩子右兄弟”三步魔法</strong>。点击 <strong>“下一步”</strong> 开始变形！'],
+                    ['STEP 1 · 兄弟牵手', '第 1 步（加线）：所有亲兄弟之间手拉手连上横线！', '把同一双亲生出来的亲兄弟 <strong>B—C—D</strong> 连成一条横线，<strong>E—F</strong> 也连成一条横线（准备用右指针串起弟弟们）。'],
+                    ['STEP 2 · 砍偏房线', '第 2 步（抹线）：每个家长只保留和“大儿子”的连线，其余全砍掉！', '家长 A 只留大儿子 B 的连线（砍掉 A-C 和 A-D）；家长 B 只留大儿子 E 的连线（砍掉 B-F）。因为弟弟们已经顺着大哥牵手找得到了！'],
+                    ['STEP 3 · 顺转45°', '第 3 步（旋转）：顺时针旋转 45° 摆正 → 完美变身二叉树！', '看清楚结果：<strong>朝左下斜的是“大儿子（左孩子）”，朝右下斜的是“亲弟弟（右兄弟）”</strong>！且单棵树变来的二叉树，<strong>根节点 A 永远没有右子树</strong>！']
+                ];
+                const curExp = morphExplains[state.morphStep];
+                setExplain('bg-blue-50/75 border-blue-200', 'text-blue-800', curExp[0], curExp[1], curExp[2]);
+                subTip.innerHTML = `口诀：<strong>左指针指长子，右指针指亲弟弟</strong>（若把多棵树组成的<strong>森林</strong>转换，第2棵树根会挂成第1棵树根的右孩子！）`;
+            } else {
+                morphPills.classList.add('hidden');
+                morphPills.classList.remove('grid');
+                topBadge.textContent = 'n=4 个节点 → 2n - (n-1) = 5 条线索';
+                updateBottomButtons(4, 4, '', '全部互动演示完成 ✓');
+
+                setExplain(
+                    'bg-amber-50/80 border-amber-200', 'text-amber-900', 'THREADED TREE · 线索二叉树',
+                    '线索二叉树：把 n+1 个浪费的空指针“废物利用”指向前驱/后继！',
+                    '普通二叉树有大量空指针（<code class="font-mono-code font-bold">^</code>）白白浪费。加上标志位：<code class="font-mono-code font-bold text-blue-700">tag=0</code> 表示指针指向<strong>亲孩子</strong>，<code class="font-mono-code font-bold text-amber-700">tag=1</code> 表示指针指向<strong>遍历序列的前驱/后继（线索）</strong>！'
+                );
+                subTip.innerHTML = `🧵 <strong>中序序列 D → B → E → A：</strong>图中琥珀色虚线就是空指针变身而来的<strong>中序线索（tag=1）</strong>，不用递归就能顺藤摸瓜遍历全树！`;
+            }
+
+            // 渲染下方 4 题防坑自测
+            const q = QUIZ_BANK[state.quizIdx];
+            document.getElementById('q3-num').textContent = state.quizIdx + 1;
+            document.getElementById('q3-question').textContent = q.q;
+
+            const optsEl = document.getElementById('q3-options');
+            optsEl.innerHTML = q.opts.map((text, idx) => {
+                let cls = 'py-1.5 px-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-left active:scale-95 transition-all';
+                if (state.quizPicked !== -1) {
+                    if (idx === q.ans) {
+                        cls = 'py-1.5 px-2 rounded-xl bg-emerald-600 text-white border border-emerald-700 text-left';
+                    } else if (idx === state.quizPicked) {
+                        cls = 'py-1.5 px-2 rounded-xl bg-rose-600 text-white border border-rose-700 text-left';
+                    } else {
+                        cls = 'py-1.5 px-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 text-left';
+                    }
+                }
+                return `<button onclick="pickQuiz(${idx})" class="${cls}">${text}</button>`;
+            }).join('');
+
+            if (state.quizPicked !== -1) {
+                const isRight = state.quizPicked === q.ans;
+                setExplain(
+                    isRight ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200',
+                    isRight ? 'text-emerald-800' : 'text-rose-800',
+                    isRight ? '自测答对了 ✓' : '防坑解析看这里',
+                    isRight ? '秒杀成功！这一考点已拿下' : '差一点点，看解析就彻底懂了',
+                    q.tip
+                );
+            }
+
+            renderTab3SVG();
+        }
+
+        function renderTab3SVG() {
+            const layer = document.getElementById('t3-svg-layer');
+            if (!layer) return;
+
+            if (state.t3Mode === 'thread') {
+                // 渲染中序线索二叉树 (A为根, 左B, 右空; B左D, 右E; 中序序列: D -> B -> E -> A)
+                const nodes = [
+                    { id: 'A', x: 195, y: 26,  ltag: 0, rtag: 1 },
+                    { id: 'B', x: 120, y: 74,  ltag: 0, rtag: 0 },
+                    { id: 'D', x: 65,  y: 122, ltag: 1, rtag: 1 },
+                    { id: 'E', x: 175, y: 122, ltag: 1, rtag: 1 }
+                ];
+
+                let html = '';
+                // 实线：亲孩子指针 (tag = 0)
+                html += `<line x1="195" y1="26" x2="120" y2="74" stroke="#2563eb" stroke-width="2.4" />`;
+                html += `<line x1="120" y1="74" x2="65" y2="122" stroke="#2563eb" stroke-width="2.4" />`;
+                html += `<line x1="120" y1="74" x2="175" y2="122" stroke="#2563eb" stroke-width="2.4" />`;
+
+                // 琥珀色虚线：线索指针 (tag = 1)
+                // D 后继 -> B
+                html += `<path d="M 78 118 Q 108 106 116 88" fill="none" stroke="#d97706" stroke-width="2" class="thread-flow" marker-end="url(#t3-arr-amber)" />`;
+                // E 前驱 -> B
+                html += `<path d="M 162 118 Q 134 106 125 88" fill="none" stroke="#d97706" stroke-width="2" class="thread-flow" marker-end="url(#t3-arr-amber)" />`;
+                // E 后继 -> A
+                html += `<path d="M 186 112 Q 214 74 202 40" fill="none" stroke="#d97706" stroke-width="2" class="thread-flow" marker-end="url(#t3-arr-amber)" />`;
+
+                // 右侧图例
+                html += `
+                    <g transform="translate(244, 34)">
+                        <rect x="0" y="0" width="108" height="74" rx="10" fill="#f8fafc" stroke="#e2e8f0" />
+                        <line x1="8" y1="20" x2="30" y2="20" stroke="#2563eb" stroke-width="2.4" />
+                        <text x="35" y="23" font-size="9" font-weight="800" fill="#1d4ed8">tag=0 亲孩子</text>
+                        <line x1="8" y1="42" x2="30" y2="42" stroke="#d97706" stroke-width="2" stroke-dasharray="3 2" />
+                        <text x="35" y="45" font-size="9" font-weight="800" fill="#b45309">tag=1 线索指针</text>
+                        <text x="8" y="64" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="800" fill="#475569">中序: D-B-E-A</text>
+                    </g>
+                `;
+
+                nodes.forEach(n => {
+                    html += `
+                        <g>
+                            <circle cx="${n.x}" cy="${n.y}" r="14" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+                            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#0f172a">${n.id}</text>
+                        </g>
+                    `;
+                });
+                layer.innerHTML = html;
+                return;
+            }
+
+            // 渲染“左孩子右兄弟”三步变形动画 (t = state.morphAnim ∈ [0, 1] 代表旋转摆正进度)
+            const t = state.morphAnim;
+            const lerp = (a, b) => a + (b - a) * t;
+
+            // 6 个节点：A(根), B(大儿), C(二儿), D(三儿), E(B大儿), F(B二儿)
+            const pts = {
+                A: { x: lerp(180, 155), y: lerp(22, 20) },
+                B: { x: lerp(100, 100), y: lerp(68, 56) },
+                C: { x: lerp(180, 155), y: lerp(68, 92) },
+                D: { x: lerp(260, 210), y: lerp(68, 126) },
+                E: { x: lerp(66,  52),  y: lerp(120, 92) },
+                F: { x: lerp(134, 100), y: lerp(120, 126) }
+            };
+
+            let html = '';
+
+            // 1. 原本的父子连线：A-B 和 B-E 永远保留（它们变成左孩子指针！）
+            html += `<line x1="${pts.A.x}" y1="${pts.A.y}" x2="${pts.B.x}" y2="${pts.B.y}" stroke="#2563eb" stroke-width="2.5" />`;
+            html += `<line x1="${pts.B.x}" y1="${pts.B.y}" x2="${pts.E.x}" y2="${pts.E.y}" stroke="#2563eb" stroke-width="2.5" />`;
+
+            // 偏房父子线 (A-C, A-D, B-F)：Step 0 实线，Step 1 变淡，Step 2 红色虚线被砍断，Step 3 彻底消失
+            if (state.morphStep <= 2) {
+                const cutMode = state.morphStep === 2;
+                const col = cutMode ? '#fb7185' : '#94a3b8';
+                const dash = cutMode ? 'stroke-dasharray="4 3"' : '';
+                html += `<line x1="${pts.A.x}" y1="${pts.A.y}" x2="${pts.C.x}" y2="${pts.C.y}" stroke="${col}" stroke-width="1.8" ${dash} />`;
+                html += `<line x1="${pts.A.x}" y1="${pts.A.y}" x2="${pts.D.x}" y2="${pts.D.y}" stroke="${col}" stroke-width="1.8" ${dash} />`;
+                html += `<line x1="${pts.B.x}" y1="${pts.B.y}" x2="${pts.F.x}" y2="${pts.F.y}" stroke="${col}" stroke-width="1.8" ${dash} />`;
+
+                if (cutMode) {
+                    html += `<text x="195" y="42" font-size="9" font-weight="900" fill="#e11d48">✂️ 砍掉!</text>`;
+                    html += `<text x="126" y="96" font-size="9" font-weight="900" fill="#e11d48">✂️ 砍!</text>`;
+                }
+            }
+
+            // 2. Step >= 1 出现的亲兄弟连线（它们变成右兄弟指针！）
+            if (state.morphStep >= 1) {
+                const broCol = state.morphStep === 3 ? '#059669' : '#d97706';
+                html += `<line x1="${pts.B.x}" y1="${pts.B.y}" x2="${pts.C.x}" y2="${pts.C.y}" stroke="${broCol}" stroke-width="2.5" />`;
+                html += `<line x1="${pts.C.x}" y1="${pts.C.y}" x2="${pts.D.x}" y2="${pts.D.y}" stroke="${broCol}" stroke-width="2.5" />`;
+                html += `<line x1="${pts.E.x}" y1="${pts.E.y}" x2="${pts.F.x}" y2="${pts.F.y}" stroke="${broCol}" stroke-width="2.5" />`;
+            }
+
+            // Step 3 右侧附上左右指针图例说明
+            if (state.morphStep === 3) {
+                html += `
+                    <g transform="translate(242, 26)">
+                        <rect x="0" y="0" width="110" height="72" rx="10" fill="#f8fafc" stroke="#e2e8f0" />
+                        <line x1="8" y1="20" x2="28" y2="20" stroke="#2563eb" stroke-width="2.5" />
+                        <text x="33" y="23" font-size="9" font-weight="800" fill="#1d4ed8">左下 = 大儿子</text>
+                        <line x1="8" y1="42" x2="28" y2="42" stroke="#059669" stroke-width="2.5" />
+                        <text x="33" y="45" font-size="9" font-weight="800" fill="#047857">右下 = 亲弟弟</text>
+                        <text x="8" y="63" font-size="8.5" font-weight="800" fill="#e11d48">⚠️ 根A必无右子树</text>
+                    </g>
+                `;
+            }
+
+            // 绘制 6 个圆节点
+            Object.entries(pts).forEach(([label, pos]) => {
+                html += `
+                    <g>
+                        <circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="13.5" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+                        <text x="${pos.x.toFixed(1)}" y="${(pos.y + 4).toFixed(1)}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#0f172a">${label}</text>
+                    </g>
+                `;
+            });
+
+            layer.innerHTML = html;
+        }
+
+        function setExplain(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        // 平滑过渡动画循环（仅用于 Tab 3 第 3 步顺时针旋转 45° 的视觉丝滑过渡）
+        function animateLoop() {
+            if (state.tab === 3 && state.t3Mode === 'morph') {
+                const target = state.morphStep === 3 ? 1 : 0;
+                if (Math.abs(target - state.morphAnim) > 0.004) {
+                    state.morphAnim += (target - state.morphAnim) * 0.16;
+                    renderTab3SVG();
+                } else if (state.morphAnim !== target) {
+                    state.morphAnim = target;
+                    renderTab3SVG();
+                }
+            }
+            requestAnimationFrame(animateLoop);
+        }
+
+        window.onload = function () {
+            render();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>

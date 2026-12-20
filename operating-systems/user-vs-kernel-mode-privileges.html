@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>考研408 操作系统：用户态 vs 内核态、指令权限与别名口诀</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+      padding: 16px 14px 44px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    /* 顶部标题 */
+    header {
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      color: #111827;
+      line-height: 1.35;
+    }
+    .subtitle {
+      font-size: 13.5px;
+      color: #4b5563;
+      margin-top: 4px;
+    }
+
+    /* 顶部 3 个切换标签 */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f3f4f6;
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #4b5563;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: center;
+    }
+    .tab-btn.active {
+      background: #ffffff;
+      color: #111827;
+      border-color: #e5e7eb;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .panel {
+      display: none;
+    }
+    .panel.active {
+      display: block;
+    }
+
+    /* 通用卡片 */
+    .card {
+      background: #fafafa;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-white {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .sec-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #111827;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Tab 1: CPU 状态控制栏 */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e5e7eb;
+      margin-bottom: 12px;
+    }
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      transition: all 0.25s ease;
+    }
+    .mode-user {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+    .mode-kernel {
+      background: #ffedd5;
+      color: #9a3412;
+      border: 1px solid #fdba74;
+    }
+    .psw-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      color: #374151;
+    }
+    .switch-btn {
+      appearance: none;
+      background: #111827;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .switch-btn:hover {
+      background: #374151;
+    }
+
+    /* 安检舞台 */
+    .gate-stage {
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 14px 10px;
+      margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      min-height: 118px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stage-box {
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      background: #f9fafb;
+    }
+    .stage-box-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+    .inst-chip {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1.5px solid #93c5fd;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .inst-chip.pass {
+      transform: translateX(18px);
+      background: #dcfce7;
+      color: #15803d;
+      border-color: #4ade80;
+    }
+    .inst-chip.block {
+      animation: rejectShake 0.55s ease-in-out;
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #f87171;
+    }
+    @keyframes rejectShake {
+      0% { transform: translateX(0); }
+      30% { transform: translateX(26px); }
+      55% { transform: translateX(-8px); }
+      75% { transform: translateX(10px); }
+      100% { transform: translateX(0); }
+    }
+
+    .gate-center {
+      text-align: center;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1.5px solid #e5e7eb;
+      background: #ffffff;
+      min-width: 96px;
+    }
+    .gate-icon {
+      font-size: 22px;
+      line-height: 1.2;
+    }
+    .gate-status {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #374151;
+      margin-top: 2px;
+    }
+
+    .hw-target {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #374151;
+    }
+    .hw-sub {
+      font-size: 11px;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+
+    /* 解说提示框 */
+    .feedback-box {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #2563eb;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      color: #1f2937;
+    }
+    .feedback-box.ok {
+      border-left-color: #16a34a;
+      background: #f0fdf4;
+    }
+    .feedback-box.err {
+      border-left-color: #dc2626;
+      background: #fef2f2;
+    }
+    .feedback-box.trap {
+      border-left-color: #d97706;
+      background: #fffbeb;
+    }
+
+    /* 指令按钮分组 */
+    .group-header {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+    }
+    .inst-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1.5px solid #d1d5db;
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #111827;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .inst-btn:hover {
+      border-color: #111827;
+      background: #f9fafb;
+    }
+    .inst-btn:active {
+      transform: scale(0.98);
+    }
+    .inst-btn small {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+    .inst-btn.priv {
+      border-color: #fed7aa;
+    }
+    .inst-btn.priv:hover {
+      border-color: #ea580c;
+      background: #fff7ed;
+    }
+    .inst-btn.trap-btn {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1e40af;
+    }
+    .inst-btn.trap-btn:hover {
+      background: #dbeafe;
+    }
+
+    /* Tab 2: 别名与秒记口诀 */
+    .mnemonic-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 620px) {
+      .mnemonic-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .m-card {
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .m-card.user-border {
+      border-top: 4px solid #16a34a;
+    }
+    .m-card.kernel-border {
+      border-top: 4px solid #ea580c;
+    }
+    .m-tag {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      display: inline-block;
+      margin-bottom: 6px;
+    }
+    .m-tag.green {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .m-tag.orange {
+      background: #ffedd5;
+      color: #9a3412;
+    }
+    .m-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .alias-list {
+      list-style: none;
+      font-size: 13.5px;
+      color: #374151;
+    }
+    .alias-list li {
+      padding: 5px 0;
+      border-bottom: 1px dashed #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .alias-list li:last-child {
+      border-bottom: none;
+    }
+
+    /* 遮罩背诵胶囊 */
+    .mask-item {
+      cursor: pointer;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 13px;
+      background: #eff6ff;
+      color: #2563eb;
+      border: 1px dashed #93c5fd;
+      user-select: none;
+      transition: all 0.15s;
+    }
+    .mask-item.revealed {
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #86efac;
+    }
+
+    .mini-ctrl {
+      display: flex;
+      gap: 6px;
+    }
+    .mini-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #374151;
+      cursor: pointer;
+    }
+    .mini-btn:hover {
+      background: #f3f4f6;
+    }
+
+    .rule-box {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13.5px;
+      color: #374151;
+      margin-bottom: 10px;
+    }
+    .rule-box strong {
+      color: #111827;
+    }
+
+    /* Tab 3: 真题闯关 */
+    .quiz-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .q-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .q-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #111827;
+      margin-bottom: 10px;
+    }
+    .q-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    @media (max-width: 500px) {
+      .q-opts {
+        grid-template-columns: 1fr;
+      }
+    }
+    .opt-btn {
+      appearance: none;
+      background: #f9fafb;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1f2937;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .opt-btn:hover:not(:disabled) {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .opt-btn.correct {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+      font-weight: 800;
+    }
+    .opt-btn.wrong {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+    .q-exp {
+      display: none;
+      margin-top: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border-left: 3px solid #2563eb;
+      font-size: 12.5px;
+      color: #334155;
+    }
+    .q-exp.show {
+      display: block;
+    }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">考研 408 操作系统 · 核心考点</span>
+      <h1>用户态 vs 内核态：指令安检、别名秒记与真题闯关</h1>
+      <p class="subtitle">看懂哪些指令普通软件能直接跑、哪些必须进内核，顺手秒记「目态 / 管态」与 PSW 模式位</p>
+    </header>
+
+    <!-- 导航栏 -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" onclick="switchTab('sim', this)">1. 指令安检台</button>
+      <button class="tab-btn" onclick="switchTab('mem', this)">2. 别名与秒记口诀</button>
+      <button class="tab-btn" onclick="switchTab('quiz', this)">3. 真题秒杀闯关</button>
+    </nav>
+
+    <!-- ==================== 面板 1：指令安检台 ==================== -->
+    <section id="panel-sim" class="panel active">
+      <div class="card">
+        <div class="status-bar">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="modePill" class="mode-pill mode-user">🟢 当前：用户态（目态）</span>
+            <span id="pswBadge" class="psw-badge">PSW 模式位 = 1</span>
+          </div>
+          <button class="switch-btn" onclick="toggleManualMode()">手动切换用户态 / 内核态</button>
+        </div>
+
+        <!-- 动画安检舞台 -->
+        <div class="gate-stage">
+          <div class="stage-box">
+            <div class="stage-box-label">CPU 准备执行</div>
+            <div id="instChip" class="inst-chip">点击下方指令测试</div>
+          </div>
+
+          <div class="gate-center">
+            <div id="gateIcon" class="gate-icon">🛡️</div>
+            <div id="gateStatus" class="gate-status">硬件安检门</div>
+          </div>
+
+          <div class="stage-box">
+            <div class="stage-box-label">执行结果 / 目标资源</div>
+            <div id="hwTarget" class="hw-target">等待指令发送</div>
+            <div id="hwSub" class="hw-sub">硬件自动核对 PSW 模式位</div>
+          </div>
+        </div>
+
+        <div id="feedbackBox" class="feedback-box">
+          <strong>操作提示：</strong>默认处于 <strong>🟢 用户态</strong>。先点第一组普通指令看绿灯放行，再点第二组特权指令看硬件安检门如何拦截！
+        </div>
+      </div>
+
+      <!-- 第一组：非特权指令 -->
+      <div class="card-white">
+        <div class="group-header" style="color:#15803d;">
+          <span>✅ 第一组：非特权指令（普通指令 —— 用户态、内核态都能执行）</span>
+        </div>
+        <div class="btn-grid">
+          <button class="inst-btn" onclick="runInst('JMP 跳转指令', 'nonpriv', '只改变当前程序自己的执行顺序（修改 PC），不影响其他程序。')">
+            JMP 跳转指令
+            <small>循环 / if 分支跳转</small>
+          </button>
+          <button class="inst-btn" onclick="runInst('PUSH 压栈指令', 'nonpriv', '将数据压入当前进程自己的用户栈中，完全在用户空间内完成。')">
+            PUSH 压栈指令
+            <small>函数调用保存局部变量</small>
+          </button>
+          <button class="inst-btn" onclick="runInst('sin() 数学库函数', 'nonpriv', '纯 CPU 算术计算，不访问外设也不请求内核资源，保持用户态。')">
+            sin() 数学函数
+            <small>标准数学库计算</small>
+          </button>
+          <button class="inst-btn" onclick="runInst('NOT R0 寄存器取反', 'nonpriv', '【2015真题】仅对寄存器内部数据按位取反，不访存、无异常，绝不会切换内核态。')">
+            NOT R0 取反指令
+            <small>2015 真题高频选项</small>
+          </button>
+          <button class="inst-btn" onclick="runInst('MOV R0, addr 访存', 'nonpriv', '正常读取本进程合法内存时在用户态完成（仅当地址越界或缺页时才触发异常进内核）。')">
+            MOV R0, addr 访存
+            <small>读取自己内存数据</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二组：特权指令 -->
+      <div class="card-white">
+        <div class="group-header" style="color:#c2410c;">
+          <span>🔒 第二组：特权指令（危险指令 —— 只能在内核态执行！）</span>
+        </div>
+        <div class="btn-grid">
+          <button class="inst-btn priv" onclick="runInst('CLI 关中断指令', 'priv', '【2014真题】若用户态能关中断，恶意程序写个死循环就能屏蔽时钟中断，永久霸占 CPU！')">
+            CLI 关中断指令
+            <small>2014 真题原题考点</small>
+          </button>
+          <button class="inst-btn priv" onclick="runInst('IN/OUT 直接操作硬盘', 'priv', '绕过操作系统直接读写磁盘扇区会破坏所有人的文件，必须由内核统一代管。')">
+            直接操作硬盘 / I/O
+            <small>外设端口读写指令</small>
+          </button>
+          <button class="inst-btn priv" onclick="runInst('修改页表基址 / 清TLB', 'priv', '篡改页表寄存器（如 CR3）会让程序偷看或覆盖其他进程的内存，必须严格禁止用户态执行。')">
+            改页表基址 / 清 TLB
+            <small>内存映射核心控制</small>
+          </button>
+          <button class="inst-btn priv" onclick="runInst('HLT 停机指令', 'priv', '让整个 CPU 停止运行。若普通 App 能执行，点开一个软件整台电脑就直接关机了。')">
+            HLT 停机指令
+            <small>CPU 休眠 / 停机控制</small>
+          </button>
+          <button class="inst-btn priv" onclick="runInst('修改 PSW 程序状态字', 'priv', '若用户程序能自己改 PSW 模式位（把 1 改成 0），就等于自己给自己颁发管理员权限！')">
+            修改 PSW 状态字
+            <small>屏蔽中断 / 改运行级别</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第三组：访管指令 -->
+      <div class="card-white">
+        <div class="group-header" style="color:#1d4ed8;">
+          <span>🔔 第三组：访管指令（求助桥梁 —— 专门在用户态执行，敲门进内核）</span>
+        </div>
+        <div class="btn-grid">
+          <button class="inst-btn trap-btn" onclick="runTrap()">
+            Trap 陷入指令（如 read 系统调用）
+            <small>点我观看：用户态 → 自动切内核态 → 办完自动返回</small>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 面板 2：别名与秒记口诀 ==================== -->
+    <section id="panel-mem" class="panel">
+      <div class="card">
+        <div class="sec-title">
+          <span>一、最容易混的别名对照（点击蓝色胶囊自测背诵）</span>
+          <div class="mini-ctrl">
+            <button class="mini-btn" onclick="toggleAllMasks(false)">全部遮住</button>
+            <button class="mini-btn" onclick="toggleAllMasks(true)">全部显示</button>
+          </div>
+        </div>
+
+        <div class="mnemonic-grid">
+          <!-- 用户态卡片 -->
+          <div class="m-card user-border">
+            <span class="m-tag green">口诀：【用目】＝ 普通老百姓</span>
+            <div class="m-title">1. 用户态（权力受限）</div>
+            <ul class="alias-list">
+              <li>
+                <span>别名 1（最常考）</span>
+                <span class="mask-item revealed" data-ans="目态（User Mode）" onclick="toggleMask(this)">目态（User Mode）</span>
+              </li>
+              <li>
+                <span>别名 2</span>
+                <span class="mask-item revealed" data-ans="普通态 / 从态" onclick="toggleMask(this)">普通态 / 从态</span>
+              </li>
+              <li>
+                <span>x86 特权级</span>
+                <span class="mask-item revealed" data-ans="Ring 3（最外圈）" onclick="toggleMask(this)">Ring 3（最外圈）</span>
+              </li>
+              <li>
+                <span>PSW 模式位（口诀：1民）</span>
+                <span class="mask-item revealed" data-ans="PSW 模式位 = 1" onclick="toggleMask(this)">PSW 模式位 = 1</span>
+              </li>
+              <li>
+                <span>联想记法</span>
+                <span style="font-size:12.5px; color:#4b5563;">普通用户<strong>目</strong>光所及只有自己的一亩三分地</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- 内核态卡片 -->
+          <div class="m-card kernel-border">
+            <span class="m-tag orange">口诀：【内管系核】＝ 管理员</span>
+            <div class="m-title">2. 内核态（最高权限）</div>
+            <ul class="alias-list">
+              <li>
+                <span>别名 1（与目态对应）</span>
+                <span class="mask-item revealed" data-ans="管态（Supervisor）" onclick="toggleMask(this)">管态（Supervisor）</span>
+              </li>
+              <li>
+                <span>别名 2（2015真题用词）</span>
+                <span class="mask-item revealed" data-ans="系统态" onclick="toggleMask(this)">系统态</span>
+              </li>
+              <li>
+                <span>别名 3</span>
+                <span class="mask-item revealed" data-ans="核心态" onclick="toggleMask(this)">核心态</span>
+              </li>
+              <li>
+                <span>x86 特权级 / PSW</span>
+                <span class="mask-item revealed" data-ans="Ring 0 / PSW = 0" onclick="toggleMask(this)">Ring 0 / PSW = 0</span>
+              </li>
+              <li>
+                <span>联想记法</span>
+                <span style="font-size:12.5px; color:#4b5563;"><strong>管</strong>理整台机器，处于操作系统<strong>核</strong>心地位</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-white">
+        <div class="sec-title">二、秒判指令归属的「黄金一问」</div>
+        <div class="rule-box">
+          做选择题时，对着选项问一句话：<br />
+          <strong>“如果允许普通 App 随便执行这条指令，会不会把整台电脑搞瘫痪，或偷看/破坏别的程序？”</strong>
+        </div>
+        <div class="rule-box" style="border-left:4px solid #ea580c;">
+          <strong>1. 会搞乱系统 → 特权指令（只能在内核态/管态执行）：</strong><br />
+          关中断（<code>CLI</code>）、停机（<code>HLT</code>）、直接操作 I/O 外设、修改页表基址寄存器、清空 TLB、设置时钟、修改程序状态字（<code>PSW</code>）。
+        </div>
+        <div class="rule-box" style="border-left:4px solid #16a34a;">
+          <strong>2. 只折腾自己 → 非特权指令（用户态、内核态都能执行）：</strong><br />
+          算术逻辑运算（加减乘除、<code>NOT R0</code>）、跳转（<code>JMP</code>）、压栈出栈（<code>PUSH/POP</code>）、调用数学库函数（<code>sin()</code>）、正常读写自己的内存（<code>MOV</code>）。
+        </div>
+        <div class="rule-box" style="border-left:4px solid #2563eb;">
+          <strong>3. 敲门求助的特殊指令 → 访管指令（Trap / INT n / SYSCALL）：</strong><br />
+          它<strong>不是特权指令</strong>！它专门供用户程序在<strong>用户态（目态）</strong>下主动执行，用来触发陷入、请求内核服务。
+        </div>
+      </div>
+
+      <div class="card-white">
+        <div class="sec-title">三、状态切换铁律口诀：【硬件进，软件出】</div>
+        <div class="rule-box">
+          • <strong>用户态 → 内核态（进门）：</strong>完全由<strong>硬件（中断隐指令）</strong>自动完成。触发源有三种：<strong>中断</strong>（外中断）、<strong>异常</strong>（除零、缺页）、<strong>陷入指令</strong>（Trap 系统调用）。<br />
+          • <strong>内核态 → 用户态（出门）：</strong>由<strong>操作系统软件</strong>执行一条<strong>特权指令</strong>（如中断返回指令 <code>IRET</code>，把 PSW 模式位改回 1）完成。
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 面板 3：真题秒杀闯关 ==================== -->
+    <section id="panel-quiz" class="panel">
+      <div class="card">
+        <div class="quiz-top">
+          <span id="scoreText">当前得分：0 / 8 题</span>
+          <button class="mini-btn" onclick="resetQuiz()">重新做题</button>
+        </div>
+        <div id="quizContainer"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // 顶部 Tab 切换
+    function switchTab(tabName, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + tabName).classList.add('active');
+    }
+
+    // Tab 1 状态与安检逻辑
+    let isKernel = false;
+    let trapTimer = null;
+
+    function renderModeUI() {
+      const pill = document.getElementById('modePill');
+      const psw = document.getElementById('pswBadge');
+      if (isKernel) {
+        pill.textContent = '🟠 当前：内核态（管态 / 系统态）';
+        pill.className = 'mode-pill mode-kernel';
+        psw.textContent = 'PSW 模式位 = 0';
+      } else {
+        pill.textContent = '🟢 当前：用户态（目态 / 普通态）';
+        pill.className = 'mode-pill mode-user';
+        psw.textContent = 'PSW 模式位 = 1';
+      }
+    }
+
+    function toggleManualMode() {
+      if (trapTimer) {
+        clearTimeout(trapTimer);
+        trapTimer = null;
+      }
+      isKernel = !isKernel;
+      renderModeUI();
+      const fb = document.getElementById('feedbackBox');
+      fb.className = 'feedback-box';
+      fb.innerHTML = isKernel
+        ? '已手动切换为 <strong>🟠 内核态（管态）</strong>：此时 CPU 拥有最高权限，特权指令与非特权指令均可直接放行。'
+        : '已手动切换为 <strong>🟢 用户态（目态）</strong>：此时权限受限，若尝试执行特权指令会被硬件安检门直接拦截。';
+    }
+
+    function runInst(name, type, reason) {
+      if (trapTimer) {
+        clearTimeout(trapTimer);
+        trapTimer = null;
+      }
+      const chip = document.getElementById('instChip');
+      const gateIcon = document.getElementById('gateIcon');
+      const gateStatus = document.getElementById('gateStatus');
+      const hwTarget = document.getElementById('hwTarget');
+      const hwSub = document.getElementById('hwSub');
+      const fb = document.getElementById('feedbackBox');
+
+      chip.className = 'inst-chip';
+      void chip.offsetWidth;
+      chip.textContent = name;
+
+      if (type === 'nonpriv' || isKernel) {
+        chip.classList.add('pass');
+        gateIcon.textContent = '✅';
+        gateStatus.textContent = '安检放行';
+        hwTarget.textContent = '指令执行成功';
+        hwSub.textContent = isKernel ? '当前处于内核态（PSW=0），拥有完整权限' : '非特权指令，用户态（PSW=1）允许执行';
+        fb.className = 'feedback-box ok';
+        fb.innerHTML = `<strong>✅ 放行执行【${name}】：</strong>${reason}`;
+      } else {
+        chip.classList.add('block');
+        gateIcon.textContent = '🚫';
+        gateStatus.textContent = '权限不足拦截！';
+        hwTarget.textContent = '触发非法指令异常';
+        hwSub.textContent = '用户态（PSW=1）禁止执行特权指令';
+        fb.className = 'feedback-box err';
+        fb.innerHTML = `<strong>🚫 拦截【${name}】：</strong>当前处于<strong>用户态（目态）</strong>，无权执行特权指令！硬件捕获非法指令异常，强制陷入内核终止该进程。${reason}`;
+      }
+    }
+
+    function runTrap() {
+      if (trapTimer) {
+        clearTimeout(trapTimer);
+        trapTimer = null;
+      }
+      // 确保从用户态发起
+      isKernel = false;
+      renderModeUI();
+
+      const chip = document.getElementById('instChip');
+      const gateIcon = document.getElementById('gateIcon');
+      const gateStatus = document.getElementById('gateStatus');
+      const hwTarget = document.getElementById('hwTarget');
+      const hwSub = document.getElementById('hwSub');
+      const fb = document.getElementById('feedbackBox');
+
+      chip.className = 'inst-chip';
+      void chip.offsetWidth;
+      chip.textContent = 'Trap 陷入指令';
+      chip.classList.add('pass');
+
+      // 第1步：硬件自动切入内核态
+      isKernel = true;
+      renderModeUI();
+      gateIcon.textContent = '🔔';
+      gateStatus.textContent = '自动切内核态';
+      hwTarget.textContent = '内核正在代读硬盘...';
+      hwSub.textContent = '硬件已将 PSW 改为 0，执行系统调用服务程序';
+      fb.className = 'feedback-box trap';
+      fb.innerHTML = '<strong>第 1 步（敲门进柜台）：</strong>用户在<strong>用户态</strong>执行 Trap 指令 → <strong>硬件</strong>自动把 CPU 切为 <strong>🟠 内核态（PSW=0）</strong>，由操作系统内核代劳读取硬盘数据...';
+
+      // 第2步：1.4秒后办完自动退回用户态
+      trapTimer = setTimeout(() => {
+        isKernel = false;
+        renderModeUI();
+        gateIcon.textContent = '✅';
+        gateStatus.textContent = '已返回用户态';
+        hwTarget.textContent = '数据已交还用户程序';
+        hwSub.textContent = '软件执行特权返回指令，PSW 恢复为 1';
+        fb.className = 'feedback-box ok';
+        fb.innerHTML = '<strong>第 2 步（办完退回用户态）：</strong>内核读取完毕，通过特权返回指令把 CPU 降回 <strong>🟢 用户态（PSW=1）</strong>，应用程序拿到数据继续往下跑！';
+        trapTimer = null;
+      }, 1400);
+    }
+
+    // Tab 2: 遮罩背诵控制
+    function toggleMask(el) {
+      if (el.classList.contains('revealed')) {
+        el.classList.remove('revealed');
+        el.textContent = '点击揭晓';
+      } else {
+        el.classList.add('revealed');
+        el.textContent = el.getAttribute('data-ans');
+      }
+    }
+
+    function toggleAllMasks(show) {
+      document.querySelectorAll('.mask-item').forEach(el => {
+        if (show) {
+          el.classList.add('revealed');
+          el.textContent = el.getAttribute('data-ans');
+        } else {
+          el.classList.remove('revealed');
+          el.textContent = '点击揭晓';
+        }
+      });
+    }
+
+    // Tab 3: 8道真题与陷阱题库
+    const QUESTIONS = [
+      {
+        q: '1.【2014 统考真题】下列指令中，不能在用户态执行的是（ ）。',
+        opts: ['A. Trap 指令', 'B. 跳转指令', 'C. 压栈指令', 'D. 关中断指令'],
+        ans: 3,
+        exp: '选 D。关中断指令属于特权指令，只能在内核态执行；Trap 访管指令专门在用户态下执行以请求内核服务。'
+      },
+      {
+        q: '2.【2015 统考真题】假定指令已装入指令寄存器，执行时不可能导致 CPU 从用户态变为内核态（系统态）的是（ ）。',
+        opts: ['A. DIV R0, R1', 'B. INT n', 'C. NOT R0', 'D. MOV R0, addr'],
+        ans: 2,
+        exp: '选 C。NOT R0 仅对寄存器内部按位取反，不访存、不涉及异常条件，绝不会切换内核态；A 可能除零异常，B 是软中断，D 可能缺页或越界。'
+      },
+      {
+        q: '3.【2013 统考真题】会导致用户进程从用户态切换到内核态的操作有（ ）。',
+        opts: ['A. 整数除以零 + sin()调用', 'B. 整数除以零 + read系统调用', 'C. sin()调用 + read系统调用', 'D. 三者都会切换'],
+        ans: 1,
+        exp: '选 B。整数除以零属于异常（内中断），read 系统调用通过 Trap 陷入内核；sin() 是用户态数学库函数，不切换。'
+      },
+      {
+        q: '4.【别名与 PSW 辨析】操作系统中“目态”和“管态”分别对应什么状态，PSW 模式位通常如何表示？',
+        opts: ['A. 目态=内核态(0)，管态=用户态(1)', 'B. 目态=用户态(1)，管态=内核态(0)', 'C. 目态=用户态(0)，管态=内核态(1)', 'D. 两者均在内核态下运行'],
+        ans: 1,
+        exp: '选 B。记住口诀【用目】【内管系核】【1民0官】：目态即用户态（PSW=1），管态即内核态/系统态（PSW=0）。'
+      },
+      {
+        q: '5.【2016 统考真题】下列关于中断或异常的叙述中，错误的是（ ）。',
+        opts: ['A. “访存时缺页”属于中断', 'B. “整数除以零”属于异常', 'C. “DMA 传送结束”属于中断', 'D. “存储保护错”属于异常'],
+        ans: 0,
+        exp: '选 A。“访存时缺页”是在执行指令过程中由处理器内部 MMU 发现的特殊事件，属于异常（内中断），而非来自外部的中断（外中断）。'
+      },
+      {
+        q: '6.【状态切换铁律】CPU 从用户态切换到内核态，以及从内核态切换回用户态，分别由谁完成？',
+        opts: ['A. 均由操作系统软件完成', 'B. 均由硬件自动完成', 'C. 硬件自动进内核，软件特权指令回用户态', 'D. 软件进内核，硬件回用户态'],
+        ans: 2,
+        exp: '选 C。口诀【硬件进，软件出】：用户态进内核态必须由硬件自动完成；内核态回用户态由操作系统执行特权返回指令（修改 PSW）完成。'
+      },
+      {
+        q: '7.【2017 统考真题】执行系统调用的正确顺序是：①返回用户态 ②执行Trap指令 ③传递系统调用参数 ④执行服务程序',
+        opts: ['A. ②→③→①→④', 'B. ②→④→③→①', 'C. ③→②→④→①', 'D. ③→④→②→①'],
+        ans: 2,
+        exp: '选 C。先备料传参（③）→ 敲门进内核执行 Trap（②）→ 内核办业务执行服务程序（④）→ 返回用户态（①）。'
+      },
+      {
+        q: '8.【高频陷阱】关于 Trap（访管指令），下列说法正确的是（ ）。',
+        opts: ['A. 它是特权指令，只能在内核态执行', 'B. 它是特权指令，但在用户态执行', 'C. 它不是特权指令，必须在用户态执行', 'D. 它与关中断指令权限相同'],
+        ans: 2,
+        exp: '选 C。Trap 指令是专门提供给用户程序在用户态调用操作系统服务的桥梁，因此它不是特权指令，且必须在用户态下执行。'
+      }
+    ];
+
+    let score = 0;
+    let answered = new Set();
+
+    function renderQuiz() {
+      const box = document.getElementById('quizContainer');
+      box.innerHTML = QUESTIONS.map((item, qi) => `
+        <div class="q-card">
+          <div class="q-title">${item.q}</div>
+          <div class="q-opts">
+            ${item.opts.map((opt, oi) => `
+              <button class="opt-btn" id="q${qi}_o${oi}" onclick="answerQ(${qi}, ${oi})">${opt}</button>
+            `).join('')}
+          </div>
+          <div class="q-exp" id="q${qi}_exp">${item.exp}</div>
+        </div>
+      `).join('');
+    }
+
+    function answerQ(qi, oi) {
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const item = QUESTIONS[qi];
+      item.opts.forEach((_, idx) => {
+        const btn = document.getElementById(`q${qi}_o${idx}`);
+        btn.disabled = true;
+        if (idx === item.ans) btn.classList.add('correct');
+        else if (idx === oi) btn.classList.add('wrong');
+      });
+      if (oi === item.ans) score++;
+      document.getElementById('scoreText').textContent = `当前得分：${score} / ${QUESTIONS.length} 题`;
+      document.getElementById(`q${qi}_exp`).classList.add('show');
+    }
+
+    function resetQuiz() {
+      score = 0;
+      answered.clear();
+      document.getElementById('scoreText').textContent = `当前得分：0 / ${QUESTIONS.length} 题`;
+      renderQuiz();
+    }
+
+    renderQuiz();
+  </script>
+</body>
+</html>

@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>考研408 操作系统：用户级线程(ULT) vs 内核级线程(KLT)极简动画图解</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.48;
+      padding: 16px 14px 44px;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-size: 19px;
+      font-weight: 800;
+      color: #111827;
+      line-height: 1.35;
+    }
+
+    /* 置顶：1秒秒杀公式 */
+    .kill-banner {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-left: 5px solid #111827;
+      border-radius: 12px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+    }
+    .kill-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #111827;
+      margin-bottom: 7px;
+    }
+    .kill-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 620px) {
+      .kill-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .kill-box {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      color: #374151;
+    }
+    .kill-box strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    /* 3 个标签 */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f3f4f6;
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #4b5563;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: #ffffff;
+      color: #111827;
+      border-color: #e5e7eb;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .panel {
+      display: none;
+    }
+    .panel.active {
+      display: block;
+    }
+
+    .card {
+      background: #fafafa;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    /* 双沙盘对比 */
+    .dual-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 640px) {
+      .dual-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .sandbox {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .sb-head {
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 5px;
+      border-bottom: 1px dashed #e5e7eb;
+    }
+    .zone-box {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 7px 8px;
+      background: #f9fafb;
+      font-size: 12px;
+    }
+    .zone-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #6b7280;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .boundary-line {
+      border-top: 2px dashed #dc2626;
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #dc2626;
+      padding-top: 2px;
+      margin: 2px 0;
+      transition: all 0.25s ease;
+    }
+    .boundary-line.crossed {
+      background: #fef2f2;
+      border-radius: 4px;
+    }
+    .t-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .pill {
+      background: #ffffff;
+      border: 1.5px solid #d1d5db;
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      transition: all 0.25s ease;
+    }
+    .pill.run {
+      border-color: #16a34a;
+      background: #dcfce7;
+      color: #14532d;
+    }
+    .pill.block {
+      border-color: #dc2626;
+      background: #fee2e2;
+      color: #7f1d1d;
+    }
+    .pill.idle {
+      border-color: #9ca3af;
+      background: #f3f4f6;
+      color: #6b7280;
+    }
+    .cpu-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .core-chip {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      text-align: center;
+      background: #ffffff;
+    }
+    .core-chip.busy {
+      border-color: #16a34a;
+      background: #f0fdf4;
+      color: #15803d;
+    }
+    .core-chip.waste {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+
+    .exp-bar {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #111827;
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 12.8px;
+      color: #1f2937;
+      margin-bottom: 10px;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    @media (max-width: 580px) {
+      .btn-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .act-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1.5px solid #d1d5db;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #111827;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .act-btn:hover {
+      border-color: #111827;
+      background: #f9fafb;
+    }
+    .act-btn.active {
+      background: #111827;
+      color: #ffffff;
+      border-color: #111827;
+    }
+    .act-btn small {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+    .act-btn.active small {
+      color: #d1d5db;
+    }
+
+    /* Tab 2: 映射模型与区别联系表 */
+    .model-stage {
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .model-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .model-btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .m-btn {
+      appearance: none;
+      border: 1.5px solid #d1d5db;
+      background: #f9fafb;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .m-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      text-align: center;
+    }
+
+    .link-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 600px) {
+      .link-cards {
+        grid-template-columns: 1fr;
+      }
+    }
+    .link-item {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-top: 3px solid #2563eb;
+      border-radius: 8px;
+      padding: 8px 9px;
+      font-size: 12px;
+    }
+    .link-item strong {
+      display: block;
+      font-size: 12.8px;
+      margin-bottom: 2px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 7px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 800;
+    }
+
+    /* Tab 3: 真题 */
+    .quiz-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+    .mini-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .q-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 11px;
+      padding: 11px;
+      margin-bottom: 9px;
+    }
+    .q-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-bottom: 7px;
+    }
+    .q-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    @media (max-width: 520px) {
+      .q-opts {
+        grid-template-columns: 1fr;
+      }
+    }
+    .opt-btn {
+      appearance: none;
+      background: #f9fafb;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #1f2937;
+      text-align: left;
+      cursor: pointer;
+    }
+    .opt-btn:hover:not(:disabled) {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .opt-btn.correct {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+      font-weight: 800;
+    }
+    .opt-btn.wrong {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+    .q-exp {
+      display: none;
+      margin-top: 7px;
+      padding: 6px 9px;
+      border-radius: 7px;
+      background: #f8fafc;
+      border-left: 3px solid #2563eb;
+      font-size: 12px;
+      color: #334155;
+    }
+    .q-exp.show {
+      display: block;
+    }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">考研 408 操作系统 · 极简动画版</span>
+      <h1>用户级线程（ULT）vs 内核级线程（KLT）：优缺点、区别与联系</h1>
+    </header>
+
+    <!-- 置顶秒杀公式 -->
+    <section class="kill-banner">
+      <div class="kill-title">⚡ 1 秒秒杀公式（考场直接套用）</div>
+      <div class="kill-grid">
+        <div class="kill-box" style="border-left:4px solid #2563eb;">
+          <strong style="color:#1d4ed8;">👤 用户级线程（ULT）＝ 线程库自管</strong>
+          • <strong>优点</strong>：切换不进内核，速度极快。<br />
+          • <strong>缺点</strong>：一堵全堵、无法多核并行。
+        </div>
+        <div class="kill-box" style="border-left:4px solid #16a34a;">
+          <strong style="color:#15803d;">🛡️ 内核级线程（KLT）＝ OS 内核直管</strong>
+          • <strong>优点</strong>：互不连坐、多核真并行（并发最强）。<br />
+          • <strong>缺点</strong>：切换需进内核态，开销较大。
+        </div>
+        <div class="kill-box" style="border-left:4px solid #ea580c;">
+          <strong style="color:#c2410c;">🔗 核心联系：ULT 必须映射到 KLT 上跑</strong>
+          并发度排序：<strong>1:1（最优）＞ N:M ＞ N:1（最差）</strong>。
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 个切换标签 -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" onclick="switchTab('sim', this)">1. 双沙盘动画对比</button>
+      <button class="tab-btn" onclick="switchTab('map', this)">2. 映射联系与区别表</button>
+      <button class="tab-btn" onclick="switchTab('quiz', this)">3. 真题秒杀闯关</button>
+    </nav>
+
+    <!-- ==================== 面板 1：双沙盘动画对比 ==================== -->
+    <section id="panel-sim" class="panel active">
+      <div class="card">
+        <div class="dual-grid">
+          <!-- 左：ULT -->
+          <div class="sandbox">
+            <div class="sb-head">
+              <span style="color:#1d4ed8;">👤 用户级线程（ULT · 多对一）</span>
+              <span id="ultBadge" style="font-size:11px; color:#15803d;">✅ 极速切换</span>
+            </div>
+            <div class="zone-box">
+              <div class="zone-tag"><span>用户空间（线程库管理 TCB）</span><span>免进内核</span></div>
+              <div class="t-row">
+                <div id="u-t1" class="pill">ULT 1：就绪</div>
+                <div id="u-t2" class="pill run">ULT 2：🟢 运行</div>
+              </div>
+            </div>
+            <div id="u-line" class="boundary-line">━━━ 用户态 / 内核态边界（切换不跨越）━━━</div>
+            <div class="zone-box">
+              <div class="zone-tag"><span>内核空间（OS 只看到 1 个进程）</span><span>1 个调度实体</span></div>
+              <div id="u-pcb" class="pill run">进程 PCB（内核仅分配 1 个核）</div>
+            </div>
+            <div class="cpu-bar">
+              <div id="u-c1" class="core-chip busy">Core 1：跑 ULT 2</div>
+              <div id="u-c2" class="core-chip waste">Core 2：❌ 用不上</div>
+            </div>
+          </div>
+
+          <!-- 右：KLT -->
+          <div class="sandbox">
+            <div class="sb-head">
+              <span style="color:#15803d;">🛡️ 内核级线程（KLT · 一对一）</span>
+              <span id="kltBadge" style="font-size:11px; color:#d97706;">⚠️ 需进内核</span>
+            </div>
+            <div class="zone-box">
+              <div class="zone-tag"><span>用户空间（线程执行体）</span><span>1 对 1 绑定</span></div>
+              <div class="t-row">
+                <div id="k-t1" class="pill">线程 1：就绪</div>
+                <div id="k-t2" class="pill run">线程 2：🟢 运行</div>
+              </div>
+            </div>
+            <div id="k-line" class="boundary-line crossed">⚡ 穿越边界：必须陷入内核态切换 ⚡</div>
+            <div class="zone-box">
+              <div class="zone-tag"><span>内核空间（OS 维护所有 TCB）</span><span>独立调度</span></div>
+              <div class="t-row">
+                <div id="k-tcb1" class="pill">内核 TCB 1</div>
+                <div id="k-tcb2" class="pill run">内核 TCB 2</div>
+              </div>
+            </div>
+            <div class="cpu-bar">
+              <div id="k-c1" class="core-chip busy">Core 1：跑线程 2</div>
+              <div id="k-c2" class="core-chip busy">Core 2：可同时调度</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="simExp" class="exp-bar">
+          <strong>场景 1（线程切换速度）：</strong>ULT 在用户态由线程库直接改寄存器切换，<strong>不进内核、速度极快</strong>；KLT 必须由用户态切入内核态调度，开销较大。
+        </div>
+
+        <div class="btn-grid">
+          <button class="act-btn active" onclick="runSim('switch', this)">
+            1. 线程切换（T1 → T2）
+            <small>ULT 免切态极快 vs KLT 进内核慢</small>
+          </button>
+          <button class="act-btn" onclick="runSim('block', this)">
+            2. T1 发起阻塞读盘 I/O
+            <small>ULT 一堵全堵 vs KLT 互不连坐</small>
+          </button>
+          <button class="act-btn" onclick="runSim('multicore', this)">
+            3. 双核 CPU 并行度对比
+            <small>ULT 只能占 1 核 vs KLT 双核真并行</small>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 面板 2：映射联系与区别表 ==================== -->
+    <section id="panel-map" class="panel">
+      <div class="card">
+        <div class="model-stage">
+          <div class="model-top">
+            <strong style="font-size:13.5px;">🔗 两者核心联系：三种线程映射模型（无“一对多”！）</strong>
+            <div class="model-btns">
+              <button class="m-btn active" onclick="drawModel('n1', this)">多对一 (N:1)</button>
+              <button class="m-btn" onclick="drawModel('11', this)">一对一 (1:1 · 并发最强)</button>
+              <button class="m-btn" onclick="drawModel('nm', this)">多对多 (N:M)</button>
+            </div>
+          </div>
+          <div id="svgBox" class="svg-wrap"></div>
+          <div id="modelExp" class="exp-bar" style="margin-top:8px; margin-bottom:0;"></div>
+        </div>
+
+        <div class="link-cards">
+          <div class="link-item">
+            <strong>联系 1：服务同一进程</strong>
+            均共享所属进程的地址空间、代码段、全局变量与打开文件。
+          </div>
+          <div class="link-item">
+            <strong>联系 2：物理算力依赖</strong>
+            ULT 无法直接上 CPU，必须通过映射到 KLT 才能获得时间片。
+          </div>
+          <div class="link-item">
+            <strong>联系 3：并发度排序</strong>
+            <strong>一对一（最强）＞ 多对多 ＞ 多对一（最弱）</strong>。
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>对比维度</th>
+              <th>用户级线程（ULT）</th>
+              <th>内核级线程（KLT）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>管理者 & 可见性</strong></td>
+              <td>用户空间线程库管理；<strong>OS 内核看不见</strong></td>
+              <td><strong>OS 内核直接管理</strong>并维护内核 TCB</td>
+            </tr>
+            <tr>
+              <td><strong>切换开销</strong></td>
+              <td>✅ <strong>极小</strong>（纯用户态完成，无需模式切换）</td>
+              <td>❌ <strong>较大</strong>（需由用户态陷入内核态调度）</td>
+            </tr>
+            <tr>
+              <td><strong>阻塞连带性</strong></td>
+              <td>❌ <strong>一线程阻塞，整个进程全阻塞</strong></td>
+              <td>✅ <strong>互不影响</strong>（同进程其他线程照常运行）</td>
+            </tr>
+            <tr>
+              <td><strong>多核并行能力</strong></td>
+              <td>❌ <strong>不能</strong>（进程最多只能占 1 个 CPU 核）</td>
+              <td>✅ <strong>能</strong>（可调度到多个 CPU 核心真正并行）</td>
+            </tr>
+            <tr>
+              <td><strong>操作系统兼容性</strong></td>
+              <td>✅ 不支持线程的老式 OS 也能用</td>
+              <td>❌ 必须操作系统内核原生支持</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 面板 3：真题秒杀闯关 ==================== -->
+    <section id="panel-quiz" class="panel">
+      <div class="card">
+        <div class="quiz-top">
+          <span id="scoreText">当前得分：0 / 6 题</span>
+          <button class="mini-btn" onclick="resetQuiz()">重新做题</button>
+        </div>
+        <div id="quizContainer"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + name).classList.add('active');
+    }
+
+    function runSim(mode, btn) {
+      document.querySelectorAll('#panel-sim .act-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const ultBadge = document.getElementById('ultBadge');
+      const kltBadge = document.getElementById('kltBadge');
+      const uT1 = document.getElementById('u-t1');
+      const uT2 = document.getElementById('u-t2');
+      const uLine = document.getElementById('u-line');
+      const uPcb = document.getElementById('u-pcb');
+      const uC1 = document.getElementById('u-c1');
+      const uC2 = document.getElementById('u-c2');
+
+      const kT1 = document.getElementById('k-t1');
+      const kT2 = document.getElementById('k-t2');
+      const kLine = document.getElementById('k-line');
+      const kTcb1 = document.getElementById('k-tcb1');
+      const kTcb2 = document.getElementById('k-tcb2');
+      const kC1 = document.getElementById('k-c1');
+      const kC2 = document.getElementById('k-c2');
+      const exp = document.getElementById('simExp');
+
+      if (mode === 'switch') {
+        ultBadge.textContent = '✅ 极速切换';
+        ultBadge.style.color = '#15803d';
+        uT1.className = 'pill'; uT1.textContent = 'ULT 1：就绪';
+        uT2.className = 'pill run'; uT2.textContent = 'ULT 2：🟢 运行';
+        uLine.className = 'boundary-line';
+        uLine.textContent = '━━━ 用户态 / 内核态边界（切换不跨越）━━━';
+        uPcb.className = 'pill run'; uPcb.textContent = '进程 PCB（内核仅分配 1 个核）';
+        uC1.className = 'core-chip busy'; uC1.textContent = 'Core 1：跑 ULT 2';
+        uC2.className = 'core-chip waste'; uC2.textContent = 'Core 2：❌ 用不上';
+
+        kltBadge.textContent = '⚠️ 需进内核';
+        kltBadge.style.color = '#d97706';
+        kT1.className = 'pill'; kT1.textContent = '线程 1：就绪';
+        kT2.className = 'pill run'; kT2.textContent = '线程 2：🟢 运行';
+        kLine.className = 'boundary-line crossed';
+        kLine.textContent = '⚡ 穿越边界：必须陷入内核态切换 ⚡';
+        kTcb1.className = 'pill'; kTcb1.textContent = '内核 TCB 1';
+        kTcb2.className = 'pill run'; kTcb2.textContent = '内核 TCB 2';
+        kC1.className = 'core-chip busy'; kC1.textContent = 'Core 1：跑线程 2';
+        kC2.className = 'core-chip busy'; kC2.textContent = 'Core 2：可同时调度';
+
+        exp.style.borderLeftColor = '#111827';
+        exp.innerHTML = '<strong>场景 1（线程切换速度）：</strong>ULT 在用户态由线程库直接改寄存器切换，<strong>不进内核、速度极快</strong>；KLT 必须由用户态切入内核态调度，开销较大。';
+      } else if (mode === 'block') {
+        ultBadge.textContent = '❌ 一堵全堵';
+        ultBadge.style.color = '#dc2626';
+        uT1.className = 'pill block'; uT1.textContent = 'ULT 1：🔴 读盘阻塞';
+        uT2.className = 'pill block'; uT2.textContent = 'ULT 2：🔴 无辜停摆';
+        uLine.className = 'boundary-line crossed';
+        uLine.textContent = '⚠️ 系统调用把整个进程 PCB 挂起！';
+        uPcb.className = 'pill block'; uPcb.textContent = '进程 PCB：🔴 整体阻塞';
+        uC1.className = 'core-chip waste'; uC1.textContent = 'Core 1：让给别的进程';
+        uC2.className = 'core-chip waste'; uC2.textContent = 'Core 2：❌ 用不上';
+
+        kltBadge.textContent = '✅ 互不连坐';
+        kltBadge.style.color = '#15803d';
+        kT1.className = 'pill block'; kT1.textContent = '线程 1：🔴 读盘阻塞';
+        kT2.className = 'pill run'; kT2.textContent = '线程 2：🟢 照常跑';
+        kLine.className = 'boundary-line';
+        kLine.textContent = '✅ 内核仅挂起 TCB 1，继续调度 TCB 2';
+        kTcb1.className = 'pill block'; kTcb1.textContent = 'TCB 1：阻塞';
+        kTcb2.className = 'pill run'; kTcb2.textContent = 'TCB 2：🟢 运行';
+        kC1.className = 'core-chip busy'; kC1.textContent = 'Core 1：跑线程 2';
+        kC2.className = 'core-chip busy'; kC2.textContent = 'Core 2：可用';
+
+        exp.style.borderLeftColor = '#dc2626';
+        exp.innerHTML = '<strong>场景 2（阻塞连带性）：</strong>内核看不见 ULT，一旦 ULT 1 发起阻塞 I/O，内核会<strong>挂起整个进程</strong>；而 KLT 下内核只阻塞 TCB 1，线程 2 照常执行。';
+      } else if (mode === 'multicore') {
+        ultBadge.textContent = '❌ 无法多核';
+        ultBadge.style.color = '#dc2626';
+        uT1.className = 'pill idle'; uT1.textContent = 'ULT 1：排队等核';
+        uT2.className = 'pill run'; uT2.textContent = 'ULT 2：🟢 占唯一核';
+        uLine.className = 'boundary-line';
+        uLine.textContent = '━━━ 内核只认 1 个进程，只给 1 个核 ━━━';
+        uPcb.className = 'pill run'; uPcb.textContent = '进程 PCB（最多占 1 核）';
+        uC1.className = 'core-chip busy'; uC1.textContent = 'Core 1：跑 ULT 2';
+        uC2.className = 'core-chip waste'; uC2.textContent = 'Core 2：❌ 干瞪眼闲置';
+
+        kltBadge.textContent = '✅ 双核并行';
+        kltBadge.style.color = '#15803d';
+        kT1.className = 'pill run'; kT1.textContent = '线程 1：🟢 Core 1';
+        kT2.className = 'pill run'; kT2.textContent = '线程 2：🟢 Core 2';
+        kLine.className = 'boundary-line';
+        kLine.textContent = '✅ 内核把 2 个 TCB 分派到 2 个物理核心';
+        kTcb1.className = 'pill run'; kTcb1.textContent = 'TCB 1 → Core 1';
+        kTcb2.className = 'pill run'; kTcb2.textContent = 'TCB 2 → Core 2';
+        kC1.className = 'core-chip busy'; kC1.textContent = 'Core 1：🟢 跑线程 1';
+        kC2.className = 'core-chip busy'; kC2.textContent = 'Core 2：🟢 跑线程 2';
+
+        exp.style.borderLeftColor = '#16a34a';
+        exp.innerHTML = '<strong>场景 3（多核并发性）：</strong>ULT 无论建多少个，同一时刻最多只有 1 个线程上 CPU；KLT 可被分配到<strong>多个 CPU 核心真正同时并行</strong>，并发性远超 ULT！';
+      }
+    }
+
+    function drawModel(type, btn) {
+      document.querySelectorAll('.m-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const svgBox = document.getElementById('svgBox');
+      const exp = document.getElementById('modelExp');
+
+      if (type === 'n1') {
+        svgBox.innerHTML = `
+          <svg width="460" height="135" viewBox="0 0 460 135">
+            <rect x="70" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="108" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 1</text>
+            <rect x="192" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="230" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 2</text>
+            <rect x="314" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="352" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 3</text>
+            <line x1="108" y1="38" x2="230" y2="88" stroke="#64748b" stroke-width="1.8"/>
+            <line x1="230" y1="38" x2="230" y2="88" stroke="#64748b" stroke-width="1.8"/>
+            <line x1="352" y1="38" x2="230" y2="88" stroke="#64748b" stroke-width="1.8"/>
+            <line x1="15" y1="64" x2="445" y2="64" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.5"/>
+            <rect x="170" y="88" width="120" height="32" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+            <text x="230" y="108" font-size="12" font-weight="bold" text-anchor="middle" fill="#991b1b">1 个 KLT（单核）</text>
+          </svg>`;
+        exp.innerHTML = '<strong>多对一模型（N:1）—— 并发性最差：</strong>N 个用户线程挤在 1 个内核线程上，<strong>一阻塞全阻塞、无法多核并行</strong>。';
+      } else if (type === '11') {
+        svgBox.innerHTML = `
+          <svg width="460" height="135" viewBox="0 0 460 135">
+            <rect x="70" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="108" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 1</text>
+            <rect x="192" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="230" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 2</text>
+            <rect x="314" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="352" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 3</text>
+            <line x1="108" y1="38" x2="108" y2="88" stroke="#16a34a" stroke-width="2"/>
+            <line x1="230" y1="38" x2="230" y2="88" stroke="#16a34a" stroke-width="2"/>
+            <line x1="352" y1="38" x2="352" y2="88" stroke="#16a34a" stroke-width="2"/>
+            <line x1="15" y1="64" x2="445" y2="64" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.5"/>
+            <rect x="70" y="88" width="76" height="32" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+            <text x="108" y="108" font-size="12" font-weight="bold" text-anchor="middle" fill="#14532d">KLT 1</text>
+            <rect x="192" y="88" width="76" height="32" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+            <text x="230" y="108" font-size="12" font-weight="bold" text-anchor="middle" fill="#14532d">KLT 2</text>
+            <rect x="314" y="88" width="76" height="32" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+            <text x="352" y="108" font-size="12" font-weight="bold" text-anchor="middle" fill="#14532d">KLT 3</text>
+          </svg>`;
+        exp.innerHTML = '<strong>一对一模型（1:1）—— 并发性最强（Linux / Windows 采用）：</strong>每个线程独立内核调度，<strong>互不阻塞、多核全速并行</strong>，缺点是创建线程内核开销较大。';
+      } else {
+        svgBox.innerHTML = `
+          <svg width="460" height="135" viewBox="0 0 460 135">
+            <rect x="70" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="108" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 1</text>
+            <rect x="192" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="230" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 2</text>
+            <rect x="314" y="10" width="76" height="28" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="352" y="28" font-size="12" font-weight="bold" text-anchor="middle" fill="#1d4ed8">ULT 3</text>
+            <line x1="108" y1="38" x2="155" y2="88" stroke="#2563eb" stroke-width="1.8"/>
+            <line x1="230" y1="38" x2="155" y2="88" stroke="#2563eb" stroke-width="1.8"/>
+            <line x1="230" y1="38" x2="305" y2="88" stroke="#2563eb" stroke-width="1.8"/>
+            <line x1="352" y1="38" x2="305" y2="88" stroke="#2563eb" stroke-width="1.8"/>
+            <line x1="15" y1="64" x2="445" y2="64" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.5"/>
+            <rect x="115" y="88" width="80" height="32" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+            <text x="155" y="108" font-size="12" font-weight="bold" text-anchor="middle" fill="#14532d">KLT 1</text>
+            <rect x="265" y="88" width="80" height="32" rx="7" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+            <text x="305" y="108" font-size="12" font-weight="bold" text-anchor="middle" fill="#14532d">KLT 2</text>
+          </svg>`;
+        exp.innerHTML = '<strong>多对多模型（N:M，N≥M）—— 折中方案：</strong>兼顾低创建开销与多核并行，一线程阻塞时内核仍可调度其余 KLT，但实现复杂度最高。';
+      }
+    }
+
+    const QUESTIONS = [
+      {
+        q: '1.【并发度排名】下列多线程映射模型中，并发性（多核并行与抗阻塞能力）最高的是（ ）。',
+        opts: ['A. 多对一模型', 'B. 一对一模型', 'C. 一对多模型', 'D. 单线程模型'],
+        ans: 1,
+        exp: '选 B。一对一模型（1:1）每个用户线程对应一个内核线程，并发度最高（Linux/Windows 采用）；注意操作系统中不存在“一对多”线程模型。'
+      },
+      {
+        q: '2.【ULT 优点】用户级线程（ULT）相比内核级线程（KLT）最主要的优点是（ ）。',
+        opts: ['A. 能充分利用多核 CPU 并行执行', 'B. 单个线程阻塞不会影响同进程其他线程', 'C. 线程切换在用户态完成，无需模式切换，开销极小', 'D. 由操作系统内核直接维护 TCB'],
+        ans: 2,
+        exp: '选 C。ULT 切换不陷入内核态，速度极快；A、B、D 均是 KLT 的特点。'
+      },
+      {
+        q: '3.【ULT 死穴】某进程采用纯用户级线程（多对一模型）在 4 核 CPU 上运行，创建了 8 个线程，同一时刻最多有（ ）个线程在 CPU 上并行运行。',
+        opts: ['A. 1 个', 'B. 2 个', 'C. 4 个', 'D. 8 个'],
+        ans: 0,
+        exp: '选 A。多对一模型下内核只看得到 1 个进程，只分配 1 个内核调度实体，最多只能占 1 个 CPU 核心。'
+      },
+      {
+        q: '4.【KLT 缺点】与用户级线程相比，内核级线程的主要缺点是（ ）。',
+        opts: ['A. 无法利用多核处理器', 'B. 一个线程阻塞会导致整个进程阻塞', 'C. 线程创建与切换需要操作系统内核介入，开销较大', 'D. 线程间无法共享全局变量'],
+        ans: 2,
+        exp: '选 C。KLT 的调度由内核完成，每次切换都要从用户态切入内核态，开销明显大于 ULT。'
+      },
+      {
+        q: '5.【多对多模型】在多对多（N:M）线程模型中，若一个进程创建了 6 个用户级线程并映射到 3 个内核级线程上，则（ ）。',
+        opts: ['A. 最多能同时在 3 个 CPU 核心上并行运行', 'B. 最多能同时在 6 个 CPU 核心上并行运行', 'C. 任意 1 个线程阻塞就会导致全部 6 个线程阻塞', 'D. 内核不需要维护任何线程控制块'],
+        ans: 0,
+        exp: '选 A。CPU 调度的最小单位是内核级线程（共 3 个），因此最多同时在 3 个核上并行。'
+      },
+      {
+        q: '6.【两者联系】下列关于用户级线程（ULT）和内核级线程（KLT）联系的叙述中，正确的是（ ）。',
+        opts: ['A. ULT 无需依赖任何内核实体即可直接占用物理 CPU', 'B. 两者均共享所属进程的地址空间和全局变量', 'C. KLT 只能用于单核处理器，ULT 只能用于多核处理器', 'D. 同一进程中不能同时存在用户线程和内核线程'],
+        ans: 1,
+        exp: '选 B。无论 ULT 还是 KLT，同一进程内的线程都共享进程地址空间、代码段、全局变量和打开文件。'
+      }
+    ];
+
+    let score = 0;
+    let answered = new Set();
+
+    function renderQuiz() {
+      const box = document.getElementById('quizContainer');
+      box.innerHTML = QUESTIONS.map((item, qi) => `
+        <div class="q-card">
+          <div class="q-title">${item.q}</div>
+          <div class="q-opts">
+            ${item.opts.map((opt, oi) => `
+              <button class="opt-btn" id="q${qi}_o${oi}" onclick="answerQ(${qi}, ${oi})">${opt}</button>
+            `).join('')}
+          </div>
+          <div class="q-exp" id="q${qi}_exp">${item.exp}</div>
+        </div>
+      `).join('');
+    }
+
+    function answerQ(qi, oi) {
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const item = QUESTIONS[qi];
+      item.opts.forEach((_, idx) => {
+        const btn = document.getElementById(`q${qi}_o${idx}`);
+        btn.disabled = true;
+        if (idx === item.ans) btn.classList.add('correct');
+        else if (idx === oi) btn.classList.add('wrong');
+      });
+      if (oi === item.ans) score++;
+      document.getElementById('scoreText').textContent = `当前得分：${score} / ${QUESTIONS.length} 题`;
+      document.getElementById(`q${qi}_exp`).classList.add('show');
+    }
+
+    function resetQuiz() {
+      score = 0;
+      answered.clear();
+      document.getElementById('scoreText').textContent = `当前得分：0 / ${QUESTIONS.length} 题`;
+      renderQuiz();
+    }
+
+    drawModel('n1', document.querySelector('.m-btn'));
+    renderQuiz();
+  </script>
+</body>
+</html>

@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>物理设备名、逻辑设备名、主设备号与从设备号全图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比卡片 */
+        .node-card {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 当前步骤高亮 - 科技蓝 */
+        .node-card.state-active {
+            background-color: #f8fbff;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), 0 4px 12px rgba(37, 99, 235, 0.08);
+        }
+
+        /* 已通过 - 翡翠绿 */
+        .node-card.state-passed {
+            background-color: #f6fef9;
+            border-color: #10b981;
+        }
+
+        /* 换机亮点闪动 */
+        @keyframes swap-flash {
+            0% { transform: scale(0.98); box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.28); }
+            100% { transform: scale(1); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03); }
+        }
+        .flash-swap {
+            animation: swap-flash 0.45s ease-out;
+        }
+
+        /* 向下指针传输光点动画 */
+        @keyframes pointer-flow {
+            0% { transform: translateY(-2px); opacity: 0.45; }
+            50% { transform: translateY(2px); opacity: 1; }
+            100% { transform: translateY(-2px); opacity: 0.45; }
+        }
+        .pointer-pulse {
+            animation: pointer-flow 1.2s infinite ease-in-out;
+        }
+
+        /* 连接线 */
+        .arrow-stem {
+            width: 2px;
+            height: 6px;
+            background-color: #cbd5e1;
+            transition: background-color 0.25s ease;
+        }
+        .arrow-stem.active { background-color: #2563eb; }
+        .arrow-stem.passed { background-color: #10b981; }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏居中容器 (最大宽度 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3.5">
+
+        <!-- 1. 顶部固定精简导航栏 + 3个胶囊切换 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <h1 class="text-[15px] font-black text-slate-900 tracking-tight">设备名与主/从设备号全图解</h1>
+                <span id="header-badge" class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    步骤 0/5
+                </span>
+            </div>
+
+            <!-- 3个胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[11px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    1. 映射工作流 (LUT)
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. 主/从设备号拆解
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. 408考场速记
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 映射工作流 (LUT) ==================== -->
+        <section id="view-tab-1" class="my-auto py-1.5 flex flex-col justify-between flex-1">
+            <!-- 情景开关：模拟换新硬件 -->
+            <div class="my-1.5">
+                <button id="btn-swap-hw" onclick="toggleHardwareSwap()" class="w-full py-2 px-3 rounded-2xl border border-amber-300 bg-amber-50/80 hover:bg-amber-100/70 active:scale-[0.99] transition-all flex items-center justify-between text-left">
+                    <div class="flex items-center gap-2">
+                        <span class="text-base">🔄</span>
+                        <div>
+                            <div class="text-[11.5px] font-black text-amber-900">模拟换新硬件：把旧打印机换成新打印机</div>
+                            <div id="swap-sub" class="text-[10.5px] text-amber-700">当前连接：旧惠普打印机 (物理设备#1)</div>
+                        </div>
+                    </div>
+                    <span id="swap-pill" class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-amber-700 border border-amber-300">
+                        点击换机
+                    </span>
+                </button>
+            </div>
+
+            <!-- 5层动态拓扑 -->
+            <div class="flex flex-col my-auto">
+                <!-- Step 1: 用户程序 (逻辑设备名) -->
+                <div id="t1-node-1" class="node-card rounded-2xl px-3 py-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-1.5 py-0.2 rounded-md text-[10px] font-black bg-blue-600 text-white">STEP 1</span>
+                            <span class="text-[12.5px] font-black text-slate-900">逻辑设备名</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200">通用代号/昵称</span>
+                        </div>
+                        <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">代码永不改</span>
+                    </div>
+                    <div class="mt-1.5 bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1 font-mono-code text-[11px] text-slate-700 flex items-center justify-between">
+                        <span>用户代码: <strong class="text-blue-700">open("my_printer")</strong></span>
+                        <span class="text-[10px] text-slate-400">程序员可见</span>
+                    </div>
+                </div>
+
+                <!-- Arrow 1->2 -->
+                <div class="flex flex-col items-center my-0.5">
+                    <div class="arrow-stem" id="t1-stem-2a"></div>
+                    <span id="t1-tag-2" class="px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200">↓ 传入逻辑名 "my_printer"</span>
+                    <div class="arrow-stem" id="t1-stem-2b"></div>
+                </div>
+
+                <!-- Step 2: 逻辑设备表 LUT -->
+                <div id="t1-node-2" class="node-card rounded-2xl px-3 py-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-1.5 py-0.2 rounded-md text-[10px] font-black bg-indigo-600 text-white">STEP 2</span>
+                            <span class="text-[12.5px] font-black text-slate-900">逻辑设备表 (LUT)</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">翻译对照表</span>
+                        </div>
+                        <span class="text-[10px] font-mono-code font-bold text-slate-500">设备独立性层</span>
+                    </div>
+                    <div id="lut-table-box" class="mt-1.5 bg-slate-50 border border-slate-200/80 rounded-xl px-2 py-1 font-mono-code text-[10.5px] text-slate-700">
+                        <div class="grid grid-cols-3 text-slate-400 border-b border-slate-200/70 pb-0.5 mb-0.5 text-[10px]">
+                            <span>逻辑设备名</span>
+                            <span>物理设备名</span>
+                            <span class="text-right">驱动入口</span>
+                        </div>
+                        <div id="lut-row-active" class="grid grid-cols-3 font-bold text-slate-800 items-center">
+                            <span class="text-blue-700">my_printer</span>
+                            <span id="lut-phys-cell" class="text-amber-700">物理设备#1</span>
+                            <span class="text-right text-purple-700">drv_prn()</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arrow 2->3 -->
+                <div class="flex flex-col items-center my-0.5">
+                    <div class="arrow-stem" id="t1-stem-3a"></div>
+                    <span id="t1-tag-3" class="px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200">↓ 查表译出真实硬件编号</span>
+                    <div class="arrow-stem" id="t1-stem-3b"></div>
+                </div>
+
+                <!-- Step 3: 物理设备名 -->
+                <div id="t1-node-3" class="node-card rounded-2xl px-3 py-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-1.5 py-0.2 rounded-md text-[10px] font-black bg-amber-600 text-white">STEP 3</span>
+                            <span class="text-[12.5px] font-black text-slate-900">物理设备名</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">硬件唯一身份证</span>
+                        </div>
+                        <span id="phys-hw-label" class="text-[10.5px] font-bold text-amber-700">旧惠普打印机 A</span>
+                    </div>
+                    <div class="mt-1.5 bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1 font-mono-code text-[11px] text-slate-700 flex items-center justify-between">
+                        <span>系统内部编号: <strong id="phys-id-text" class="text-amber-700">物理设备#1</strong></span>
+                        <span id="phys-devno-text" class="text-slate-600">设备号 = (4, 0)</span>
+                    </div>
+                </div>
+
+                <!-- Arrow 3->4 -->
+                <div class="flex flex-col items-center my-0.5">
+                    <div class="arrow-stem" id="t1-stem-4a"></div>
+                    <span id="t1-tag-4" class="px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200">↓ 拆解设备号为 (主, 从)</span>
+                    <div class="arrow-stem" id="t1-stem-4b"></div>
+                </div>
+
+                <!-- Step 4: 拆解主/从设备号 -->
+                <div id="t1-node-4" class="node-card rounded-2xl px-3 py-2">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-1.5 py-0.2 rounded-md text-[10px] font-black bg-purple-600 text-white">STEP 4</span>
+                            <span class="text-[12.5px] font-black text-slate-900">主/从设备号拆解</span>
+                        </div>
+                        <span class="text-[10px] font-bold text-purple-700">精准双定位</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 font-mono-code text-[10.5px]">
+                        <div class="bg-purple-50/70 border border-purple-200 rounded-xl px-2 py-1">
+                            <div class="font-black text-purple-800">主设备号 = 4</div>
+                            <div class="text-[10px] text-purple-700">定类型 → 找打印机驱动</div>
+                        </div>
+                        <div class="bg-teal-50/70 border border-teal-200 rounded-xl px-2 py-1">
+                            <div id="minor-val-box" class="font-black text-teal-800">从设备号 = 0</div>
+                            <div id="minor-desc-box" class="text-[10px] text-teal-700">定个体 → 找 DCT_0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Arrow 4->5 -->
+                <div class="flex flex-col items-center my-0.5">
+                    <div class="arrow-stem" id="t1-stem-5a"></div>
+                    <span id="t1-tag-5" class="px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200">↓ 驱动程序 + DCT 参数</span>
+                    <div class="arrow-stem" id="t1-stem-5b"></div>
+                </div>
+
+                <!-- Step 5: 驱动程序执行输出 -->
+                <div id="t1-node-5" class="node-card rounded-2xl px-3 py-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-1.5 py-0.2 rounded-md text-[10px] font-black bg-emerald-600 text-white">STEP 5</span>
+                            <span class="text-[12.5px] font-black text-slate-900">设备驱动程序执行</span>
+                        </div>
+                        <span id="t1-status-5" class="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 text-slate-600">待命</span>
+                    </div>
+                    <div id="t1-exec-desc" class="mt-1 text-[11px] font-mono-code text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1">
+                        执行 drv_prn(minor=0) → 驱动旧惠普打印机打印
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: 主/从设备号拆解实验室 ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1.5 flex-1 flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[12px] font-black text-slate-800">👆 点击任意一台真实硬件，看系统如何编号：</span>
+                </div>
+
+                <!-- 4台真实硬件卡片 (2x2网格) -->
+                <div class="grid grid-cols-2 gap-2 mb-2.5">
+                    <button onclick="selectDevice(0)" id="dev-card-0" class="node-card state-active rounded-2xl p-2.5 text-left transition-all">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-base">🖨️</span>
+                            <span class="font-mono-code text-[10.5px] font-black px-1.5 py-0.2 rounded bg-purple-100 text-purple-800">(4, 0)</span>
+                        </div>
+                        <div class="text-[12px] font-black text-slate-900">惠普激光打印机 A</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">字符设备 · 打印机类</div>
+                    </button>
+
+                    <button onclick="selectDevice(1)" id="dev-card-1" class="node-card rounded-2xl p-2.5 text-left transition-all">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-base">🖨️</span>
+                            <span class="font-mono-code text-[10.5px] font-black px-1.5 py-0.2 rounded bg-purple-100 text-purple-800">(4, 1)</span>
+                        </div>
+                        <div class="text-[12px] font-black text-slate-900">佳能喷墨打印机 B</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">字符设备 · 打印机类</div>
+                    </button>
+
+                    <button onclick="selectDevice(2)" id="dev-card-2" class="node-card rounded-2xl p-2.5 text-left transition-all">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-base">💾</span>
+                            <span class="font-mono-code text-[10.5px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-800">(8, 0)</span>
+                        </div>
+                        <div class="text-[12px] font-black text-slate-900">系统主固态硬盘 C盘</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">块设备 · 磁盘类</div>
+                    </button>
+
+                    <button onclick="selectDevice(3)" id="dev-card-3" class="node-card rounded-2xl p-2.5 text-left transition-all">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-base">💽</span>
+                            <span class="font-mono-code text-[10.5px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-800">(8, 1)</span>
+                        </div>
+                        <div class="text-[12px] font-black text-slate-900">仓库机械硬盘 D盘</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">块设备 · 磁盘类</div>
+                    </button>
+                </div>
+
+                <!-- 中间动态合流/分流拆解面板 -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
+                        <span id="lab-selected-name" class="text-[12.5px] font-black text-blue-700">当前选中：惠普激光打印机 A</span>
+                        <span id="lab-selected-pair" class="font-mono-code text-[11px] font-black px-2 py-0.5 rounded-md bg-slate-900 text-white">主=4 | 从=0</span>
+                    </div>
+
+                    <!-- 双路分流卡片 -->
+                    <div class="space-y-2">
+                        <!-- 主设备号卡片 -->
+                        <div class="bg-white border-2 border-purple-200 rounded-xl p-2.5">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-[12px] font-black text-purple-800">① 主设备号 (Major) = <span id="lab-major-num" class="font-mono-code text-[14px]">4</span></span>
+                                <span class="px-2 py-0.2 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">决定“设备类型”</span>
+                            </div>
+                            <p id="lab-major-desc" class="text-[11.5px] text-slate-700 leading-snug">
+                                用来匹配<strong>哪一套驱动程序</strong>。所有打印机（无论惠普还是佳能）主设备号都是 <code class="font-mono-code font-bold text-purple-700">4</code>，共用同一套打印机驱动程序。
+                            </p>
+                        </div>
+
+                        <!-- 从设备号卡片 -->
+                        <div class="bg-white border-2 border-teal-200 rounded-xl p-2.5">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-[12px] font-black text-teal-800">② 从设备号 (Minor) = <span id="lab-minor-num" class="font-mono-code text-[14px]">0</span></span>
+                                <span class="px-2 py-0.2 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">决定“第几台个体”</span>
+                            </div>
+                            <p id="lab-minor-desc" class="text-[11.5px] text-slate-700 leading-snug">
+                                作为<strong>参数传给驱动程序</strong>，用来定位具体哪一张 <strong>DCT（设备控制表）</strong>。这里定位到第 <code class="font-mono-code font-bold text-teal-700">0</code> 台打印机（惠普 A）。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部口诀条 -->
+            <div class="mt-2 bg-blue-50 border border-blue-200 rounded-2xl px-3 py-2 text-[11.5px] text-blue-900 font-medium">
+                💡 <strong>一句话秒懂：</strong>主设备号找<strong>“工种（驱动代码）”</strong>，从设备号找<strong>“工号（具体哪台机器的 DCT）”</strong>。
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: 408 考场速记与易错陷阱 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1.5 flex-1 flex-col justify-between space-y-2">
+            <!-- 精简四维对照表 -->
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="bg-slate-900 text-white px-3 py-1.5 text-[11.5px] font-black flex items-center justify-between">
+                    <span>📋 四大概念一表通关</span>
+                    <span class="text-[10px] font-normal text-slate-300">考研 408 高频考点</span>
+                </div>
+                <div class="divide-y divide-slate-200 text-[11px]">
+                    <div class="p-2.5">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="font-black text-blue-700">逻辑设备名 (Logical Name)</span>
+                            <span class="px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-bold text-[10px]">用户程序用</span>
+                        </div>
+                        <p class="text-slate-600 leading-snug">程序员在代码里写的<strong>通用代号/昵称</strong>（如 <code class="font-mono-code">my_printer</code>）。优点：实现<strong>设备独立性</strong>，换硬件不用改代码。</p>
+                    </div>
+
+                    <div class="p-2.5">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="font-black text-amber-700">物理设备名 (Physical Name)</span>
+                            <span class="px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 font-bold text-[10px]">OS 内核用</span>
+                        </div>
+                        <p class="text-slate-600 leading-snug">系统赋予每台真实硬件的<strong>唯一身份证</strong>，全系统绝对唯一，由内核查 <strong>LUT（逻辑设备表）</strong>翻译得出。</p>
+                    </div>
+
+                    <div class="p-2.5">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="font-black text-purple-700">主设备号 (Major Number)</span>
+                            <span class="px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 font-bold text-[10px]">定类别 / 找驱动</span>
+                        </div>
+                        <p class="text-slate-600 leading-snug">区分<strong>哪一类设备</strong>，内核用它索引对应的<strong>设备驱动程序</strong>（同类设备主设备号相同）。</p>
+                    </div>
+
+                    <div class="p-2.5">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="font-black text-teal-700">从设备号 (Minor Number)</span>
+                            <span class="px-1.5 py-0.2 rounded bg-teal-50 text-teal-700 font-bold text-[10px]">定个体 / 找 DCT</span>
+                        </div>
+                        <p class="text-slate-600 leading-snug">区分<strong>同类中的具体哪一台</strong>，传给驱动程序以锁定对应的 <strong>DCT（设备控制表）</strong>。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 408 高频陷阱：单用户 LUT vs 多用户 LUT -->
+            <div class="bg-rose-50/70 border border-rose-200 rounded-2xl p-2.5">
+                <div class="flex items-center gap-1.5 mb-1.5">
+                    <span class="px-1.5 py-0.2 rounded bg-rose-600 text-white text-[10px] font-black">408 必考陷阱</span>
+                    <span class="text-[12px] font-black text-rose-900">单用户 LUT vs 多用户 LUT 重名规则</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                    <div class="bg-white border border-rose-200/80 rounded-xl p-2">
+                        <div class="font-black text-slate-900 mb-0.5">单用户系统 (1张总表)</div>
+                        <p class="text-slate-600 leading-snug">全系统只有一张 LUT，因此<strong>逻辑设备名绝对不能重名</strong>（否则查表会冲突）。</p>
+                    </div>
+                    <div class="bg-white border border-emerald-200 rounded-xl p-2">
+                        <div class="font-black text-slate-900 mb-0.5">多用户系统 (每人1张表)</div>
+                        <p class="text-slate-600 leading-snug">每个用户有独立 LUT，<strong>不同用户的逻辑名可以重名</strong>，只要映射到不同物理设备即可。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[12px] font-black text-blue-700">准备阶段：初始就绪</span>
+                    <span id="explain-tag" class="font-mono-code text-[10px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">STEP 0</span>
+                </div>
+                <p id="explain-desc" class="text-[11.5px] text-slate-700 leading-snug">
+                    点击 <strong>“下一步”</strong>，看用户代码里的 <code class="font-mono-code font-bold">my_printer</code> 如何一步步变成真实硬件操作。
+                </p>
+            </div>
+
+            <!-- Tab 1 步进按钮组 -->
+            <div id="controls-tab-1" class="grid grid-cols-4 gap-2">
+                <button onclick="resetStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (1/5)
+                </button>
+            </div>
+
+            <!-- Tab 2 & Tab 3 快捷跳转按钮组 -->
+            <div id="controls-other" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 返回映射工作流
+                </button>
+                <button id="btn-next-tab" onclick="nextTabAction()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    看 408 考场速记 →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        const state = {
+            tab: 1,
+            step: 0,
+            swapped: false, // false: 旧惠普打印机 (4,0); true: 新佳能打印机 (4,1)
+            selectedDeviceIdx: 0
+        };
+
+        const devicesData = [
+            {
+                name: '惠普激光打印机 A',
+                major: 4,
+                minor: 0,
+                typeLabel: '打印机类',
+                driverName: '打印机驱动程序 (drv_prn)',
+                dctName: 'DCT_0 (惠普激光打印机 A)'
+            },
+            {
+                name: '佳能喷墨打印机 B',
+                major: 4,
+                minor: 1,
+                typeLabel: '打印机类',
+                driverName: '打印机驱动程序 (drv_prn)',
+                dctName: 'DCT_1 (佳能喷墨打印机 B)'
+            },
+            {
+                name: '系统主固态硬盘 C盘',
+                major: 8,
+                minor: 0,
+                typeLabel: '磁盘类',
+                driverName: 'SCSI/SATA 磁盘驱动程序 (drv_sd)',
+                dctName: 'DCT_2 (主固态硬盘 C盘)'
+            },
+            {
+                name: '仓库机械硬盘 D盘',
+                major: 8,
+                minor: 1,
+                typeLabel: '磁盘类',
+                driverName: 'SCSI/SATA 磁盘驱动程序 (drv_sd)',
+                dctName: 'DCT_3 (仓库机械硬盘 D盘)'
+            }
+        ];
+
+        function switchTab(tabNum) {
+            state.tab = tabNum;
+            render();
+        }
+
+        function nextTabAction() {
+            if (state.tab === 2) switchTab(3);
+            else switchTab(1);
+        }
+
+        function toggleHardwareSwap() {
+            state.swapped = !state.swapped;
+            const lutBox = document.getElementById('lut-table-box');
+            const physNode = document.getElementById('t1-node-3');
+            lutBox.classList.remove('flash-swap');
+            physNode.classList.remove('flash-swap');
+            void lutBox.offsetWidth; // trigger reflow
+            lutBox.classList.add('flash-swap');
+            physNode.classList.add('flash-swap');
+            render();
+        }
+
+        function resetStep() {
+            state.step = 0;
+            render();
+        }
+
+        function prevStep() {
+            if (state.step > 0) {
+                state.step--;
+                render();
+            }
+        }
+
+        function nextStep() {
+            if (state.step < 5) {
+                state.step++;
+                render();
+            }
+        }
+
+        function selectDevice(idx) {
+            state.selectedDeviceIdx = idx;
+            render();
+        }
+
+        function render() {
+            // 1. 渲染顶部 Tab 按钮高亮
+            [1, 2, 3].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const view = document.getElementById(`view-tab-${t}`);
+                if (state.tab === t) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            // 2. 切换底部控制栏形态
+            const ctrl1 = document.getElementById('controls-tab-1');
+            const ctrlOther = document.getElementById('controls-other');
+            const headerBadge = document.getElementById('header-badge');
+
+            if (state.tab === 1) {
+                ctrl1.classList.remove('hidden');
+                ctrl1.classList.add('grid');
+                ctrlOther.classList.add('hidden');
+                ctrlOther.classList.remove('grid');
+                headerBadge.textContent = `步骤 ${state.step}/5`;
+                renderTab1();
+            } else if (state.tab === 2) {
+                ctrl1.classList.add('hidden');
+                ctrl1.classList.remove('grid');
+                ctrlOther.classList.remove('hidden');
+                ctrlOther.classList.add('grid');
+                document.getElementById('btn-next-tab').textContent = '看 408 考场速记 →';
+                headerBadge.textContent = '交互实验室';
+                renderTab2();
+            } else {
+                ctrl1.classList.add('hidden');
+                ctrl1.classList.remove('grid');
+                ctrlOther.classList.remove('hidden');
+                ctrlOther.classList.add('grid');
+                document.getElementById('btn-next-tab').textContent = '回到第 1 页演练 ↺';
+                headerBadge.textContent = '408 速记卡';
+                renderTab3();
+            }
+        }
+
+        function renderTab1() {
+            // 换机状态文本更新
+            const hwName = state.swapped ? '新佳能打印机 B' : '旧惠普打印机 A';
+            const physId = state.swapped ? '物理设备#2' : '物理设备#1';
+            const minorNum = state.swapped ? 1 : 0;
+
+            document.getElementById('swap-sub').textContent = `当前连接：${hwName} (${physId})`;
+            document.getElementById('swap-pill').textContent = state.swapped ? '已换新机 ✓' : '点击换机';
+            document.getElementById('lut-phys-cell').textContent = physId;
+            document.getElementById('phys-hw-label').textContent = hwName;
+            document.getElementById('phys-id-text').textContent = physId;
+            document.getElementById('phys-devno-text').textContent = `设备号 = (4, ${minorNum})`;
+            document.getElementById('minor-val-box').textContent = `从设备号 = ${minorNum}`;
+            document.getElementById('minor-desc-box').textContent = `定个体 → 找 DCT_${minorNum}`;
+            document.getElementById('t1-exec-desc').textContent = `执行 drv_prn(minor=${minorNum}) → 驱动${hwName}打印`;
+
+            // 按钮状态
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = state.step === 0;
+            btnPrev.className = state.step === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (state.step === 5) {
+                btnNext.disabled = true;
+                btnNext.textContent = '映射贯通 · 打印完成 ✓';
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = `下一步 (${state.step + 1}/5)`;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+
+            // 5个节点高亮
+            for (let i = 1; i <= 5; i++) {
+                const card = document.getElementById(`t1-node-${i}`);
+                card.classList.remove('state-active', 'state-passed');
+                if (state.step === 5) {
+                    card.classList.add('state-passed');
+                } else if (state.step === i) {
+                    card.classList.add('state-active');
+                } else if (state.step > i) {
+                    card.classList.add('state-passed');
+                }
+            }
+
+            // 4条连接线高亮
+            for (let a = 2; a <= 5; a++) {
+                const stemA = document.getElementById(`t1-stem-${a}a`);
+                const stemB = document.getElementById(`t1-stem-${a}b`);
+                const tag = document.getElementById(`t1-tag-${a}`);
+                stemA.className = 'arrow-stem';
+                stemB.className = 'arrow-stem';
+                tag.className = 'px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200';
+
+                if (state.step === a) {
+                    stemA.classList.add('active');
+                    stemB.classList.add('active');
+                    tag.className = 'px-2 py-0.2 rounded-full text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-200 pointer-pulse';
+                } else if (state.step > a || state.step === 5) {
+                    stemA.classList.add('passed');
+                    stemB.classList.add('passed');
+                    tag.className = 'px-2 py-0.2 rounded-full text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200';
+                }
+            }
+
+            // 第5步状态徽章
+            const status5 = document.getElementById('t1-status-5');
+            if (state.step === 5) {
+                status5.textContent = '打印输出中 ✓';
+                status5.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-600 text-white';
+            } else {
+                status5.textContent = '待命';
+                status5.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 text-slate-600';
+            }
+
+            // 解说文案
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            const tag = document.getElementById('explain-tag');
+            const desc = document.getElementById('explain-desc');
+
+            const stepsText = [
+                {
+                    style: 'bg-slate-50 border-slate-200',
+                    tColor: 'text-slate-800',
+                    tag: 'STEP 0 · READY',
+                    title: '初始就绪：体验“设备独立性”魔法',
+                    desc: '点击 <strong>“下一步”</strong> 逐步跟踪映射。你也可以随时点上方<strong>“模拟换新硬件”</strong>，体验换机器完全不用改代码！'
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 1 · 逻辑名',
+                    title: '第 1 步：程序只写“逻辑设备名”（通用代号）',
+                    desc: '程序员在代码里只写逻辑名 <code class="font-mono-code font-bold text-blue-700">"my_printer"</code>，就像外卖地址填“公司前台”，不用管今天前台坐的是谁。'
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 2 · LUT表',
+                    title: '第 2 步：内核查“逻辑设备表 (LUT)”做翻译',
+                    desc: `操作系统在设备独立性层检索 <strong>LUT</strong>，找到 <code class="font-mono-code font-bold">my_printer</code> 这一行，查出它当前绑定的是 <strong>${physId}</strong> 和打印机驱动入口。`
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 3 · 物理名',
+                    title: '第 3 步：拿到“物理设备名”（硬件唯一身份证）',
+                    desc: `译出系统内部唯一的物理设备编号 <strong>${physId}</strong>（对应真实硬件：<strong>${hwName}</strong>），其底层设备号为 <code class="font-mono-code font-bold">(4, ${minorNum})</code>。`
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 4 · 主/从号',
+                    title: '第 4 步：把设备号拆成“主设备号 + 从设备号”',
+                    desc: `<strong>主设备号 4</strong> 决定设备类别（锁定打印机驱动程序）；<strong>从设备号 ${minorNum}</strong> 作为参数传入，锁定具体哪一台的 <strong>DCT_${minorNum}</strong>。`
+                },
+                {
+                    style: 'bg-emerald-50 border-emerald-200',
+                    tColor: 'text-emerald-700',
+                    tag: 'STEP 5 · 执行完成',
+                    title: '第 5 步：全线贯通，驱动硬件完成输出！',
+                    desc: `驱动程序操作 <strong>DCT_${minorNum}</strong> 指挥 <strong>${hwName}</strong> 干活。换新打印机时管理员只需改一下 LUT 表，应用程序一行代码都不用动！`
+                }
+            ];
+
+            const cur = stepsText[state.step];
+            box.className = `${cur.style} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[12px] font-black ${cur.tColor}`;
+            title.textContent = cur.title;
+            tag.textContent = cur.tag;
+            desc.innerHTML = cur.desc;
+        }
+
+        function renderTab2() {
+            const dev = devicesData[state.selectedDeviceIdx];
+
+            [0, 1, 2, 3].forEach(i => {
+                const card = document.getElementById(`dev-card-${i}`);
+                if (i === state.selectedDeviceIdx) {
+                    card.classList.add('state-active');
+                } else {
+                    card.classList.remove('state-active');
+                }
+            });
+
+            document.getElementById('lab-selected-name').textContent = `当前选中：${dev.name}`;
+            document.getElementById('lab-selected-pair').textContent = `主=${dev.major} | 从=${dev.minor}`;
+            document.getElementById('lab-major-num').textContent = dev.major;
+            document.getElementById('lab-minor-num').textContent = dev.minor;
+
+            document.getElementById('lab-major-desc').innerHTML =
+                `用来匹配<strong>哪一套驱动程序</strong>。所有<strong>${dev.typeLabel}</strong>主设备号都是 <code class="font-mono-code font-bold text-purple-700">${dev.major}</code>，共用同一套<strong>${dev.driverName}</strong>。`;
+
+            document.getElementById('lab-minor-desc').innerHTML =
+                `作为<strong>参数传给驱动程序</strong>，用来定位具体哪一张 <strong>DCT（设备控制表）</strong>。这里精准定位到 <strong>${dev.dctName}</strong>。`;
+
+            const box = document.getElementById('explain-box');
+            box.className = 'bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors';
+            document.getElementById('explain-title').className = 'text-[12px] font-black text-purple-700';
+            document.getElementById('explain-title').textContent = '对比观察：试试点两台同类设备（如两台打印机）';
+            document.getElementById('explain-tag').textContent = 'MAJOR / MINOR';
+            document.getElementById('explain-desc').innerHTML =
+                '你会发现：<strong>同类设备主设备号完全相同</strong>（共用驱动程序），全靠<strong>从设备号（0 和 1）</strong>区分到底驱动哪一台机器！';
+        }
+
+        function renderTab3() {
+            const box = document.getElementById('explain-box');
+            box.className = 'bg-emerald-50/70 border border-emerald-200 rounded-2xl px-3 py-2 mb-2 transition-colors';
+            document.getElementById('explain-title').className = 'text-[12px] font-black text-emerald-800';
+            document.getElementById('explain-title').textContent = '考场终极串联：从代码到硬件的完整链条';
+            document.getElementById('explain-tag').textContent = 'SUMMARY';
+            document.getElementById('explain-desc').innerHTML =
+                '<strong>逻辑设备名</strong> <span class="text-slate-400">→(查LUT)→</span> <strong>物理设备名 (主+从)</strong> <span class="text-slate-400">→</span> 主设备号找<strong>驱动</strong>，从设备号找 <strong>DCT</strong>！';
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

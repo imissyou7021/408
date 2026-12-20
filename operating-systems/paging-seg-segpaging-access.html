@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>存储管理地址转换 - 交互演示</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* SVG 动态虚线流动动画 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 6, 6;
+            animation: dashFlow 0.75s linear infinite;
+        }
+        /* 多色脉冲呼吸灯高亮：蓝(页)、紫(段)、琥珀(计算/拼接)、绿(物理内存) */
+        @keyframes pulseBlue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            50% { box-shadow: 0 0 0 5px rgba(37, 99, 235, 0); }
+        }
+        @keyframes pulsePurple {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35); }
+            50% { box-shadow: 0 0 0 5px rgba(124, 58, 237, 0); }
+        }
+        @keyframes pulseAmber {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.35); }
+            50% { box-shadow: 0 0 0 5px rgba(217, 119, 6, 0); }
+        }
+        @keyframes pulseGreen {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.35); }
+            50% { box-shadow: 0 0 0 5px rgba(22, 163, 74, 0); }
+        }
+        .hl-blue {
+            border-color: #2563EB !important;
+            background-color: #EFF6FF !important;
+            animation: pulseBlue 1.8s infinite;
+        }
+        .hl-purple {
+            border-color: #7C3AED !important;
+            background-color: #F5F3FF !important;
+            animation: pulsePurple 1.8s infinite;
+        }
+        .hl-amber {
+            border-color: #D97706 !important;
+            background-color: #FFFBEB !important;
+            animation: pulseAmber 1.8s infinite;
+        }
+        .hl-green {
+            border-color: #16A34A !important;
+            background-color: #F0FDF4 !important;
+            animation: pulseGreen 1.8s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 12px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部导航与模式切换 Tabs -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">存储管理地址转换</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="mem-count-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        访存: 0 / 2
+                    </span>
+                    <span id="step-indicator" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 mono">
+                        0 / 3
+                    </span>
+                </div>
+            </div>
+
+            <!-- 三模式切换胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-paging" onclick="switchMode('paging')" class="py-1.5 text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm">
+                    1. 页式
+                </button>
+                <button id="tab-segmentation" onclick="switchMode('segmentation')" class="py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800">
+                    2. 段式
+                </button>
+                <button id="tab-segpaging" onclick="switchMode('segpaging')" class="py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800">
+                    3. 段页式
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布区域 -->
+    <main id="canvas-container" class="relative max-w-md w-full mx-auto px-3.5 pt-2.5 pb-2 flex-1 flex flex-col justify-center">
+        
+        <!-- SVG 动态连线层 -->
+        <svg id="connector-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                </marker>
+                <marker id="arrow-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                </marker>
+                <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                </marker>
+                <marker id="arrow-green" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A" />
+                </marker>
+            </defs>
+            <g id="svg-paths-layer"></g>
+        </svg>
+
+        <!-- ==================== 模式 1：页式存储视图 ==================== -->
+        <div id="view-paging" class="flex flex-col gap-3">
+            <!-- 1. 页表基址 & 逻辑地址 -->
+            <section class="grid grid-cols-12 gap-2 items-stretch">
+                <div id="pg-ptbr" class="col-span-4 card-base p-2 flex flex-col justify-center items-center text-center">
+                    <span class="text-[10px] font-semibold text-slate-400">页表基址 PTBR</span>
+                    <span class="mono text-xs font-bold text-slate-800 mt-0.5">0x1000</span>
+                </div>
+                <div class="col-span-8 card-base p-2">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] font-semibold text-slate-400">逻辑地址</span>
+                        <span class="text-[10px] text-slate-400 mono">(P, W)</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 text-center">
+                        <div id="pg-p" class="rounded-lg border border-slate-200 bg-slate-50 py-1">
+                            <div class="text-[9px] text-slate-500">页号 P</div>
+                            <div class="mono text-xs font-bold text-slate-900">2</div>
+                        </div>
+                        <div id="pg-w" class="rounded-lg border border-slate-200 bg-slate-50 py-1">
+                            <div class="text-[9px] text-slate-500">页内偏移 W</div>
+                            <div class="mono text-xs font-bold text-slate-900">0x1A</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 页表 -->
+            <section class="card-base p-2.5 relative">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">页表</span>
+                    <span class="text-[10px] mono text-slate-400">始址 0x1000</span>
+                </div>
+                <div class="grid grid-cols-2 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                    <span>页号 P</span>
+                    <span>物理块号 b</span>
+                </div>
+                <div class="divide-y divide-slate-100 text-xs mono text-center">
+                    <div class="grid grid-cols-2 py-1 text-slate-400"><span>0</span><span>7</span></div>
+                    <div class="grid grid-cols-2 py-1 text-slate-400"><span>1</span><span>3</span></div>
+                    <div id="pg-row-2" class="grid grid-cols-2 py-1.5 rounded-md font-semibold text-slate-700 border border-transparent transition-all">
+                        <span>2</span><span class="text-blue-600 font-bold">5</span>
+                    </div>
+                </div>
+                <div id="pg-tag-1" class="hidden absolute -top-2.5 right-2.5 bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                    第1次访存
+                </div>
+            </section>
+
+            <!-- 3. 物理地址拼接器 -->
+            <section id="pg-concat-box" class="card-base p-2.5 flex items-center justify-between">
+                <div class="flex flex-col">
+                    <span class="text-xs font-bold text-slate-800">物理地址</span>
+                    <span class="text-[10px] font-semibold text-amber-600">直接拼接 [b | W]</span>
+                </div>
+                <div class="flex items-center gap-1 mono">
+                    <div id="pg-out-b" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400">
+                        块号: ?
+                    </div>
+                    <span class="text-amber-500 font-bold text-xs">|</span>
+                    <div id="pg-out-w" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400">
+                        偏移: ?
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 物理内存 -->
+            <section class="card-base p-2.5 relative">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">物理内存</span>
+                    <span class="text-[10px] text-slate-400">定长物理块</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center mono text-xs">
+                    <div class="p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400">
+                        <div class="text-[10px]">块 4</div><div class="mt-0.5">...</div>
+                    </div>
+                    <div id="pg-mem-5" class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-all">
+                        <div class="text-[10px] font-semibold">块 5 (0x1A)</div>
+                        <div class="mt-0.5 font-bold text-slate-900">目标数据</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400">
+                        <div class="text-[10px]">块 6</div><div class="mt-0.5">...</div>
+                    </div>
+                </div>
+                <div id="pg-tag-2" class="hidden absolute -top-2.5 right-2.5 bg-green-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                    第2次访存 (共2次)
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== 模式 2：段式存储视图 ==================== -->
+        <div id="view-segmentation" class="hidden flex-col gap-3">
+            <!-- 1. 段表基址 & 逻辑地址 -->
+            <section class="grid grid-cols-12 gap-2 items-stretch">
+                <div id="sg-stbr" class="col-span-4 card-base p-2 flex flex-col justify-center items-center text-center">
+                    <span class="text-[10px] font-semibold text-slate-400">段表基址 STBR</span>
+                    <span class="mono text-xs font-bold text-slate-800 mt-0.5">0x0800</span>
+                </div>
+                <div class="col-span-8 card-base p-2">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] font-semibold text-slate-400">逻辑地址</span>
+                        <span class="text-[10px] text-slate-400 mono">(S, W)</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 text-center">
+                        <div id="sg-s" class="rounded-lg border border-slate-200 bg-slate-50 py-1">
+                            <div class="text-[9px] text-slate-500">段号 S</div>
+                            <div class="mono text-xs font-bold text-slate-900">1</div>
+                        </div>
+                        <div id="sg-w" class="rounded-lg border border-slate-200 bg-slate-50 py-1">
+                            <div class="text-[9px] text-slate-500">段内偏移 W</div>
+                            <div class="mono text-xs font-bold text-slate-900">0x0040</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 段表 -->
+            <section class="card-base p-2.5 relative">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">段表</span>
+                    <span class="text-[10px] mono text-slate-400">始址 0x0800</span>
+                </div>
+                <div class="grid grid-cols-3 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                    <span>段号 S</span>
+                    <span>段长 Limit</span>
+                    <span>基址 Base</span>
+                </div>
+                <div class="divide-y divide-slate-100 text-xs mono text-center">
+                    <div class="grid grid-cols-3 py-1 text-slate-400"><span>0</span><span>0x0200</span><span>0x2000</span></div>
+                    <div id="sg-row-1" class="grid grid-cols-3 py-1.5 rounded-md font-semibold text-slate-700 border border-transparent transition-all">
+                        <span>1</span><span class="text-purple-600">0x0500</span><span class="text-purple-600 font-bold">0x3000</span>
+                    </div>
+                    <div class="grid grid-cols-3 py-1 text-slate-400"><span>2</span><span>0x0100</span><span>0x4200</span></div>
+                </div>
+                <div id="sg-tag-1" class="hidden absolute -top-2.5 right-2.5 bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                    第1次访存
+                </div>
+            </section>
+
+            <!-- 3. 越界校验 & 基址加法器 -->
+            <section id="sg-adder-box" class="card-base p-2.5 flex items-center justify-between gap-2">
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-800">加法器</span>
+                        <span id="sg-check-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-100 text-green-700 mono">
+                            W &lt; 段长 ✓
+                        </span>
+                    </div>
+                    <span class="text-[10px] font-semibold text-amber-600 mt-0.5">Base + W 相加</span>
+                </div>
+                <div id="sg-calc-res" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 mono text-xs font-bold text-slate-400">
+                    基址 + 偏移 = ?
+                </div>
+            </section>
+
+            <!-- 4. 物理内存 -->
+            <section class="card-base p-2.5 relative">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">物理内存</span>
+                    <span class="text-[10px] text-slate-400">变长连续段</span>
+                </div>
+                <div class="grid grid-cols-12 gap-1.5 text-center mono text-xs">
+                    <div class="col-span-3 p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400 flex flex-col justify-center">
+                        <div class="text-[10px]">段 0</div><div class="text-[10px]">0x2000</div>
+                    </div>
+                    <div id="sg-mem-seg1" class="col-span-6 p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-all">
+                        <div class="text-[10px] font-semibold">段 1 (基址 0x3000)</div>
+                        <div class="mt-0.5 font-bold text-slate-900">0x3040: 目标数据</div>
+                    </div>
+                    <div class="col-span-3 p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400 flex flex-col justify-center">
+                        <div class="text-[10px]">段 2</div><div class="text-[10px]">0x4200</div>
+                    </div>
+                </div>
+                <div id="sg-tag-2" class="hidden absolute -top-2.5 right-2.5 bg-green-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                    第2次访存 (共2次)
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== 模式 3：段页式存储视图 ==================== -->
+        <div id="view-segpaging" class="hidden flex-col gap-2.5">
+            <!-- 1. STBR & 三维逻辑地址 -->
+            <section class="grid grid-cols-12 gap-2 items-stretch">
+                <div id="sp-stbr" class="col-span-4 card-base p-2 flex flex-col justify-center items-center text-center">
+                    <span class="text-[10px] font-semibold text-slate-400">段表基址 STBR</span>
+                    <span class="mono text-xs font-bold text-slate-800 mt-0.5">0x1000</span>
+                </div>
+                <div class="col-span-8 card-base p-2">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] font-semibold text-slate-400">逻辑地址</span>
+                        <span class="text-[10px] text-slate-400 mono">(S, P, W)</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1 text-center">
+                        <div id="sp-s" class="rounded-lg border border-slate-200 bg-slate-50 py-1">
+                            <div class="text-[9px] text-slate-500">段号 S</div>
+                            <div class="mono text-xs font-bold text-slate-900">2</div>
+                        </div>
+                        <div id="sp-p" class="rounded-lg border border-slate-200 bg-slate-50 py-1">
+                            <div class="text-[9px] text-slate-500">页号 P</div>
+                            <div class="mono text-xs font-bold text-slate-900">1</div>
+                        </div>
+                        <div id="sp-w" class="rounded-lg border border-slate-200 bg-slate-50 py-1">
+                            <div class="text-[9px] text-slate-500">偏移 W</div>
+                            <div class="mono text-xs font-bold text-slate-900">0x1A</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 并排双表：段表(紫) + 页表(蓝) -->
+            <section class="grid grid-cols-2 gap-2 items-start">
+                <!-- 段表 -->
+                <div class="card-base p-2 relative">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold text-slate-800">段表</span>
+                        <span class="text-[10px] mono text-slate-400">0x1000</span>
+                    </div>
+                    <div class="grid grid-cols-2 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                        <span>段号 S</span>
+                        <span>页表始址</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 text-xs mono text-center">
+                        <div class="grid grid-cols-2 py-1 text-slate-400"><span>0</span><span>0x1200</span></div>
+                        <div class="grid grid-cols-2 py-1 text-slate-400"><span>1</span><span>0x1500</span></div>
+                        <div id="sp-seg-row-2" class="grid grid-cols-2 py-1 rounded-md font-semibold text-slate-700 border border-transparent transition-all">
+                            <span>2</span><span class="text-purple-600 font-bold">0x2000</span>
+                        </div>
+                    </div>
+                    <div id="sp-tag-1" class="hidden absolute -top-2.5 right-1.5 bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                        第1次访存
+                    </div>
+                </div>
+
+                <!-- 页表 -->
+                <div class="card-base p-2 relative">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold text-slate-800">页表 (段2)</span>
+                        <span class="text-[10px] mono text-purple-600 font-semibold">0x2000</span>
+                    </div>
+                    <div class="grid grid-cols-2 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                        <span>页号 P</span>
+                        <span>块号 b</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 text-xs mono text-center">
+                        <div class="grid grid-cols-2 py-1 text-slate-400"><span>0</span><span>8</span></div>
+                        <div id="sp-page-row-1" class="grid grid-cols-2 py-1 rounded-md font-semibold text-slate-700 border border-transparent transition-all">
+                            <span>1</span><span class="text-blue-600 font-bold">5</span>
+                        </div>
+                        <div class="grid grid-cols-2 py-1 text-slate-400"><span>2</span><span>3</span></div>
+                    </div>
+                    <div id="sp-tag-2" class="hidden absolute -top-2.5 right-1.5 bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                        第2次访存
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 物理地址拼接 -->
+            <section id="sp-concat-box" class="card-base p-2 flex items-center justify-between">
+                <div class="flex flex-col">
+                    <span class="text-xs font-bold text-slate-800">物理地址</span>
+                    <span class="text-[10px] font-semibold text-amber-600">直接拼接 [b | W]</span>
+                </div>
+                <div class="flex items-center gap-1 mono">
+                    <div id="sp-out-b" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400">
+                        块号: ?
+                    </div>
+                    <span class="text-amber-500 font-bold text-xs">|</span>
+                    <div id="sp-out-w" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400">
+                        偏移: ?
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 物理内存 -->
+            <section class="card-base p-2 relative">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-slate-800">物理内存</span>
+                    <span class="text-[10px] text-slate-400">按物理块存储</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center mono text-xs">
+                    <div class="p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400">
+                        <div class="text-[10px]">块 4</div><div>...</div>
+                    </div>
+                    <div id="sp-mem-5" class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-all">
+                        <div class="text-[10px] font-semibold">块 5 (0x1A)</div>
+                        <div class="font-bold text-slate-900">目标数据</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400">
+                        <div class="text-[10px]">块 6</div><div>...</div>
+                    </div>
+                </div>
+                <div id="sp-tag-3" class="hidden absolute -top-2.5 right-2.5 bg-green-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                    第3次访存 (共3次)
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- 底部固定操作栏 + 极简提示条 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3.5 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简步骤提示文字 (不超过20字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    点击下一步开始页式地址转换
+                </p>
+            </div>
+
+            <!-- 控制按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button id="btn-reset" onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm shadow-blue-200 active:scale-95 transition">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 三种模式的步骤定义与视觉规则（每条提示严格控制不超过20字）
+        const MODES = {
+            paging: {
+                maxMem: 2,
+                steps: [
+                    { caption: "初始状态：页式存储(2次访存)", mem: 0, dot: "bg-slate-400", btnColor: "bg-blue-600" },
+                    { caption: "查页表：由页号2得物理块号5", mem: 1, dot: "bg-blue-600", btnColor: "bg-blue-600" },
+                    { caption: "地址拼接：块号5与偏移0x1A拼接", mem: 1, dot: "bg-amber-600", btnColor: "bg-amber-600" },
+                    { caption: "访问主存：读取块5偏移0x1A数据", mem: 2, dot: "bg-green-600", btnColor: "bg-green-600" }
+                ]
+            },
+            segmentation: {
+                maxMem: 2,
+                steps: [
+                    { caption: "初始状态：段式存储(2次访存)", mem: 0, dot: "bg-slate-400", btnColor: "bg-purple-600" },
+                    { caption: "查段表：由段号1得基址0x3000", mem: 1, dot: "bg-purple-600", btnColor: "bg-purple-600" },
+                    { caption: "越界校验后，基址0x3000 + 偏移0x0040", mem: 1, dot: "bg-amber-600", btnColor: "bg-amber-600" },
+                    { caption: "访问主存：读取0x3040处目标数据", mem: 2, dot: "bg-green-600", btnColor: "bg-green-600" }
+                ]
+            },
+            segpaging: {
+                maxMem: 3,
+                steps: [
+                    { caption: "初始状态：段页式存储(3次访存)", mem: 0, dot: "bg-slate-400", btnColor: "bg-blue-600" },
+                    { caption: "查段表：由段号2得页表始址0x2000", mem: 1, dot: "bg-purple-600", btnColor: "bg-purple-600" },
+                    { caption: "查页表：由页号1得物理块号5", mem: 2, dot: "bg-blue-600", btnColor: "bg-blue-600" },
+                    { caption: "地址拼接：块号5与偏移0x1A拼接", mem: 2, dot: "bg-amber-600", btnColor: "bg-amber-600" },
+                    { caption: "访问主存：读取块5偏移0x1A数据", mem: 3, dot: "bg-green-600", btnColor: "bg-green-600" }
+                ]
+            }
+        };
+
+        let currentMode = 'paging';
+        let currentStep = 0;
+
+        // 获取元素锚点相对容器坐标
+        function getAnchor(elId, anchor = 'center') {
+            const container = document.getElementById('canvas-container').getBoundingClientRect();
+            const el = document.getElementById(elId);
+            if (!el) return { x: 0, y: 0 };
+            const rect = el.getBoundingClientRect();
+            const x = rect.left - container.left;
+            const y = rect.top - container.top;
+            const w = rect.width;
+            const h = rect.height;
+
+            switch (anchor) {
+                case 'top': return { x: x + w / 2, y: y };
+                case 'bottom': return { x: x + w / 2, y: y + h };
+                case 'left': return { x: x, y: y + h / 2 };
+                case 'right': return { x: x + w, y: y + h / 2 };
+                default: return { x: x + w / 2, y: y + h / 2 };
+            }
+        }
+
+        // 添加一条动态 SVG 连线
+        function addSvgPath(d, color) {
+            const layer = document.getElementById('svg-paths-layer');
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const colorMap = {
+                blue: '#2563EB',
+                purple: '#7C3AED',
+                amber: '#D97706',
+                green: '#16A34A'
+            };
+            path.setAttribute('d', d);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', colorMap[color] || '#2563EB');
+            path.setAttribute('stroke-width', '2.5');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('marker-end', `url(#arrow-${color})`);
+            path.classList.add('animate-flow');
+            layer.appendChild(path);
+        }
+
+        // 切换模式
+        function switchMode(mode) {
+            currentMode = mode;
+            currentStep = 0;
+
+            // 更新 Tab 样式
+            const tabs = {
+                paging: { id: 'tab-paging', activeText: 'text-blue-600' },
+                segmentation: { id: 'tab-segmentation', activeText: 'text-purple-600' },
+                segpaging: { id: 'tab-segpaging', activeText: 'text-blue-600' }
+            };
+
+            Object.keys(tabs).forEach(key => {
+                const btn = document.getElementById(tabs[key].id);
+                const view = document.getElementById(`view-${key}`);
+                if (key === mode) {
+                    btn.className = `py-1.5 text-xs font-bold rounded-lg transition-all bg-white ${tabs[key].activeText} shadow-sm`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            renderStep();
+        }
+
+        // 重置所有高亮与徽章
+        function resetVisuals() {
+            document.getElementById('svg-paths-layer').innerHTML = '';
+            document.querySelectorAll('.hl-blue, .hl-purple, .hl-amber, .hl-green').forEach(el => {
+                el.classList.remove('hl-blue', 'hl-purple', 'hl-amber', 'hl-green');
+            });
+            ['pg-tag-1', 'pg-tag-2', 'sg-tag-1', 'sg-tag-2', 'sg-check-badge', 'sp-tag-1', 'sp-tag-2', 'sp-tag-3'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+        }
+
+        // 渲染当前模式与步骤
+        function renderStep() {
+            resetVisuals();
+
+            const modeCfg = MODES[currentMode];
+            const totalSteps = modeCfg.steps.length - 1;
+            const stepData = modeCfg.steps[currentStep];
+
+            // 更新顶部计数器与底部栏
+            document.getElementById('mem-count-badge').textContent = `访存: ${stepData.mem} / ${modeCfg.maxMem}`;
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${totalSteps}`;
+            document.getElementById('step-caption').textContent = stepData.caption;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${stepData.dot}`;
+            document.getElementById('progress-bar').style.width = `${(currentStep / totalSteps) * 100}%`;
+
+            // 按钮状态
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${stepData.btnColor}`;
+            btnNext.textContent = (currentStep === totalSteps) ? "完成 (点击重播)" : "下一步";
+
+            // 分发三种模式的图形高亮与连线
+            if (currentMode === 'paging') renderPaging();
+            else if (currentMode === 'segmentation') renderSegmentation();
+            else if (currentMode === 'segpaging') renderSegPaging();
+        }
+
+        // 1. 页式渲染逻辑
+        function renderPaging() {
+            const outB = document.getElementById('pg-out-b');
+            const outW = document.getElementById('pg-out-w');
+            if (currentStep >= 2) {
+                outB.textContent = "块号: 5";
+                outB.className = "px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800";
+                outW.textContent = "偏移: 0x1A";
+                outW.className = "px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800";
+            } else {
+                outB.textContent = "块号: ?";
+                outB.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400";
+                outW.textContent = "偏移: ?";
+                outW.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400";
+            }
+
+            if (currentStep === 0) {
+                document.getElementById('pg-ptbr').classList.add('hl-blue');
+                document.getElementById('pg-p').classList.add('hl-blue');
+            } else if (currentStep === 1) {
+                document.getElementById('pg-ptbr').classList.add('hl-blue');
+                document.getElementById('pg-p').classList.add('hl-blue');
+                document.getElementById('pg-row-2').classList.add('hl-blue');
+                document.getElementById('pg-tag-1').classList.remove('hidden');
+
+                const p1 = getAnchor('pg-p', 'bottom');
+                const p2 = getAnchor('pg-row-2', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x} ${p1.y + 25}, ${p2.x} ${p2.y - 25}, ${p2.x} ${p2.y}`, 'blue');
+            } else if (currentStep === 2) {
+                document.getElementById('pg-row-2').classList.add('hl-amber');
+                document.getElementById('pg-w').classList.add('hl-amber');
+                document.getElementById('pg-concat-box').classList.add('hl-amber');
+
+                const pB1 = getAnchor('pg-row-2', 'bottom');
+                const pB2 = getAnchor('pg-out-b', 'top');
+                addSvgPath(`M ${pB1.x} ${pB1.y} L ${pB2.x} ${pB2.y}`, 'amber');
+
+                const pW1 = getAnchor('pg-w', 'right');
+                const pW2 = getAnchor('pg-out-w', 'right');
+                addSvgPath(`M ${pW1.x} ${pW1.y} C ${pW1.x + 26} ${pW1.y}, ${pW2.x + 26} ${pW2.y}, ${pW2.x} ${pW2.y}`, 'amber');
+            } else if (currentStep === 3) {
+                document.getElementById('pg-concat-box').classList.add('hl-green');
+                document.getElementById('pg-mem-5').classList.add('hl-green');
+                document.getElementById('pg-tag-2').classList.remove('hidden');
+
+                const p1 = getAnchor('pg-concat-box', 'bottom');
+                const p2 = getAnchor('pg-mem-5', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'green');
+            }
+        }
+
+        // 2. 段式渲染逻辑
+        function renderSegmentation() {
+            const calcRes = document.getElementById('sg-calc-res');
+            if (currentStep >= 2) {
+                calcRes.textContent = "0x3000 + 0x0040 = 0x3040";
+                calcRes.className = "px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-50 mono text-[11px] font-bold text-amber-800";
+                document.getElementById('sg-check-badge').classList.remove('hidden');
+            } else {
+                calcRes.textContent = "基址 + 偏移 = ?";
+                calcRes.className = "px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 mono text-xs font-bold text-slate-400";
+            }
+
+            if (currentStep === 0) {
+                document.getElementById('sg-stbr').classList.add('hl-purple');
+                document.getElementById('sg-s').classList.add('hl-purple');
+            } else if (currentStep === 1) {
+                document.getElementById('sg-stbr').classList.add('hl-purple');
+                document.getElementById('sg-s').classList.add('hl-purple');
+                document.getElementById('sg-row-1').classList.add('hl-purple');
+                document.getElementById('sg-tag-1').classList.remove('hidden');
+
+                const p1 = getAnchor('sg-s', 'bottom');
+                const p2 = getAnchor('sg-row-1', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x} ${p1.y + 25}, ${p2.x} ${p2.y - 25}, ${p2.x} ${p2.y}`, 'purple');
+            } else if (currentStep === 2) {
+                document.getElementById('sg-row-1').classList.add('hl-amber');
+                document.getElementById('sg-w').classList.add('hl-amber');
+                document.getElementById('sg-adder-box').classList.add('hl-amber');
+
+                const pB1 = getAnchor('sg-row-1', 'bottom');
+                const pB2 = getAnchor('sg-calc-res', 'top');
+                addSvgPath(`M ${pB1.x} ${pB1.y} L ${pB2.x} ${pB2.y}`, 'amber');
+
+                const pW1 = getAnchor('sg-w', 'right');
+                const pW2 = getAnchor('sg-calc-res', 'right');
+                addSvgPath(`M ${pW1.x} ${pW1.y} C ${pW1.x + 24} ${pW1.y}, ${pW2.x + 24} ${pW2.y}, ${pW2.x} ${pW2.y}`, 'amber');
+            } else if (currentStep === 3) {
+                document.getElementById('sg-adder-box').classList.add('hl-green');
+                document.getElementById('sg-mem-seg1').classList.add('hl-green');
+                document.getElementById('sg-tag-2').classList.remove('hidden');
+
+                const p1 = getAnchor('sg-adder-box', 'bottom');
+                const p2 = getAnchor('sg-mem-seg1', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'green');
+            }
+        }
+
+        // 3. 段页式渲染逻辑
+        function renderSegPaging() {
+            const outB = document.getElementById('sp-out-b');
+            const outW = document.getElementById('sp-out-w');
+            if (currentStep >= 3) {
+                outB.textContent = "块号: 5";
+                outB.className = "px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800";
+                outW.textContent = "偏移: 0x1A";
+                outW.className = "px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800";
+            } else {
+                outB.textContent = "块号: ?";
+                outB.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400";
+                outW.textContent = "偏移: ?";
+                outW.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400";
+            }
+
+            if (currentStep === 0) {
+                document.getElementById('sp-stbr').classList.add('hl-purple');
+                document.getElementById('sp-s').classList.add('hl-purple');
+            } else if (currentStep === 1) {
+                document.getElementById('sp-stbr').classList.add('hl-purple');
+                document.getElementById('sp-s').classList.add('hl-purple');
+                document.getElementById('sp-seg-row-2').classList.add('hl-purple');
+                document.getElementById('sp-tag-1').classList.remove('hidden');
+
+                const p1 = getAnchor('sp-s', 'bottom');
+                const p2 = getAnchor('sp-seg-row-2', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x} ${p1.y + 22}, ${p2.x} ${p2.y - 22}, ${p2.x} ${p2.y}`, 'purple');
+            } else if (currentStep === 2) {
+                document.getElementById('sp-seg-row-2').classList.add('hl-purple');
+                document.getElementById('sp-p').classList.add('hl-blue');
+                document.getElementById('sp-page-row-1').classList.add('hl-blue');
+                document.getElementById('sp-tag-2').classList.remove('hidden');
+
+                const p1 = getAnchor('sp-seg-row-2', 'right');
+                const p2 = getAnchor('sp-page-row-1', 'left');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x + 16} ${p1.y}, ${p2.x - 16} ${p2.y}, ${p2.x} ${p2.y}`, 'blue');
+            } else if (currentStep === 3) {
+                document.getElementById('sp-page-row-1').classList.add('hl-amber');
+                document.getElementById('sp-w').classList.add('hl-amber');
+                document.getElementById('sp-concat-box').classList.add('hl-amber');
+
+                const pB1 = getAnchor('sp-page-row-1', 'bottom');
+                const pB2 = getAnchor('sp-out-b', 'top');
+                addSvgPath(`M ${pB1.x} ${pB1.y} L ${pB2.x} ${pB2.y}`, 'amber');
+
+                const pW1 = getAnchor('sp-w', 'right');
+                const pW2 = getAnchor('sp-out-w', 'right');
+                addSvgPath(`M ${pW1.x} ${pW1.y} C ${pW1.x + 22} ${pW1.y}, ${pW2.x + 22} ${pW2.y}, ${pW2.x} ${pW2.y}`, 'amber');
+            } else if (currentStep === 4) {
+                document.getElementById('sp-concat-box').classList.add('hl-green');
+                document.getElementById('sp-mem-5').classList.add('hl-green');
+                document.getElementById('sp-tag-3').classList.remove('hidden');
+
+                const p1 = getAnchor('sp-concat-box', 'bottom');
+                const p2 = getAnchor('sp-mem-5', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'green');
+            }
+        }
+
+        function nextStep() {
+            const maxStep = MODES[currentMode].steps.length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                renderStep();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+            }
+        }
+
+        function resetDemo() {
+            currentStep = 0;
+            renderStep();
+        }
+
+        // 支持键盘左右方向键便捷操作
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => renderStep());
+        window.addEventListener('resize', () => renderStep());
+    </script>
+</body>
+</html>

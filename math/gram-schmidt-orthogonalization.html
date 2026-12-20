@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>考研线代：施密特正交化（Schmidt）几何原理与手算公式全图解</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    background-color: #ffffff;
+    color: #0f172a;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  .font-mono-code {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .card-pure {
+    background-color: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes dashFlow {
+    to {
+      stroke-dashoffset: -16;
+    }
+  }
+  .flow-dash {
+    stroke-dasharray: 4 4;
+    animation: dashFlow 0.8s linear infinite;
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.94); opacity: 0.35; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .pop-anim {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: popIn 0.22s ease-out forwards;
+  }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+  <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+  <div class="w-full max-w-[480px] min-h-screen bg-white flex flex-col justify-between px-3.5 pt-2.5 pb-3.5 gap-2">
+
+    <!-- 1. 顶部精简标题栏 + 步骤徽章 + 3 个主切换胶囊 Tab -->
+    <header class="shrink-0">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="w-1.5 h-4 rounded-full bg-[#2563eb] shrink-0"></span>
+          <h1 class="text-[13.5px] font-black text-slate-900 tracking-tight truncate">施密特正交化（Schmidt）几何与公式全图解</h1>
+        </div>
+        <span id="top-badge" class="font-mono-code text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0 ml-1">
+          几何 1/4
+        </span>
+      </div>
+
+      <!-- 3 个主胶囊 Tab -->
+      <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200">
+        <button id="tab-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full text-[10px] font-extrabold bg-white text-[#2563eb] shadow-xs transition-all">
+          1. 几何本质：砍影子变直角
+        </button>
+        <button id="tab-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-[10px] font-extrabold text-slate-600 hover:text-slate-900 transition-all">
+          2. 公式拆解与 3D 推广
+        </button>
+        <button id="tab-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-[10px] font-extrabold text-slate-600 hover:text-slate-900 transition-all">
+          3. 手算实战与防坑自测
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: 几何本质：砍影子变直角 ==================== -->
+    <section id="view-1" class="flex-1 flex flex-col justify-between gap-2">
+      <!-- 4 步子胶囊切换 -->
+      <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="t1-s0" onclick="setT1Step(0)" class="py-1.5 px-0.5 rounded-lg text-[9.5px] font-black bg-white text-[#2563eb] shadow-2xs transition-all leading-tight">
+          ① 歪斜两棍
+          <span class="block text-[8px] font-bold opacity-80">α₁ 与 α₂</span>
+        </button>
+        <button id="t1-s1" onclick="setT1Step(1)" class="py-1.5 px-0.5 rounded-lg text-[9.5px] font-black text-slate-600 transition-all leading-tight">
+          ② 固定基准
+          <span class="block text-[8px] font-bold opacity-80">β₁ = α₁</span>
+        </button>
+        <button id="t1-s2" onclick="setT1Step(2)" class="py-1.5 px-0.5 rounded-lg text-[9.5px] font-black text-slate-600 transition-all leading-tight">
+          ③ ✂️砍影子
+          <span class="block text-[8px] font-bold opacity-80">掰成 90°</span>
+        </button>
+        <button id="t1-s3" onclick="setT1Step(3)" class="py-1.5 px-0.5 rounded-lg text-[9.5px] font-black text-slate-600 transition-all leading-tight">
+          ④ 缩成 1 米
+          <span class="block text-[8px] font-bold opacity-80">单位化 e₁,e₂</span>
+        </button>
+      </div>
+
+      <!-- 主 SVG 几何演示舞台 -->
+      <div class="card-pure rounded-2xl p-2.5 flex-1 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-1">
+          <span id="t1-chart-title" class="text-[11px] font-black text-slate-900">初始痛点：α₁ 与 α₂ 歪斜夹角约 45°，算投影太难用</span>
+          <span id="t1-chart-pill" class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-[#e11d48]">
+            斜坐标系(痛点)
+          </span>
+        </div>
+
+        <div class="w-full h-[186px] my-auto select-none">
+          <svg id="svg-t1" viewBox="0 0 360 186" class="w-full h-full overflow-visible">
+            <defs>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+              </marker>
+              <marker id="arr-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#e11d48" />
+              </marker>
+              <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669" />
+              </marker>
+              <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706" />
+              </marker>
+            </defs>
+            <g id="layer-t1"></g>
+          </svg>
+        </div>
+
+        <div id="t1-oneliner" class="bg-amber-50 border-[1.5px] border-amber-300 rounded-xl px-2.5 py-1.5 text-center text-[10.5px] font-black text-amber-900">
+          目标：不改变张成的空间，把歪斜的 <span class="font-mono-code">α₁, α₂</span> 掰成<strong>互相垂直且长度为 1</strong> 的标准尺子！
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 公式拆解与 3D 推广 ==================== -->
+    <section id="view-2" class="hidden flex-1 flex-col justify-between gap-2">
+      <!-- 2 个子切换胶囊 -->
+      <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="t2-s0" onclick="setT2Sub(0)" class="py-1.5 px-1 rounded-lg text-[10px] font-black bg-white text-[#2563eb] shadow-2xs transition-all">
+          ① 二维两向量公式拆解
+        </button>
+        <button id="t2-s1" onclick="setT2Sub(1)" class="py-1.5 px-1 rounded-lg text-[10px] font-black text-slate-600 transition-all">
+          ② 三维三向量 β₃ 怎么求
+        </button>
+      </div>
+
+      <div id="t2-body" class="card-pure rounded-2xl p-2.5 flex-1 flex flex-col justify-between">
+        <!-- 由 JS 动态渲染 -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 手算实战与防坑自测 ==================== -->
+    <section id="view-3" class="hidden flex-1 flex-col justify-between gap-1.5">
+      <!-- 上半区：考研经典整数化简手算模板 -->
+      <div class="card-pure rounded-2xl p-2.5 flex-1 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-black text-slate-900">📝 真题手算模板：把 α₁=(1,1,0)ᵀ, α₂=(1,0,1)ᵀ 正交单位化</span>
+          <span class="font-mono-code text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-[#059669]">先化整再单位化</span>
+        </div>
+
+        <div class="flex flex-col gap-1 my-1 text-[10px] font-mono-code">
+          <div class="bg-white border border-slate-200 rounded-lg px-2 py-1 flex items-center justify-between">
+            <span class="font-sans font-black text-[#2563eb]">① 定基准</span>
+            <span class="font-extrabold text-slate-900">β₁ = α₁ = (1, 1, 0)ᵀ</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg px-2 py-1 flex items-center justify-between">
+            <span class="font-sans font-black text-[#e11d48]">② 算内积</span>
+            <span class="font-extrabold text-slate-900">(α₂, β₁) = 1×1+0×1+1×0 = 1；(β₁, β₁) = 2</span>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg px-2 py-1 flex items-center justify-between">
+            <span class="font-sans font-black text-[#059669]">③ 砍影子</span>
+            <span class="font-extrabold text-slate-900">β₂ = (1,0,1)ᵀ - ½(1,1,0)ᵀ = (½, -½, 1)ᵀ</span>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-300 rounded-lg px-2 py-1 flex items-center justify-between">
+            <span class="font-sans font-black text-[#059669]">④ 单位化</span>
+            <span class="font-extrabold text-[#059669]">e₁ = 1/√2(1,1,0)ᵀ；e₂ = 1/√6(1,-1,2)ᵀ</span>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-300 rounded-lg px-2 py-1 text-[9.5px] font-black text-amber-900 leading-snug">
+          💡 <strong>考场绝招：</strong>算出 <span class="font-mono-code">β₂=(½,-½,1)ᵀ</span> 后，可<strong>先乘 2 化整为 (1,-1,2)ᵀ</strong> 再除以模长 √6，大幅减少分数算错！
+        </div>
+      </div>
+
+      <!-- 下半区：4 道防坑选择题 -->
+      <div class="bg-amber-50/70 border-[1.5px] border-amber-300 rounded-2xl p-2">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] font-black text-amber-900">⚡ 施密特正交化防坑自测 (<span id="q-num">1</span>/4)</span>
+          <button onclick="nextQuiz()" class="font-mono-code text-[9.5px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#d97706] text-white active:scale-95">
+            下一题 ↻
+          </button>
+        </div>
+        <div id="q-text" class="text-[10px] font-black text-slate-900 leading-snug mb-1.5"></div>
+        <div id="q-opts" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- 2. 底部固定单手拇指控制栏 -->
+    <footer class="shrink-0">
+      <div class="bg-slate-50 border-[1.5px] border-slate-200 rounded-2xl px-3 py-2 mb-2">
+        <div class="flex items-center justify-between mb-0.5">
+          <span id="explain-title" class="text-[11.5px] font-black text-[#2563eb]">① 原始两根歪斜向量 α₁ 和 α₂</span>
+          <span id="explain-tag" class="font-mono-code text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500">几何 1/4</span>
+        </div>
+        <p id="explain-desc" class="text-[11px] font-bold text-slate-700 leading-snug">
+          斜坐标系里算长度和投影非常麻烦，我们需要把 α₂ 顺着 α₁ 方向的“多余平行分量”砍掉！
+        </p>
+      </div>
+
+      <!-- 单手拇指按钮组 -->
+      <div class="grid grid-cols-4 gap-2">
+        <button onclick="resetApp()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xs border border-slate-200 transition-all">
+          重置
+        </button>
+        <button id="btn-prev" onclick="prevAction()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xs border border-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+          上一步
+        </button>
+        <button id="btn-next" onclick="nextAction()" class="col-span-2 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs shadow-xs transition-all">
+          下一步：② 固定基准 β₁ →
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+<script>
+const QUIZ_BANK = [
+  {
+    q: '1. 公式 β₂ = α₂ - [(α₂, β₁) / (β₁, β₁)] β₁ 中，分母为什么是 (β₁, β₁) 而不是 ||β₁||？',
+    opts: ['A. 因为后面还乘了一个向量 β₁', 'B. 写起来更对称好看', 'C. 两者数值完全相等', 'D. 防止分母为 0'],
+    ans: 0,
+    tip: '极易记混！投影长度是 (α₂,β₁)/||β₁||，要变成向量还得再乘单位方向 β₁/||β₁||，两个 ||β₁|| 相乘就变成了 ||β₁||² = (β₁,β₁)！'
+  },
+  {
+    q: '2. 对线性无关向量组 α₁, α₂ 做施密特正交化得到 β₁, β₂ 后，两者张成的向量空间（ ）。',
+    opts: ['A. 完全相同（等价）', 'B. 维数变小了', 'C. 旋转后不再等价', 'D. 变成零空间'],
+    ans: 0,
+    tip: '核心性质！每一步只是做初等倍加变换（减去前面向量的倍数），所以 {β₁, β₂} 与原向量组 {α₁, α₂} 严格等价！'
+  },
+  {
+    q: '3. 在做施密特正交单位化时，正确的操作顺序必须是（ ）。',
+    opts: ['A. 先全部正交化，最后统一单位化', 'B. 先单位化，再正交化', 'C. 边单位化边正交化更快', 'D. 顺序无所谓'],
+    ans: 0,
+    tip: '血泪教训！如果中途提前单位化，会出现大量根号分数，算 β₂、β₃ 时计算量暴增！必须先正交化（还能乘倍数去分母），最后一步再统一除以模长！'
+  },
+  {
+    q: '4. 算出 β₂ = (1/2, -1/2, 1)ᵀ 后，为了方便后续计算 β₃ 和单位化，可将其替换成（ ）。',
+    opts: ['A. (1, -1, 2)ᵀ（同向放大2倍）', 'B. (1, 1, 2)ᵀ', 'C. (1/2, 1/2, 1)ᵀ', 'D. 不能乘任何常数'],
+    ans: 0,
+    tip: '正交只看方向（角度90°），向量放大 2 倍依然严格垂直于 β₁，且后续单位化除以模长 √6 后结果分毫不差！'
+  }
+];
+
+const state = {
+  tab: 1,
+  t1Step: 0,     // 0: 歪斜两棍, 1: 固定基准β₁, 2: ✂️砍影子变直角β₂, 3: 单位化e₁,e₂
+  t2Sub: 0,      // 0: 二维公式拆解, 1: 三维β₃推广
+  formulaPart: 0,// 0: 整体概览, 1: (α₂,β₁), 2: /(β₁,β₁), 3: ×β₁
+  quizIdx: 0,
+  quizPicked: -1
+};
+
+function switchTab(t) {
+  state.tab = t;
+  render();
+}
+
+function setT1Step(s) {
+  state.t1Step = s;
+  renderTab1();
+}
+
+function setT2Sub(s) {
+  state.t2Sub = s;
+  renderTab2();
+}
+
+function setFormulaPart(p) {
+  state.formulaPart = p;
+  renderTab2();
+}
+
+function pickQuiz(idx) {
+  state.quizPicked = idx;
+  renderTab3();
+}
+
+function nextQuiz() {
+  state.quizIdx = (state.quizIdx + 1) % QUIZ_BANK.length;
+  state.quizPicked = -1;
+  renderTab3();
+}
+
+function resetApp() {
+  state.tab = 1;
+  state.t1Step = 0;
+  state.t2Sub = 0;
+  state.formulaPart = 0;
+  state.quizIdx = 0;
+  state.quizPicked = -1;
+  render();
+}
+
+function prevAction() {
+  if (state.tab === 1) {
+    if (state.t1Step > 0) {
+      state.t1Step--;
+      renderTab1();
+    }
+  } else if (state.tab === 2) {
+    if (state.t2Sub > 0) {
+      state.t2Sub--;
+      renderTab2();
+    } else {
+      state.tab = 1;
+      state.t1Step = 3;
+      render();
+    }
+  } else {
+    state.tab = 2;
+    state.t2Sub = 1;
+    render();
+  }
+}
+
+function nextAction() {
+  if (state.tab === 1) {
+    if (state.t1Step < 3) {
+      state.t1Step++;
+      renderTab1();
+    } else {
+      state.tab = 2;
+      state.t2Sub = 0;
+      render();
+    }
+  } else if (state.tab === 2) {
+    if (state.t2Sub < 1) {
+      state.t2Sub++;
+      renderTab2();
+    } else {
+      state.tab = 3;
+      render();
+    }
+  }
+}
+
+function render() {
+  [1, 2, 3].forEach(i => {
+    const btn = document.getElementById(`tab-${i}`);
+    const view = document.getElementById(`view-${i}`);
+    if (state.tab === i) {
+      btn.className = 'py-1.5 px-1 rounded-full text-[10px] font-extrabold bg-white text-[#2563eb] shadow-xs transition-all';
+      view.classList.remove('hidden');
+      view.classList.add('flex');
+    } else {
+      btn.className = 'py-1.5 px-1 rounded-full text-[10px] font-extrabold text-slate-600 hover:text-slate-900 transition-all';
+      view.classList.add('hidden');
+      view.classList.remove('flex');
+    }
+  });
+
+  if (state.tab === 1) renderTab1();
+  else if (state.tab === 2) renderTab2();
+  else renderTab3();
+}
+
+function updateBottomNav(prevDisabled, nextDisabled, nextText, isDone = false) {
+  document.getElementById('btn-prev').disabled = prevDisabled;
+  const btnNext = document.getElementById('btn-next');
+  btnNext.disabled = nextDisabled;
+  btnNext.textContent = nextText;
+  btnNext.className = isDone
+    ? 'col-span-2 py-2.5 rounded-xl bg-[#059669] text-white font-extrabold text-xs cursor-default'
+    : 'col-span-2 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs shadow-xs transition-all';
+}
+
+function renderTab1() {
+  [0, 1, 2, 3].forEach(i => {
+    document.getElementById(`t1-s${i}`).className = state.t1Step === i
+      ? 'py-1.5 px-0.5 rounded-lg text-[9.5px] font-black bg-white text-[#2563eb] shadow-2xs transition-all leading-tight'
+      : 'py-1.5 px-0.5 rounded-lg text-[9.5px] font-black text-slate-600 transition-all leading-tight';
+  });
+
+  const s = state.t1Step;
+  document.getElementById('top-badge').textContent = `几何 ${s + 1}/4`;
+
+  const nextLabels = [
+    '下一步：② 固定基准 β₁ →',
+    '下一步：③ ✂️砍影子变直角 →',
+    '下一步：④ 缩成 1 米单位化 →',
+    '进入专题 2：公式拆解 →'
+  ];
+  updateBottomNav(s === 0, false, nextLabels[s], false);
+
+  const title = document.getElementById('t1-chart-title');
+  const pill = document.getElementById('t1-chart-pill');
+  const oneliner = document.getElementById('t1-oneliner');
+  const layer = document.getElementById('layer-t1');
+
+  // 坐标原点 O = (90, 148)
+  // α₁ = β₁ 沿水平向右: (90, 148) -> (290, 148) (长度 200px)
+  // α₂ 沿约 45° 斜向上: (90, 148) -> (210, 42) (dx=120, dy=-106)
+  // α₂ 在 β₁ 上的投影点 P = (210, 148)
+  // 垂直分量 β₂ = α₂ - proj = (90, 148) -> (90, 42) (长度 106px)
+  const ox = 90, oy = 148;
+  let svg = '';
+
+  // 背景淡网格与坐标轴
+  svg += `<line x1="35" y1="${oy}" x2="335" y2="${oy}" stroke="#cbd5e1" stroke-width="1.2" />`;
+  svg += `<line x1="${ox}" y1="16" x2="${ox}" y2="170" stroke="#cbd5e1" stroke-width="1.2" />`;
+  svg += `<circle cx="${ox}" cy="${oy}" r="3.5" fill="#0f172a" />`;
+  svg += `<text x="${ox - 12}" y="${oy + 13}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" fill="#475569">O</text>`;
+
+  if (s === 0) {
+    title.textContent = '① 原始痛点：α₁ 与 α₂ 歪斜夹角约 45°，算投影太难用';
+    pill.textContent = '歪斜两棍(非正交)';
+    pill.className = 'font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-[#e11d48]';
+
+    // α₁ (蓝)
+    svg += `<line x1="${ox}" y1="${oy}" x2="290" y2="${oy}" stroke="#2563eb" stroke-width="3" marker-end="url(#arr-blue)" />`;
+    svg += `<text x="296" y="${oy + 4}" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="900" fill="#2563eb">α₁</text>`;
+
+    // α₂ (红)
+    svg += `<line x1="${ox}" y1="${oy}" x2="210" y2="42" stroke="#e11d48" stroke-width="3" marker-end="url(#arr-rose)" />`;
+    svg += `<text x="216" y="38" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="900" fill="#e11d48">α₂</text>`;
+
+    // 歪斜夹角弧线
+    svg += `<path d="M 135 ${oy} A 45 45 0 0 0 123 118" fill="none" stroke="#d97706" stroke-width="2" />`;
+    svg += `<text x="144" y="132" font-size="10" font-weight="900" fill="#d97706">歪斜角 ≈ 41° (不是90°!)</text>`;
+
+    oneliner.innerHTML = '类比：给你两根歪斜的木棍 <span class="font-mono-code">α₁, α₂</span>，要把它们掰成 <strong>90° 直角尺子</strong>！';
+    setExplain('① 原始两根歪斜向量 α₁ 和 α₂', '几何 1/4', '歪斜坐标系里计算内积和坐标分解极麻烦，施密特正交化就是一套“把歪棍掰直”的流水线！');
+
+  } else if (s === 1) {
+    title.textContent = '② 第一步：固定第一根不动，直接让 β₁ = α₁ 当基准';
+    pill.textContent = 'β₁ = α₁ (立基准)';
+    pill.className = 'font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-[#2563eb]';
+
+    svg += `<g class="pop-anim">`;
+    svg += `<line x1="${ox}" y1="${oy}" x2="290" y2="${oy}" stroke="#2563eb" stroke-width="3.6" marker-end="url(#arr-blue)" />`;
+    svg += `<rect x="155" y="${oy + 8}" width="78" height="18" rx="6" fill="#eff6ff" stroke="#2563eb" />`;
+    svg += `<text x="194" y="${oy + 20}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="900" fill="#2563eb">基准 β₁ = α₁</text>`;
+    svg += `</g>`;
+
+    svg += `<line x1="${ox}" y1="${oy}" x2="210" y2="42" stroke="#e11d48" stroke-width="2.6" marker-end="url(#arr-rose)" />`;
+    svg += `<text x="216" y="38" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="900" fill="#e11d48">α₂ (待掰直)</text>`;
+
+    oneliner.innerHTML = '口诀：<strong>老大不动（β₁ = α₁）</strong>，老二 <span class="font-mono-code">α₂</span> 迁就老大掰成直角！';
+    setExplain('② 固定基准向量 β₁ = α₁', '几何 2/4', '第一根向量没有任何约束，直接原封不动保留下来作为整个正交坐标系的第一个基准轴！');
+
+  } else if (s === 2) {
+    title.textContent = '③ 核心绝招：砍掉 α₂ 落在 β₁ 上的平行影子，剩下垂直 β₂！';
+    pill.textContent = '✂️ β₂ = α₂ - 影子';
+    pill.className = 'font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-[#059669]';
+
+    // β₁ 底线
+    svg += `<line x1="${ox}" y1="${oy}" x2="295" y2="${oy}" stroke="#2563eb" stroke-width="2.5" marker-end="url(#arr-blue)" />`;
+    svg += `<text x="301" y="${oy + 4}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="900" fill="#2563eb">β₁</text>`;
+
+    // 原始 α₂ (淡红虚线)
+    svg += `<line x1="${ox}" y1="${oy}" x2="210" y2="42" stroke="#fda4af" stroke-width="2.2" stroke-dasharray="4 3" marker-end="url(#arr-rose)" />`;
+    svg += `<text x="216" y="38" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="900" fill="#e11d48">α₂</text>`;
+
+    // 投影垂线 (210, 42) -> (210, 148)
+    svg += `<line x1="210" y1="42" x2="210" y2="${oy}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3" />`;
+
+    // 平行影子分量 proj = (90, 148) -> (210, 148) 用琥珀色粗条高亮
+    svg += `<line x1="${ox}" y1="${oy - 3}" x2="210" y2="${oy - 3}" stroke="#d97706" stroke-width="4" />`;
+    svg += `<text x="150" y="${oy + 14}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#d97706">平行影子 proj = [(α₂,β₁)/(β₁,β₁)]β₁</text>`;
+
+    // 剪刀/减法向量箭头从 (210, 42) 指向 (90, 42)
+    svg += `<line x1="206" y1="42" x2="96" y2="42" stroke="#d97706" stroke-width="2" class="flow-dash" marker-end="url(#arr-amber)" />`;
+    svg += `<text x="150" y="33" text-anchor="middle" font-size="9.5" font-weight="900" fill="#d97706">✂️ 减去影子 (-proj)</text>`;
+
+    // 最终垂直的绿色 β₂ = (90, 148) -> (90, 42)
+    svg += `<g class="pop-anim">`;
+    svg += `<line x1="${ox}" y1="${oy}" x2="${ox}" y2="44" stroke="#059669" stroke-width="3.6" marker-end="url(#arr-green)" />`;
+    svg += `<text x="${ox - 10}" y="36" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="900" fill="#059669">β₂</text>`;
+    // 90° 直角小方框！
+    svg += `<polyline points="${ox},${oy - 14} ${ox + 14},${oy - 14} ${ox + 14},${oy}" fill="none" stroke="#059669" stroke-width="2" />`;
+    svg += `<text x="${ox + 18}" y="${oy - 16}" font-size="9.5" font-weight="900" fill="#059669">90° 严格垂直!</text>`;
+    svg += `</g>`;
+
+    oneliner.innerHTML = '几何本质：<strong>任何向量减去它在基准上的影子，剩下的必然严格垂直于基准！</strong>';
+    setExplain('③ 核心动作：从 α₂ 中减去平行影子，得到垂直的 β₂', '几何 3/4', '把 α₂ 拆成“顺着 β₁ 的影子”和“垂直于 β₁ 的高度”两部分；把影子砍掉，留下的 β₂ 自然和 β₁ 成 90° 直角！');
+
+  } else {
+    title.textContent = '④ 最后一步：各自除以自身长度，缩成 1 米标准尺子 e₁, e₂';
+    pill.textContent = '单位化：eᵢ = βᵢ / ||βᵢ||';
+    pill.className = 'font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-[#2563eb]';
+
+    const unitR = 72;
+    // 单位圆参考虚线
+    svg += `<circle cx="${ox}" cy="${oy}" r="${unitR}" fill="#ecfdf5" fill-opacity="0.35" stroke="#10b981" stroke-width="1.4" stroke-dasharray="4 3" />`;
+    svg += `<text x="${ox + unitR + 6}" y="${oy - 48}" font-size="8.5" font-weight="800" fill="#059669">单位圆 (长度 = 1)</text>`;
+
+    // 原始长 β₁ 和 β₂ (淡色背景)
+    svg += `<line x1="${ox}" y1="${oy}" x2="290" y2="${oy}" stroke="#93c5fd" stroke-width="2" stroke-dasharray="3 2" />`;
+    svg += `<text x="294" y="${oy + 4}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" fill="#64748b">原β₁</text>`;
+    svg += `<line x1="${ox}" y1="${oy}" x2="${ox}" y2="42" stroke="#6ee7b7" stroke-width="2" stroke-dasharray="3 2" />`;
+    svg += `<text x="${ox - 8}" y="38" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" fill="#64748b">原β₂</text>`;
+
+    // 单位化后的 e₁, e₂ (长度均为 72px)
+    svg += `<g class="pop-anim">`;
+    svg += `<line x1="${ox}" y1="${oy}" x2="${ox + unitR}" y2="${oy}" stroke="#2563eb" stroke-width="3.8" marker-end="url(#arr-blue)" />`;
+    svg += `<text x="${ox + unitR - 6}" y="${oy + 16}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="900" fill="#2563eb">e₁ = β₁/||β₁||</text>`;
+
+    svg += `<line x1="${ox}" y1="${oy}" x2="${ox}" y2="${oy - unitR}" stroke="#059669" stroke-width="3.8" marker-end="url(#arr-green)" />`;
+    svg += `<text x="${ox - 8}" y="${oy - unitR + 4}" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="900" fill="#059669">e₂ = β₂/||β₂||</text>`;
+
+    svg += `<polyline points="${ox},${oy - 14} ${ox + 14},${oy - 14} ${ox + 14},${oy}" fill="none" stroke="#059669" stroke-width="2" />`;
+    svg += `</g>`;
+
+    oneliner.innerHTML = '大功告成：<span class="font-mono-code text-[#2563eb]">(e₁, e₂) = 0</span>（两两垂直）且 <span class="font-mono-code text-[#059669]">||e₁|| = ||e₂|| = 1</span>（标准单位长）！';
+    setExplain('④ 单位化：必须先全部正交化，最后再统一除以各自模长', '几何 4/4', '注意顺序铁律：千万不要在算出 β₁ 后立刻除以根号单位化，否则后面算 β₂ 全是根号分数，极易算错！');
+  }
+
+  layer.innerHTML = svg;
+}
+
+function renderTab2() {
+  [0, 1].forEach(i => {
+    document.getElementById(`t2-s${i}`).className = state.t2Sub === i
+      ? 'py-1.5 px-1 rounded-lg text-[10px] font-black bg-white text-[#2563eb] shadow-2xs transition-all'
+      : 'py-1.5 px-1 rounded-lg text-[10px] font-black text-slate-600 transition-all';
+  });
+
+  document.getElementById('top-badge').textContent = `公式 ${state.t2Sub + 1}/2`;
+  updateBottomNav(false, false, state.t2Sub === 0 ? '下一步：三维 β₃ 推广 →' : '进入专题 3：手算与自测 →', false);
+
+  const body = document.getElementById('t2-body');
+
+  if (state.t2Sub === 0) {
+    const p = state.formulaPart;
+    const partDetails = [
+      {
+        title: '👆 点击上方公式的任意一块，看它到底在算什么！',
+        desc: '整个式子只干一件事：把 α₂ 顺着 β₁ 方向的“平行影子”算出来并减掉。'
+      },
+      {
+        title: '① 分子 (α₂, β₁)：内积点乘，测 α₂ 和 β₁ 有多“顺路”',
+        desc: '内积等于 ||α₂||·||β₁||·cosθ。夹角越顺路，内积越大；如果两者已经垂直，内积直接等于 0（不用砍影子）！'
+      },
+      {
+        title: '② 分母 (β₁, β₁)：即 ||β₁||²，消除 β₁ 自身长度带来的放大',
+        desc: '投影长度是 (α₂,β₁)/||β₁||，要变回向量还得乘单位向量 β₁/||β₁||，两个 ||β₁|| 相乘就变成了 ||β₁||² = (β₁, β₁)！'
+      },
+      {
+        title: '③ 乘上向量 β₁：把算出来的比例系数变成“影子向量”',
+        desc: '前面的分数 [(α₂,β₁)/(β₁,β₁)] 只是一个纯数字比例，乘上向量 β₁ 后才变成真正能被 α₂ 减去的“平行影子向量”！'
+      }
+    ];
+
+    body.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-black text-slate-900">🔍 点击公式模块逐块破译（再也不怕记错分母！）</span>
+        <span class="font-mono-code text-[9px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-[#2563eb]">可点击拆解</span>
+      </div>
+
+      <!-- 可点击公式卡片 -->
+      <div class="bg-white border-[1.5px] border-slate-300 rounded-2xl p-2.5 my-1 text-center font-mono-code">
+        <div class="text-[10px] font-sans font-bold text-slate-500 mb-1.5">点击下方蓝色/红色/绿色高亮按钮查看含义：</div>
+        <div class="flex flex-wrap items-center justify-center gap-1 text-[13px] font-black">
+          <span class="text-[#059669]">β₂ = α₂ -</span>
+          <span class="inline-flex flex-col items-center bg-slate-50 border border-slate-300 rounded-xl px-2 py-1">
+            <button onclick="setFormulaPart(1)" class="px-2 py-0.5 rounded-lg transition-all ${p===1 ? 'bg-[#e11d48] text-white scale-105' : 'bg-rose-100 text-[#e11d48]'}">
+              (α₂, β₁)
+            </button>
+            <span class="w-full h-[1.5px] bg-slate-800 my-1"></span>
+            <button onclick="setFormulaPart(2)" class="px-2 py-0.5 rounded-lg transition-all ${p===2 ? 'bg-[#2563eb] text-white scale-105' : 'bg-blue-100 text-[#2563eb]'}">
+              (β₁, β₁)
+            </button>
+          </span>
+          <button onclick="setFormulaPart(3)" class="px-2 py-2 rounded-xl transition-all ${p===3 ? 'bg-[#059669] text-white scale-105' : 'bg-emerald-100 text-[#059669]'}">
+            · β₁
+          </button>
+        </div>
+      </div>
+
+      <!-- 动态解释面板 -->
+      <div class="bg-blue-50/80 border-[1.5px] border-blue-200 rounded-xl p-2.5">
+        <div class="text-[11px] font-black text-[#2563eb] mb-1">${partDetails[p].title}</div>
+        <div class="text-[10.5px] font-bold text-slate-700 leading-snug">${partDetails[p].desc}</div>
+      </div>
+
+      <div class="bg-amber-50 border-[1.5px] border-amber-300 rounded-xl px-2.5 py-1.5 text-center text-[10px] font-black text-amber-900">
+        防忘口诀：<strong>上面是“新旧内积”，下面是“旧自己内积”，外面再乘“旧向量”</strong>！
+      </div>
+    `;
+
+    setExplain('① 二维正交化公式拆解：分母为什么是 (β₁, β₁)？', '公式 1/2', '因为投影长度除以一次 ||β₁||，还原成向量再除以一次 ||β₁||，合起来就是 ||β₁||² = (β₁, β₁)！');
+
+  } else {
+    body.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-black text-slate-900">🧊 三维推广：第 3 根向量 β₃ 怎么求？</span>
+        <span class="font-mono-code text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-[#059669]">砍掉两个墙角影子</span>
+      </div>
+
+      <div class="w-full h-[126px] my-auto select-none">
+        <svg viewBox="0 0 360 126" class="w-full h-full overflow-visible">
+          <!-- 地板面 -->
+          <polygon points="100,96 220,96 270,72 150,72" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.2" />
+          <!-- 基准 β₁ (向右) -->
+          <line x1="120" y1="90" x2="235" y2="90" stroke="#2563eb" stroke-width="2.6" marker-end="url(#arr-blue)" />
+          <text x="242" y="94" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="900" fill="#2563eb">β₁</text>
+          <!-- 基准 β₂ (向里斜) -->
+          <line x1="120" y1="90" x2="165" y2="68" stroke="#059669" stroke-width="2.6" marker-end="url(#arr-green)" />
+          <text x="170" y="66" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="900" fill="#059669">β₂</text>
+          <!-- 斜向空中的 α₃ -->
+          <line x1="120" y1="90" x2="215" y2="24" stroke="#e11d48" stroke-width="2.4" stroke-dasharray="4 3" marker-end="url(#arr-rose)" />
+          <text x="220" y="24" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="900" fill="#e11d48">α₃</text>
+          <!-- 垂直立起的 β₃ -->
+          <line x1="120" y1="90" x2="120" y2="18" stroke="#059669" stroke-width="3.2" marker-end="url(#arr-green)" />
+          <text x="108" y="20" text-anchor="end" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="900" fill="#059669">β₃ (垂直地板!)</text>
+          <!-- 虚线投影 -->
+          <line x1="215" y1="24" x2="215" y2="78" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="3 2" />
+          <line x1="215" y1="78" x2="185" y2="90" stroke="#d97706" stroke-width="1.4" stroke-dasharray="3 2" />
+          <line x1="215" y1="78" x2="148" y2="76" stroke="#d97706" stroke-width="1.4" stroke-dasharray="3 2" />
+          <text x="268" y="52" font-size="9" font-weight="900" fill="#0f172a">因为 β₁ ⊥ β₂，</text>
+          <text x="268" y="65" font-size="9" font-weight="900" fill="#d97706">分别减掉两个影子即可!</text>
+        </svg>
+      </div>
+
+      <div class="bg-white border-[1.5px] border-slate-300 rounded-xl px-2.5 py-2 text-center font-mono-code text-[11px] font-black text-slate-900">
+        β₃ = α₃ - <span class="text-[#2563eb]">[(α₃,β₁)/(β₁,β₁)]β₁</span> - <span class="text-[#059669]">[(α₃,β₂)/(β₂,β₂)]β₂</span>
+      </div>
+
+      <div class="bg-amber-50 border-[1.5px] border-amber-300 rounded-xl px-2.5 py-1.5 text-center text-[10px] font-black text-amber-900">
+        规律：第 <span class="font-mono-code">k</span> 根向量，就是用 <span class="font-mono-code">αₖ</span> 依次减去它在前面 <strong>所有已算出的正交向量</strong> 上的影子！
+      </div>
+    `;
+
+    setExplain('② 三维推广：β₃ = α₃ 减去在 β₁ 和 β₂ 上的两个影子', '公式 2/2', '因为前面已经把 β₁ 和 β₂ 掰成 90° 墙角了，所以 α₃ 在两个墙角边上的投影互不干扰，直接分别减掉即可！');
+  }
+}
+
+function renderTab3() {
+  document.getElementById('top-badge').textContent = '实战与自测';
+  updateBottomNav(false, true, '施密特正交化全掌握 ✓', true);
+
+  const q = QUIZ_BANK[state.quizIdx];
+  document.getElementById('q-num').textContent = state.quizIdx + 1;
+  document.getElementById('q-text').textContent = q.q;
+  const optsEl = document.getElementById('q-opts');
+  optsEl.innerHTML = q.opts.map((opt, idx) => {
+    let cls = 'py-1.5 px-2 rounded-lg border-[1.5px] border-slate-300 bg-white text-slate-900 text-[9.5px] font-extrabold text-center active:scale-95 transition-all';
+    if (state.quizPicked !== -1) {
+      if (idx === q.ans) {
+        cls = 'py-1.5 px-2 rounded-lg border-[1.5px] border-[#059669] bg-[#059669] text-white text-[9.5px] font-extrabold text-center';
+      } else if (idx === state.quizPicked) {
+        cls = 'py-1.5 px-2 rounded-lg border-[1.5px] border-[#e11d48] bg-[#e11d48] text-white text-[9.5px] font-extrabold text-center';
+      } else {
+        cls = 'py-1.5 px-2 rounded-lg border-[1.5px] border-slate-200 bg-slate-100 text-slate-400 text-[9.5px] font-extrabold text-center';
+      }
+    }
+    return `<button class="${cls}" onclick="pickQuiz(${idx})">${opt}</button>`;
+  }).join('');
+
+  if (state.quizPicked !== -1) {
+    const ok = state.quizPicked === q.ans;
+    setExplain(
+      ok ? '✅ 秒杀成功！' : '❌ 防坑解析：',
+      `自测 ${state.quizIdx + 1}/4`,
+      q.tip
+    );
+  } else {
+    setExplain(
+      '③ 考场手算黄金法则：先正交（可乘常数去分母），最后再单位化',
+      '实战 3/3',
+      '做一下上方 4 道考研线代防坑选择题，检验分母 (β₁,β₁) 和化整技巧是不是全记牢了！'
+    );
+  }
+}
+
+function setExplain(title, tag, descHtml) {
+  document.getElementById('explain-title').textContent = title;
+  document.getElementById('explain-tag').textContent = tag;
+  document.getElementById('explain-desc').innerHTML = descHtml;
+}
+
+window.onload = render;
+</script>
+</body>
+</html>

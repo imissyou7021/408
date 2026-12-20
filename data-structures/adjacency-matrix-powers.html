@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>有向图邻接矩阵 A、A² 与 A³（走3步）交互图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+        }
+
+        /* 矩阵行/列高亮 */
+        .cell-row-hl {
+            background-color: #eff6ff !important;
+            border-color: #93c5fd !important;
+            color: #1d4ed8 !important;
+        }
+        .cell-col-hl {
+            background-color: #f0fdf4 !important;
+            border-color: #86efac !important;
+            color: #15803d !important;
+        }
+        .cell-both-hl {
+            background: linear-gradient(135deg, #eff6ff 50%, #f0fdf4 50%) !important;
+            border-color: #3b82f6 !important;
+            color: #0f172a !important;
+        }
+
+        /* 目标矩阵选中单元格 */
+        .target-cell {
+            transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .target-cell:active {
+            transform: scale(0.92);
+        }
+        .target-selected {
+            background-color: #0f172a !important;
+            border-color: #0f172a !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.35);
+            transform: scale(1.06);
+        }
+
+        /* SVG 路径流动虚线动画 */
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -24;
+            }
+        }
+        .edge-flow {
+            stroke-dasharray: 6 6;
+            animation: dash-flow 0.85s linear infinite;
+        }
+
+        /* 中转点脉冲环 */
+        @keyframes via-pulse {
+            0%, 100% { r: 21; opacity: 0.38; }
+            50% { r: 25; opacity: 0.12; }
+        }
+        .via-ring {
+            animation: via-pulse 1.4s ease-in-out infinite;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 核心法则横幅 + 步数切换器 -->
+        <header class="shrink-0 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block"></span>
+                    <h1 class="text-[14.5px] font-black text-slate-900 tracking-tight">邻接矩阵 A、A² 与 A³ 图解</h1>
+                </div>
+                <span id="step-pill" class="font-mono-code text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    步骤 0/5
+                </span>
+            </div>
+
+            <!-- 核心法则置顶横幅 -->
+            <div class="bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1 text-center text-[11px] font-black text-amber-900">
+                📌 右上角次方数 = <span class="text-blue-700">规定步数</span> &nbsp;|&nbsp; 格子里数值 = <span class="text-emerald-700">走法条数</span>
+            </div>
+
+            <!-- 3档步数分段切换器 (默认激活 A³) -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="power-btn-1" onclick="setPower(1)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    走 1 步 (A)
+                </button>
+                <button id="power-btn-2" onclick="setPower(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    走 2 步 (A² = A×A)
+                </button>
+                <button id="power-btn-3" onclick="setPower(3)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    走 3 步 (A³ = A²×A)
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. 上部 SVG 有向图舞台 -->
+        <section class="my-auto py-1 flex flex-col gap-1.5">
+            <div class="card-pure rounded-2xl p-2 relative">
+                <div class="flex items-center justify-between px-1 mb-0.5 text-[10px] font-bold">
+                    <div class="flex items-center gap-2">
+                        <span class="flex items-center gap-1 text-blue-700"><i class="w-2 h-2 rounded-full bg-blue-600 inline-block"></i>起点 vᵢ</span>
+                        <span class="flex items-center gap-1 text-amber-600"><i class="w-2 h-2 rounded-full bg-amber-500 inline-block"></i>中转</span>
+                        <span class="flex items-center gap-1 text-emerald-700"><i class="w-2 h-2 rounded-full bg-emerald-600 inline-block"></i>终点 vⱼ</span>
+                    </div>
+                    <span id="graph-status-tag" class="font-mono-code text-[10px] font-bold text-blue-700">v1 走3步→ v3：找到 2 条</span>
+                </div>
+
+                <!-- 响应式 SVG 舞台 -->
+                <div class="w-full h-[164px] select-none">
+                    <svg id="graph-svg" viewBox="0 0 360 164" class="w-full h-full overflow-visible">
+                        <defs>
+                            <marker id="arrow-gray" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+                            </marker>
+                            <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+                            </marker>
+                            <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669" />
+                            </marker>
+                            <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9333ea" />
+                            </marker>
+                        </defs>
+
+                        <g id="edges-layer"></g>
+                        <g id="step-badges-layer"></g>
+                        <g id="nodes-layer"></g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 3. 中部矩阵对照区（支持 A³ 模式三矩阵联动 / A² 双矩阵 / A 单矩阵） -->
+            <div id="matrices-container" class="grid grid-cols-12 gap-1.5">
+                <!-- 由 JS 根据 power (1 / 2 / 3) 动态渲染 -->
+            </div>
+
+            <!-- 4. 点乘拆解条 & 对应路径徽章 -->
+            <div class="card-pure rounded-2xl px-3 py-2 bg-slate-50/85">
+                <div class="flex items-center justify-between gap-1 mb-1">
+                    <span id="formula-label" class="text-[10.5px] font-black text-slate-700">点乘拆解 (A²第1行 · A第3列)：</span>
+                    <span id="formula-count-pill" class="font-mono-code text-[10px] font-black px-1.5 py-0.2 rounded bg-blue-600 text-white">共 2 条</span>
+                </div>
+                <div id="formula-expr" class="font-mono-code text-[11px] font-bold text-slate-800 bg-white border border-slate-200/80 rounded-xl px-2.5 py-1 overflow-x-auto whitespace-nowrap">
+                    A³[1,3] = 0×1 + 1×0 + 0×0 + 2×1 = 2
+                </div>
+                <div id="paths-badges" class="mt-1.5 flex flex-wrap items-center gap-1.5 min-h-[22px]">
+                    <!-- 由 JS 动态渲染路径胶囊 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. 底部单手控制栏：白话解说 + 步进按钮 -->
+        <footer class="shrink-0 pt-1">
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <p id="explain-text" class="text-[11.5px] text-slate-800 leading-snug">
+                    <strong>已切换到走 3 步 (A³ = A² × A)！</strong>看 <code class="font-mono-code font-bold text-blue-700">A³[1,3]=2</code>：先走2步到中转点、再走1步到v3，共有 2 条 3 步路。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+                <button onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (1/5)
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 4 顶点有向图 G 数据定义
+         * 6 条有向边: v1→v2, v1→v3, v2→v4, v3→v2, v3→v4, v4→v3
+         */
+        const NODES = [
+            { id: 0, label: 'v1', x: 54,  y: 82 },
+            { id: 1, label: 'v2', x: 180, y: 32 },
+            { id: 2, label: 'v3', x: 180, y: 132 },
+            { id: 3, label: 'v4', x: 306, y: 82 }
+        ];
+
+        const EDGES = [
+            { id: '0-1', from: 0, to: 1, curve: 0 },
+            { id: '0-2', from: 0, to: 2, curve: 0 },
+            { id: '1-3', from: 1, to: 3, curve: 0 },
+            { id: '2-1', from: 2, to: 1, curve: 0 },
+            { id: '2-3', from: 2, to: 3, curve: 16 },
+            { id: '3-2', from: 3, to: 2, curve: 16 }
+        ];
+
+        // 邻接矩阵 A (走 1 步)
+        const MAT_A = [
+            [0, 1, 1, 0], // v1 出: →v2, →v3
+            [0, 0, 0, 1], // v2 出: →v4
+            [0, 1, 0, 1], // v3 出: →v2, →v4
+            [0, 0, 1, 0]  // v4 出: →v3
+        ];
+
+        function multiplyMat(M1, M2) {
+            return Array.from({ length: 4 }, (_, i) =>
+                Array.from({ length: 4 }, (_, j) => {
+                    let s = 0;
+                    for (let k = 0; k < 4; k++) s += M1[i][k] * M2[k][j];
+                    return s;
+                })
+            );
+        }
+
+        // 走 2 步 A² 与 走 3 步 A³
+        const MAT_A2 = multiplyMat(MAT_A, MAT_A);
+        const MAT_A3 = multiplyMat(MAT_A2, MAT_A);
+
+        // 5 步精选引导序列（覆盖 A³ 与 A² 的典型对比）
+        const GUIDED_STEPS = [
+            {
+                power: 3, row: 0, col: 2, // A³[1,3] = 2
+                text: '<strong>默认看走 3 步 (A³ = A² × A)：</strong><code class="font-mono-code font-bold text-blue-700">A³[1,3] = 2</code>，表示从 v1 刚好走 3 步到 v3 有 <strong>2 条路线</strong>（①→②→③ 标在图上）。'
+            },
+            {
+                power: 3, row: 0, col: 3, // A³[1,4] = 1
+                text: '看 <strong>A³[1,4] = 1</strong>：从 v1 走 3 步到 v4 只有 <strong>1 条路线</strong> <code class="font-mono-code font-bold">v1→v3→v2→v4</code>（因为 A²[1,2]=1 且 A[2,4]=1 接上了）。'
+            },
+            {
+                power: 3, row: 2, col: 2, // A³[3,3] = 1 (3步有向回路)
+                text: '看主对角线 <strong>A³[3,3] = 1</strong>：从 v3 出发走 3 步又回到 v3，构成长度为 3 的有向回路 <code class="font-mono-code font-bold">v3→v2→v4→v3</code>！'
+            },
+            {
+                power: 3, row: 0, col: 1, // A³[1,2] = 0
+                text: '看 <strong>A³[1,2] = 0</strong>：走 2 步能到 v2（<code class="font-mono-code font-bold">A²[1,2]=1</code>），但规定<strong>必须走 3 步</strong>反而落不到 v2 上，所以数值是 <strong>0</strong>！'
+            },
+            {
+                power: 2, row: 0, col: 3, // 切回 A²[1,4] = 2 对比
+                text: '切回 <strong>A²[1,4] = 2</strong> 对比：走 2 步到 v4 有 2 条路；而刚才看 <strong>A³[1,4] = 1</strong> 只有 1 条——次方规定步数，格子存走法条数！'
+            },
+            {
+                power: 3, row: 1, col: 2, // A³[2,3] = 1 (自由点选模式)
+                text: '🎉 <strong>自由点选模式：</strong>随时点击下方任意矩阵的格子（或切换 A / A² / A³），立即查看对应的精确步数路径！'
+            }
+        ];
+
+        const state = {
+            power: 3,   // 默认激活走 3 步 (A³)
+            step: 0,
+            selRow: 0,
+            selCol: 2,
+            freeMode: false
+        };
+
+        function setPower(p) {
+            state.power = p;
+            state.freeMode = true;
+            render();
+        }
+
+        function selectCell(power, r, c) {
+            state.power = power;
+            state.selRow = r;
+            state.selCol = c;
+            state.freeMode = true;
+            render();
+        }
+
+        function resetDemo() {
+            state.step = 0;
+            state.freeMode = false;
+            state.power = GUIDED_STEPS[0].power;
+            state.selRow = GUIDED_STEPS[0].row;
+            state.selCol = GUIDED_STEPS[0].col;
+            render();
+        }
+
+        function prevStep() {
+            if (state.step > 0) {
+                state.step--;
+                state.freeMode = false;
+                state.power = GUIDED_STEPS[state.step].power;
+                state.selRow = GUIDED_STEPS[state.step].row;
+                state.selCol = GUIDED_STEPS[state.step].col;
+                render();
+            }
+        }
+
+        function nextStep() {
+            if (state.step < GUIDED_STEPS.length - 1) {
+                state.step++;
+                state.freeMode = false;
+                state.power = GUIDED_STEPS[state.step].power;
+                state.selRow = GUIDED_STEPS[state.step].row;
+                state.selCol = GUIDED_STEPS[state.step].col;
+                render();
+            }
+        }
+
+        // 找出从 i 到 j 长度为 power (1, 2, 或 3) 的所有有向路径
+        function findExactPaths(power, i, j) {
+            const paths = [];
+            if (power === 1) {
+                if (MAT_A[i][j] === 1) {
+                    paths.push([i, j]);
+                }
+            } else if (power === 2) {
+                for (let k = 0; k < 4; k++) {
+                    if (MAT_A[i][k] === 1 && MAT_A[k][j] === 1) {
+                        paths.push([i, k, j]);
+                    }
+                }
+            } else if (power === 3) {
+                for (let k1 = 0; k1 < 4; k1++) {
+                    if (MAT_A[i][k1] !== 1) continue;
+                    for (let k2 = 0; k2 < 4; k2++) {
+                        if (MAT_A[k1][k2] === 1 && MAT_A[k2][j] === 1) {
+                            paths.push([i, k1, k2, j]);
+                        }
+                    }
+                }
+            }
+            return paths;
+        }
+
+        function render() {
+            const p = state.power;
+            const i = state.selRow;
+            const j = state.selCol;
+            const paths = findExactPaths(p, i, j);
+
+            // 1. 顶部 3 档胶囊高亮
+            [1, 2, 3].forEach(val => {
+                const btn = document.getElementById(`power-btn-${val}`);
+                if (val === p) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                }
+            });
+
+            // 2. 顶部步骤胶囊与底部按钮
+            const maxStep = GUIDED_STEPS.length - 1;
+            const powName = p === 1 ? 'A' : (p === 2 ? 'A²' : 'A³');
+            document.getElementById('step-pill').textContent = state.freeMode
+                ? `自选 ${powName}[${i + 1},${j + 1}]`
+                : `步骤 ${state.step}/${maxStep}`;
+
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = state.step === 0 && !state.freeMode;
+            btnPrev.className = btnPrev.disabled
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (!state.freeMode && state.step === maxStep) {
+                btnNext.disabled = true;
+                btnNext.textContent = '已进入自由点选模式 ✓';
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                const nextIdx = state.freeMode ? Math.min(state.step + 1, maxStep) : state.step + 1;
+                btnNext.textContent = `下一步 (${nextIdx}/${maxStep})`;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+
+            // 3. 重绘 SVG 有向图（带 ①、②、③ 步数圆标）
+            renderGraph(p, i, j, paths);
+
+            // 4. 重绘矩阵对照区
+            renderMatrices(p, i, j);
+
+            // 5. 更新点乘公式与路径列表
+            renderFormulaAndPaths(p, i, j, paths);
+
+            // 6. 更新底部解说框
+            const explainText = document.getElementById('explain-text');
+            if (state.freeMode) {
+                if (p === 3 && i === 0 && j === 1) {
+                    explainText.innerHTML = `特殊现象 <strong>A³[1,2]=0</strong>：走 2 步能到 v2（<code class="font-mono-code font-bold">A²[1,2]=1</code>），但<strong>规定走 3 步</strong>反而到不了（<code class="font-mono-code font-bold">A³[1,2]=0</code>）！`;
+                } else {
+                    const count = paths.length;
+                    const pathStr = count > 0
+                        ? paths.map(pt => pt.map(v => `v${v + 1}`).join('→')).join('；')
+                        : '没有任何中转组合能恰好走满指定步数';
+                    explainText.innerHTML = `选中 <code class="font-mono-code font-bold text-blue-700">${powName}[${i + 1},${j + 1}] = ${count}</code>：从 <strong>v${i + 1}</strong> 规定走 <strong>${p} 步</strong>到 <strong>v${j + 1}</strong> 共有 <strong>${count} 种走法</strong>（${pathStr}）。`;
+                }
+            } else {
+                explainText.innerHTML = GUIDED_STEPS[state.step].text;
+            }
+        }
+
+        function getEdgeGeometry(e, R) {
+            const n1 = NODES[e.from];
+            const n2 = NODES[e.to];
+            const dx = n2.x - n1.x;
+            const dy = n2.y - n1.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const nx = -uy;
+            const ny = ux;
+
+            if (e.curve === 0) {
+                const sx = n1.x + ux * (R + 2);
+                const sy = n1.y + uy * (R + 2);
+                const ex = n2.x - ux * (R + 4);
+                const ey = n2.y - uy * (R + 4);
+                return {
+                    pathD: `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`,
+                    midX: (sx + ex) / 2,
+                    midY: (sy + ey) / 2
+                };
+            } else {
+                const cx = (n1.x + n2.x) / 2 + nx * e.curve;
+                const cy = (n1.y + n2.y) / 2 + ny * e.curve;
+                const sAngle = Math.atan2(cy - n1.y, cx - n1.x);
+                const eAngle = Math.atan2(cy - n2.y, cx - n2.x);
+                const sx = n1.x + Math.cos(sAngle) * (R + 2);
+                const sy = n1.y + Math.sin(sAngle) * (R + 2);
+                const ex = n2.x + Math.cos(eAngle) * (R + 4);
+                const ey = n2.y + Math.sin(eAngle) * (R + 4);
+                // 二次贝塞尔 t=0.5 处的中点坐标
+                const midX = 0.25 * sx + 0.5 * cx + 0.25 * ex;
+                const midY = 0.25 * sy + 0.5 * cy + 0.25 * ey;
+                return {
+                    pathD: `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`,
+                    midX,
+                    midY
+                };
+            }
+        }
+
+        function renderGraph(power, startIdx, endIdx, paths) {
+            const edgesLayer = document.getElementById('edges-layer');
+            const badgesLayer = document.getElementById('step-badges-layer');
+            const nodesLayer = document.getElementById('nodes-layer');
+            const statusTag = document.getElementById('graph-status-tag');
+
+            statusTag.textContent = paths.length > 0
+                ? `v${startIdx + 1} 走${power}步→ v${endIdx + 1}：找到 ${paths.length} 条`
+                : `v${startIdx + 1} 走${power}步→ v${endIdx + 1}：无 ${power} 步路径`;
+            statusTag.className = paths.length > 0
+                ? 'font-mono-code text-[10px] font-bold text-blue-700'
+                : 'font-mono-code text-[10px] font-bold text-rose-600';
+
+            // 记录每条边被哪些路径、第几步占用
+            const edgeUsage = new Map();
+            paths.forEach((pt, pathIdx) => {
+                for (let stepIdx = 0; stepIdx < pt.length - 1; stepIdx++) {
+                    const eId = `${pt[stepIdx]}-${pt[stepIdx + 1]}`;
+                    if (!edgeUsage.has(eId)) edgeUsage.set(eId, []);
+                    edgeUsage.get(eId).push({ pathIdx, stepNum: stepIdx + 1 });
+                }
+            });
+
+            const R = 17;
+            const pathColors = [
+                { stroke: '#2563eb', marker: 'arrow-blue', bg: '#2563eb' },      // 路径1: 科技蓝
+                { stroke: '#059669', marker: 'arrow-emerald', bg: '#059669' },   // 路径2: 翡翠绿
+                { stroke: '#9333ea', marker: 'arrow-purple', bg: '#9333ea' }     // 路径3: 紫罗兰
+            ];
+
+            const sortedEdges = [...EDGES].sort((a, b) => {
+                return (edgeUsage.has(a.id) ? 1 : 0) - (edgeUsage.has(b.id) ? 1 : 0);
+            });
+
+            const stepBadges = [];
+
+            edgesLayer.innerHTML = sortedEdges.map(e => {
+                const geom = getEdgeGeometry(e, R);
+                const usages = edgeUsage.get(e.id);
+                if (!usages) {
+                    return `<path d="${geom.pathD}" fill="none" stroke="#cbd5e1" stroke-width="1.7" marker-end="url(#arrow-gray)" />`;
+                }
+
+                // 若两条路径共用同一条边（如 v4→v3 在两条路径里都是第3步），优先显示路径1主色并合并步标
+                const primary = usages[0];
+                const theme = pathColors[primary.pathIdx % pathColors.length];
+                const stepLabels = [...new Set(usages.map(u => u.stepNum))].map(n => ['①', '②', '③'][n - 1]).join('/');
+
+                stepBadges.push({
+                    x: geom.midX,
+                    y: geom.midY,
+                    text: stepLabels,
+                    color: theme.bg,
+                    wide: stepLabels.length > 1
+                });
+
+                return `
+                    <path d="${geom.pathD}" fill="none" stroke="${theme.stroke}" stroke-width="3.2" stroke-opacity="0.22" />
+                    <path d="${geom.pathD}" fill="none" stroke="${theme.stroke}" stroke-width="2.5" class="edge-flow" marker-end="url(#${theme.marker})" />
+                `;
+            }).join('');
+
+            // 渲染边上的 ①、②、③ 步数圆标
+            badgesLayer.innerHTML = stepBadges.map(b => {
+                const w = b.wide ? 26 : 16;
+                return `
+                    <g>
+                        <rect x="${(b.x - w / 2).toFixed(1)}" y="${(b.y - 8).toFixed(1)}" width="${w}" height="16" rx="8" fill="${b.color}" stroke="#ffffff" stroke-width="1.5" />
+                        <text x="${b.x.toFixed(1)}" y="${(b.y + 3.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="900" fill="#ffffff">${b.text}</text>
+                    </g>
+                `;
+            }).join('');
+
+            // 收集所有中间经过的节点
+            const viaSet = new Set();
+            paths.forEach(pt => {
+                for (let k = 1; k < pt.length - 1; k++) viaSet.add(pt[k]);
+            });
+
+            nodesLayer.innerHTML = NODES.map(n => {
+                const isStart = n.id === startIdx;
+                const isEnd = n.id === endIdx;
+                const isVia = viaSet.has(n.id);
+
+                let fill = '#ffffff';
+                let stroke = '#94a3b8';
+                let textColor = '#334155';
+                let ringHtml = '';
+                let roleBadge = '';
+
+                if (isStart && isEnd) {
+                    fill = '#eff6ff';
+                    stroke = '#2563eb';
+                    textColor = '#1d4ed8';
+                    ringHtml = `<circle cx="${n.x}" cy="${n.y}" r="21" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="4 3" />`;
+                    const by = n.id === 2 ? n.y + 28 : n.y - 22;
+                    roleBadge = `<text x="${n.x}" y="${by}" text-anchor="middle" font-size="9" font-weight="900" fill="#1d4ed8">起/终点</text>`;
+                } else if (isStart) {
+                    fill = '#2563eb';
+                    stroke = '#1d4ed8';
+                    textColor = '#ffffff';
+                    const by = n.id === 2 ? n.y + 28 : n.y - 21;
+                    roleBadge = `<text x="${n.x}" y="${by}" text-anchor="middle" font-size="9" font-weight="900" fill="#2563eb">起点</text>`;
+                } else if (isEnd) {
+                    fill = '#10b981';
+                    stroke = '#059669';
+                    textColor = '#ffffff';
+                    const by = n.id === 2 ? n.y + 28 : n.y - 21;
+                    roleBadge = `<text x="${n.x}" y="${by}" text-anchor="middle" font-size="9" font-weight="900" fill="#059669">终点</text>`;
+                } else if (isVia) {
+                    fill = '#fffbeb';
+                    stroke = '#f59e0b';
+                    textColor = '#b45309';
+                    ringHtml = `<circle cx="${n.x}" cy="${n.y}" r="21" fill="none" stroke="#f59e0b" stroke-width="2.2" class="via-ring" />`;
+                    const by = n.id === 2 ? n.y + 28 : n.y - 21;
+                    roleBadge = `<text x="${n.x}" y="${by}" text-anchor="middle" font-size="9" font-weight="900" fill="#d97706">中转</text>`;
+                }
+
+                return `
+                    <g>
+                        ${ringHtml}
+                        <circle cx="${n.x}" cy="${n.y}" r="${R}" fill="${fill}" stroke="${stroke}" stroke-width="2.2" />
+                        <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="800" fill="${textColor}">${n.label}</text>
+                        ${roleBadge}
+                    </g>
+                `;
+            }).join('');
+        }
+
+        function buildMatrixTableHtml(mat, powNum, options) {
+            const { hlRow = -1, hlCol = -1, isTarget = false, selectedR = -1, selectedC = -1 } = options;
+            let html = `<div class="grid grid-cols-5 gap-0.5 text-center mb-0.5 text-[8.5px] font-bold text-slate-400">
+                <div></div><div>v1</div><div>v2</div><div>v3</div><div>v4</div>
+            </div>`;
+            for (let r = 0; r < 4; r++) {
+                const rCls = (r === hlRow || (isTarget && r === selectedR)) ? 'text-blue-600 font-black' : 'text-slate-400';
+                html += `<div class="grid grid-cols-5 gap-0.5 text-center mb-0.5 items-center">
+                    <div class="text-[8.5px] ${rCls}">v${r + 1}</div>`;
+                for (let c = 0; c < 4; c++) {
+                    const val = mat[r][c];
+                    const isRow = r === hlRow;
+                    const isCol = c === hlCol;
+                    const isSel = isTarget && r === selectedR && c === selectedC;
+
+                    let cls = val > 0
+                        ? 'bg-white border border-slate-200 text-slate-800 font-bold'
+                        : 'bg-slate-50 border border-slate-200/70 text-slate-400';
+
+                    if (isRow && isCol) cls = 'cell-both-hl border font-black';
+                    else if (isRow) cls = 'cell-row-hl border font-bold';
+                    else if (isCol) cls = 'cell-col-hl border font-bold';
+
+                    if (isTarget) {
+                        cls = val > 0
+                            ? 'bg-white border border-blue-200 text-blue-700 font-black hover:border-blue-500'
+                            : 'bg-slate-50 border border-slate-200/70 text-slate-400 hover:border-slate-400';
+                        if (isSel) cls = 'target-selected border font-black';
+                    }
+
+                    html += `<button onclick="selectCell(${powNum}, ${r}, ${c})" class="target-cell ${cls} rounded py-0.5 text-[10.5px] cursor-pointer">${val}</button>`;
+                }
+                html += `</div>`;
+            }
+            return html;
+        }
+
+        function renderMatrices(power, selR, selC) {
+            const container = document.getElementById('matrices-container');
+
+            if (power === 3) {
+                // 3矩阵紧凑并排：A² (前2步, 高亮第i行) × A (第3步, 高亮第j列) = A³ (目标, 高亮[i,j])
+                container.innerHTML = `
+                    <div class="col-span-4 card-pure rounded-2xl p-1.5">
+                        <div class="flex items-center justify-between mb-1 px-0.5">
+                            <span class="font-mono-code text-[10.5px] font-black text-blue-700">A²</span>
+                            <span class="text-[8.5px] font-bold text-blue-600 bg-blue-50 px-1 rounded">前2步(行)</span>
+                        </div>
+                        <div class="font-mono-code">${buildMatrixTableHtml(MAT_A2, 2, { hlRow: selR })}</div>
+                    </div>
+
+                    <div class="col-span-4 card-pure rounded-2xl p-1.5">
+                        <div class="flex items-center justify-between mb-1 px-0.5">
+                            <span class="font-mono-code text-[10.5px] font-black text-emerald-700">A</span>
+                            <span class="text-[8.5px] font-bold text-emerald-700 bg-emerald-50 px-1 rounded">第3步(列)</span>
+                        </div>
+                        <div class="font-mono-code">${buildMatrixTableHtml(MAT_A, 1, { hlCol: selC })}</div>
+                    </div>
+
+                    <div class="col-span-4 card-pure rounded-2xl p-1.5 border-blue-300 bg-blue-50/20">
+                        <div class="flex items-center justify-between mb-1 px-0.5">
+                            <span class="font-mono-code text-[10.5px] font-black text-slate-900">A³</span>
+                            <span class="text-[8.5px] font-bold text-white bg-blue-600 px-1 rounded">👆点选</span>
+                        </div>
+                        <div class="font-mono-code">${buildMatrixTableHtml(MAT_A3, 3, { isTarget: true, selectedR: selR, selectedC: selC })}</div>
+                    </div>
+                `;
+            } else if (power === 2) {
+                // 双矩阵对照：A (高亮第i行与第j列) vs A² (目标, 高亮[i,j])
+                container.innerHTML = `
+                    <div class="col-span-6 card-pure rounded-2xl p-2">
+                        <div class="flex items-center justify-between mb-1 px-0.5">
+                            <span class="font-mono-code text-[11px] font-black text-slate-900">矩阵 A</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">走 1 步 (行×列)</span>
+                        </div>
+                        <div class="font-mono-code">${buildMatrixTableHtml(MAT_A, 1, { hlRow: selR, hlCol: selC })}</div>
+                    </div>
+
+                    <div class="col-span-6 card-pure rounded-2xl p-2 border-blue-300 bg-blue-50/20">
+                        <div class="flex items-center justify-between mb-1 px-0.5">
+                            <span class="font-mono-code text-[11px] font-black text-blue-700">矩阵 A²</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-600 text-white">👆点选格子</span>
+                        </div>
+                        <div class="font-mono-code">${buildMatrixTableHtml(MAT_A2, 2, { isTarget: true, selectedR: selR, selectedC: selC })}</div>
+                    </div>
+                `;
+            } else {
+                // 单矩阵模式：A (直接走 1 步)
+                container.innerHTML = `
+                    <div class="col-span-12 card-pure rounded-2xl p-2.5 border-blue-300 bg-blue-50/15">
+                        <div class="flex items-center justify-between mb-1 px-1">
+                            <span class="font-mono-code text-[11.5px] font-black text-blue-700">邻接矩阵 A（规定走 1 步）</span>
+                            <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">👆 点击任意格子看直达边</span>
+                        </div>
+                        <div class="font-mono-code max-w-[260px] mx-auto">${buildMatrixTableHtml(MAT_A, 1, { isTarget: true, selectedR: selR, selectedC: selC })}</div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderFormulaAndPaths(power, i, j, paths) {
+            const labelEl = document.getElementById('formula-label');
+            const exprEl = document.getElementById('formula-expr');
+            const pillEl = document.getElementById('formula-count-pill');
+            const badgesEl = document.getElementById('paths-badges');
+
+            pillEl.textContent = `共 ${paths.length} 条`;
+            pillEl.className = paths.length > 0
+                ? 'font-mono-code text-[10px] font-black px-1.5 py-0.2 rounded bg-blue-600 text-white'
+                : 'font-mono-code text-[10px] font-black px-1.5 py-0.2 rounded bg-slate-200 text-slate-600';
+
+            if (power === 1) {
+                labelEl.textContent = `直达判断 (A的第${i + 1}行第${j + 1}列)：`;
+                const val = MAT_A[i][j];
+                exprEl.innerHTML = val === 1
+                    ? `A[${i + 1},${j + 1}] = <strong class="text-blue-700">1</strong>（存在有向边 v${i + 1} → v${j + 1}）`
+                    : `A[${i + 1},${j + 1}] = <strong class="text-slate-500">0</strong>（无 1 步直达边）`;
+            } else {
+                const leftMat = power === 3 ? MAT_A2 : MAT_A;
+                const leftName = power === 3 ? 'A²' : 'A';
+                const targetName = power === 3 ? 'A³' : 'A²';
+
+                labelEl.textContent = `点乘拆解 (${leftName}第${i + 1}行 · A第${j + 1}列)：`;
+                const terms = [];
+                for (let k = 0; k < 4; k++) {
+                    const v1 = leftMat[i][k];
+                    const v2 = MAT_A[k][j];
+                    const prod = v1 * v2;
+                    if (prod > 0) {
+                        terms.push(`<span class="px-1 rounded bg-amber-100 text-amber-900 font-black">${v1}×${v2}</span>`);
+                    } else {
+                        terms.push(`<span class="text-slate-400">${v1}×${v2}</span>`);
+                    }
+                }
+                exprEl.innerHTML = `${targetName}[${i + 1},${j + 1}] = ${terms.join(' + ')} = <strong class="text-blue-700">${paths.length}</strong>`;
+            }
+
+            if (paths.length === 0) {
+                if (power === 3 && i === 0 && j === 1) {
+                    badgesEl.innerHTML = `<span class="text-[10.5px] font-bold text-rose-600">走2步能到v2 (A²[1,2]=1)，但规定走3步反而到不了 (A³[1,2]=0)</span>`;
+                } else {
+                    badgesEl.innerHTML = `<span class="text-[10.5px] font-bold text-slate-400">路径列表：无（没有任何路线能恰好走满 ${power} 步到达）</span>`;
+                }
+            } else {
+                const badgeThemes = [
+                    'bg-blue-50 text-blue-700 border-blue-200',
+                    'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    'bg-purple-50 text-purple-700 border-purple-200'
+                ];
+                badgesEl.innerHTML = paths.map((pt, idx) => {
+                    const cls = badgeThemes[idx % badgeThemes.length];
+                    const routeStr = pt.map(v => `v${v + 1}`).join(' → ');
+                    const loopTag = (power === 3 && i === j) ? ' (长度为3的有向回路)' : '';
+                    const prefix = paths.length > 1 ? `路径${idx + 1}: ` : '路径: ';
+                    return `<span class="font-mono-code text-[10px] font-black px-2 py-0.5 rounded-full border ${cls}">${prefix}${routeStr}${loopTag}</span>`;
+                }).join('');
+            }
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

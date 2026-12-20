@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>考研概率论：样本方差除n-1(自由度)、点估计两大门派与三大标准全图解</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    background-color: #ffffff;
+    color: #0f172a;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  .font-mono-code {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .card-pure {
+    background-color: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  @keyframes popIn {
+    0% { transform: scale(0.95); opacity: 0.4; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .pop-anim {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: popIn 0.22s ease-out forwards;
+  }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: #059669;
+    height: 6px;
+    cursor: pointer;
+  }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+  <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+  <div class="w-full max-w-[480px] min-h-screen bg-white flex flex-col justify-between px-3.5 pt-2.5 pb-3.5 gap-2">
+
+    <!-- 1. 顶部精简标题栏 + 步骤胶囊 + 3 个主切换胶囊 Tab -->
+    <header class="shrink-0">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="w-1.5 h-4 rounded-full bg-[#2563eb] shrink-0"></span>
+          <h1 class="text-[13.5px] font-black text-slate-900 tracking-tight truncate">数理统计三怪概念：除n-1(自由度) · 点估计 · 三大标准</h1>
+        </div>
+        <span id="top-badge" class="font-mono-code text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0 ml-1">
+          步骤 1/3
+        </span>
+      </div>
+
+      <!-- 3 个主胶囊 Tab -->
+      <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200">
+        <button id="tab-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full text-[10px] font-extrabold bg-white text-[#2563eb] shadow-xs transition-all">
+          1. 除n-1与自由度
+        </button>
+        <button id="tab-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-[10px] font-extrabold text-slate-600 hover:text-slate-900 transition-all">
+          2. 矩估计 vs 似然
+        </button>
+        <button id="tab-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-[10px] font-extrabold text-slate-600 hover:text-slate-900 transition-all">
+          3. 三大标准与自测
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: 样本方差为什么除 n-1 与自由度 ==================== -->
+    <section id="view-1" class="flex-1 flex flex-col justify-between gap-2">
+      <!-- 顶部痛点 -> 补偿 卡片 -->
+      <div class="bg-slate-50 border-[1.5px] border-slate-200 rounded-xl px-2.5 py-2 text-[10.5px] leading-snug">
+        <div class="flex items-baseline gap-1.5">
+          <span class="bg-rose-100 text-[#e11d48] text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">痛点</span>
+          <span>不知总体真均值 <span class="font-mono-code font-bold">μ</span>，只能拿样本均值 <span class="font-mono-code font-bold">X̄</span> 顶替；<span class="font-mono-code">X̄</span> 天生偏心向样本靠拢，导致算出的波动<strong>系统性偏小</strong>！</span>
+        </div>
+        <div class="flex items-baseline gap-1.5 mt-1.5 pt-1.5 border-t border-dashed border-slate-300">
+          <span class="bg-blue-100 text-[#2563eb] text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">补偿</span>
+          <span>除以 <span class="font-mono-code font-bold">n - 1</span> 故意把分母调小一点把结果<strong>放大补回来</strong>（凑成无偏）；且 <span class="font-mono-code">∑(Xᵢ - X̄)=0</span> 锁死 1 个名额，只剩 <span class="font-mono-code font-bold">n-1</span> 个自由度！</span>
+        </div>
+      </div>
+
+      <!-- 中间交互舞台 -->
+      <div class="card-pure rounded-2xl p-2.5 flex-1 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-1.5">
+          <span id="t1-title" class="text-[11px] font-black text-slate-900 truncate">🎯 偏心缩水实验：为什么除 n 偏小、除 n-1 刚好？</span>
+          <button id="t1-btn-bias" onclick="toggleT1View()" class="px-2.5 py-1 rounded-full bg-[#2563eb] text-white text-[10px] font-extrabold active:scale-95 transition-transform shrink-0">
+            看自由度名额锁死 →
+          </button>
+        </div>
+
+        <div class="w-full h-[168px] my-auto select-none">
+          <svg id="svg-t1" viewBox="0 0 360 168" class="w-full h-full overflow-visible">
+            <g id="layer-t1"></g>
+          </svg>
+        </div>
+
+        <div class="bg-amber-50 border-[1.5px] border-amber-300 rounded-xl px-2 py-1.5 text-center font-mono-code text-[10.5px] font-black text-amber-900">
+          记住：<span class="text-[#2563eb]">E(S²) = σ²</span>（除 n-1 无偏），而 <span class="text-[#e11d48]">E(S_n²) = (n-1)/n · σ² &lt; σ²</span>（除 n 偏小！）
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 矩估计 vs 最大似然估计 (MLE) ==================== -->
+    <section id="view-2" class="hidden flex-1 flex-col justify-between gap-2">
+      <!-- 3 个子切换胶囊 -->
+      <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="t2-s0" onclick="setT2Sub(0)" class="py-1.5 px-1 rounded-lg text-[9.5px] font-black bg-white text-[#2563eb] shadow-2xs transition-all leading-tight">
+          ① 两大门派对比
+          <span class="block text-[8px] font-bold opacity-80">喝汤 vs 找真凶</span>
+        </button>
+        <button id="t2-s1" onclick="setT2Sub(1)" class="py-1.5 px-1 rounded-lg text-[9.5px] font-black text-slate-600 transition-all leading-tight">
+          ② 最大似然互动
+          <span class="block text-[8px] font-bold opacity-80">拖动猜硬币概率p</span>
+        </button>
+        <button id="t2-s2" onclick="setT2Sub(2)" class="py-1.5 px-1 rounded-lg text-[9.5px] font-black text-slate-600 transition-all leading-tight">
+          ③ 考场做题三步曲
+          <span class="block text-[8px] font-bold opacity-80">含单调无驻点陷阱</span>
+        </button>
+      </div>
+
+      <div id="t2-body" class="card-pure rounded-2xl p-2.5 flex-1 flex flex-col justify-between">
+        <!-- 由 JS 动态渲染 -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 估计三大标准 & 4题秒杀自测 ==================== -->
+    <section id="view-3" class="hidden flex-1 flex-col justify-between gap-1.5">
+      <!-- 上半区：三张打靶评判图 -->
+      <div class="card-pure rounded-2xl p-2.5 flex-1 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-black text-slate-900">🎯 打靶评判：估计量好坏的三大标准</span>
+          <span class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-[#2563eb]">无偏 · 有效 · 相合</span>
+        </div>
+
+        <div class="w-full h-[136px] my-auto select-none">
+          <svg id="svg-t3" viewBox="0 0 360 136" class="w-full h-full overflow-visible">
+            <g id="layer-t3"></g>
+          </svg>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-300 rounded-lg px-2 py-1 text-center text-[10px] font-black text-amber-900">
+          口诀：<strong>无偏</strong>看期望 <span class="font-mono-code">E(θ̂)=θ</span>（准）；<strong>有效</strong>看方差 <span class="font-mono-code">D(θ̂)</span> 小（稳）；<strong>相合</strong>看极限 <span class="font-mono-code">n→∞</span> 收敛
+        </div>
+      </div>
+
+      <!-- 下半区：4 道防坑选择题 -->
+      <div class="bg-amber-50/70 border-[1.5px] border-amber-300 rounded-2xl p-2">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] font-black text-amber-900">⚡ 考研数理统计防坑自测 (<span id="q-num">1</span>/4)</span>
+          <button onclick="nextQuiz()" class="font-mono-code text-[9.5px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#d97706] text-white active:scale-95">
+            下一题 ↻
+          </button>
+        </div>
+        <div id="q-text" class="text-[10px] font-black text-slate-900 leading-snug mb-1.5"></div>
+        <div id="q-opts" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- 2. 底部固定控制栏 -->
+    <footer class="shrink-0">
+      <div class="bg-slate-50 border-[1.5px] border-slate-200 rounded-2xl px-3 py-2 mb-2">
+        <div class="flex items-center justify-between mb-0.5">
+          <span id="explain-title" class="text-[11.5px] font-black text-[#2563eb]">① 为什么样本方差非要除以 n-1？为了补偿偏小！</span>
+          <span id="explain-tag" class="font-mono-code text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500">1 / 3</span>
+        </div>
+        <p id="explain-desc" class="text-[11px] font-bold text-slate-700 leading-snug">
+          点右上角按钮还可以看“自由度怎么锁死最后一个名额”！
+        </p>
+      </div>
+
+      <!-- 单手拇指操作按钮组 -->
+      <div class="grid grid-cols-4 gap-2">
+        <button onclick="resetApp()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xs border border-slate-200 transition-all">
+          重置
+        </button>
+        <button id="btn-prev" onclick="prevTab()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-extrabold text-xs border border-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+          上一步
+        </button>
+        <button id="btn-next" onclick="nextTab()" class="col-span-2 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs shadow-xs transition-all">
+          下一步：矩估计 vs 似然 →
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+<script>
+const QUIZ_BANK = [
+  {
+    q: '1. 设 X₁, X₂, ..., Xₙ 为来自总体 N(μ, σ²) 的样本，样本均值 X̄，则 (n-1)S² / σ² 服从（ ）。',
+    opts: ['A. χ²(n)', 'B. χ²(n - 1)', 'C. t(n - 1)', 'D. N(0, 1)'],
+    ans: 1,
+    tip: '自由度秒杀！因为用样本均值 X̄ 代替了真均值 μ，消耗了 1 个自由度，所以自由度必须是 n - 1，即 χ²(n - 1)！'
+  },
+  {
+    q: '2. 设总体 X 服从均匀分布 U(0, θ)，抽取样本 X₁, ..., Xₙ，则未知参数 θ 的最大似然估计 θ̂ 为（ ）。',
+    opts: ['A. 2X̄', 'B. min(X₁, ..., Xₙ)', 'C. max(X₁, ..., Xₙ)', 'D. X̄'],
+    ans: 2,
+    tip: '单调无驻点陷阱！似然函数 L(θ) = 1/θⁿ 随 θ 越小越大，但 θ 不能比任何样本还小（必须 θ ≥ max Xᵢ），所以直接取左边界最大值 max(X₁,...,Xₙ)！'
+  },
+  {
+    q: '3. 设 θ̂₁ 和 θ̂₂ 都是未知参数 θ 的无偏估计量，若满足 D(θ̂₁) < D(θ̂₂)，则称 θ̂₁ 比 θ̂₂ 更（ ）。',
+    opts: ['A. 无偏', 'B. 有效', 'C. 相合', 'D. 充分'],
+    ans: 1,
+    tip: '口诀：同为无偏比方差，方差越小越集中（弹孔越密），叫做“更有效”！'
+  },
+  {
+    q: '4. 已知 X₁, X₂, X₃ 相互独立同分布，以下哪个是总体均值 μ 的无偏估计，且最有效？',
+    opts: ['A. X₁', 'B. 0.5X₁ + 0.5X₂', 'C. (X₁ + X₂ + X₃) / 3', 'D. (X₁ + X₂ + X₃) / 2'],
+    ans: 2,
+    tip: '权重之和为 1 才是无偏（排除 D）；平均分配权重时方差 σ²/3 最小（比 σ² 和 σ²/2 都小），所以 C 既无偏又最有效！'
+  }
+];
+
+const state = {
+  tab: 1,
+  t1Mode: 'bias', // 'bias' (偏心缩水补偿) vs 'dof' (自由度名额锁死)
+  t2Sub: 0,       // 0: 两大门派对比, 1: 最大似然互动滑块, 2: 做题三步曲
+  mleP: 0.70,     // 10次硬币7次正面，拖动猜硬币概率p
+  quizIdx: 0,
+  quizPicked: -1
+};
+
+function switchTab(t) {
+  state.tab = t;
+  render();
+}
+
+function toggleT1View() {
+  state.t1Mode = state.t1Mode === 'bias' ? 'dof' : 'bias';
+  renderTab1();
+}
+
+function setT2Sub(s) {
+  state.t2Sub = s;
+  renderTab2();
+}
+
+function onMleSlide(val) {
+  state.mleP = parseFloat(val);
+  renderTab2();
+}
+
+function pickQuiz(idx) {
+  state.quizPicked = idx;
+  renderTab3();
+}
+
+function nextQuiz() {
+  state.quizIdx = (state.quizIdx + 1) % QUIZ_BANK.length;
+  state.quizPicked = -1;
+  renderTab3();
+}
+
+function resetApp() {
+  state.tab = 1;
+  state.t1Mode = 'bias';
+  state.t2Sub = 0;
+  state.mleP = 0.70;
+  state.quizIdx = 0;
+  state.quizPicked = -1;
+  render();
+}
+
+function prevTab() {
+  if (state.tab > 1) {
+    state.tab--;
+    render();
+  }
+}
+
+function nextTab() {
+  if (state.tab < 3) {
+    state.tab++;
+    render();
+  }
+}
+
+function render() {
+  [1, 2, 3].forEach(i => {
+    const btn = document.getElementById(`tab-${i}`);
+    const view = document.getElementById(`view-${i}`);
+    if (state.tab === i) {
+      btn.className = 'py-1.5 px-1 rounded-full text-[10px] font-extrabold bg-white text-[#2563eb] shadow-xs transition-all';
+      view.classList.remove('hidden');
+      view.classList.add('flex');
+    } else {
+      btn.className = 'py-1.5 px-1 rounded-full text-[10px] font-extrabold text-slate-600 hover:text-slate-900 transition-all';
+      view.classList.add('hidden');
+      view.classList.remove('flex');
+    }
+  });
+
+  document.getElementById('top-badge').textContent = `步骤 ${state.tab}/3`;
+  document.getElementById('btn-prev').disabled = state.tab === 1;
+
+  const btnNext = document.getElementById('btn-next');
+  if (state.tab === 3) {
+    btnNext.disabled = true;
+    btnNext.textContent = '全通关 ✓';
+    btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-[#059669] text-white font-extrabold text-xs cursor-default';
+  } else {
+    btnNext.disabled = false;
+    btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs shadow-xs transition-all';
+    btnNext.textContent = state.tab === 1 ? '下一步：矩估计 vs 似然 →' : '下一步：三大标准与自测 →';
+  }
+
+  if (state.tab === 1) renderTab1();
+  else if (state.tab === 2) renderTab2();
+  else renderTab3();
+}
+
+function renderTab1() {
+  const isBias = state.t1Mode === 'bias';
+  const btn = document.getElementById('t1-btn-bias');
+  btn.textContent = isBias ? '看自由度名额锁死 →' : '↺ 看偏心缩水补偿';
+  btn.className = isBias
+    ? 'px-2.5 py-1 rounded-full bg-[#2563eb] text-white text-[10px] font-extrabold active:scale-95 transition-transform shrink-0'
+    : 'px-2.5 py-1 rounded-full bg-[#e11d48] text-white text-[10px] font-extrabold active:scale-95 transition-transform shrink-0';
+
+  document.getElementById('t1-title').textContent = isBias
+    ? '🎯 偏心缩水实验：为什么除 n 偏小、除 n-1 刚好？'
+    : '🔒 自由度实验：n=3 已知均值 X̄=10，只剩 2 个自由名额！';
+
+  let svg = '';
+
+  if (isBias) {
+    svg += `<g class="pop-anim">`;
+    // 上帝真均值 mu
+    svg += `<line x1="95" y1="16" x2="95" y2="124" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="4 3" />`;
+    svg += `<text x="95" y="12" text-anchor="middle" font-size="9.5" font-weight="900" fill="#2563eb">上帝真均值 μ</text>`;
+
+    // 样本中心 X_bar
+    svg += `<line x1="235" y1="16" x2="235" y2="124" stroke="#e11d48" stroke-width="2.2" />`;
+    svg += `<text x="235" y="12" text-anchor="middle" font-size="9.5" font-weight="900" fill="#e11d48">样本中心 X̄ (偏心!)</text>`;
+
+    // 3个样本点聚合在 X_bar=235 附近
+    const dots = [[205, 50], [242, 74], [258, 98]];
+    dots.forEach(([x, y], idx) => {
+      svg += `<line x1="95" y1="${y}" x2="${x}" y2="${y}" stroke="#93c5fd" stroke-width="1.6" />`;
+      svg += `<line x1="235" y1="${y + 4}" x2="${x}" y2="${y + 4}" stroke="#fb7185" stroke-width="2.2" />`;
+      svg += `<circle cx="${x}" cy="${y}" r="5.5" fill="#0f172a" />`;
+      svg += `<text x="${x + 12}" y="${y + 3}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="800" fill="#0f172a">X${idx + 1}</text>`;
+    });
+
+    svg += `<rect x="12" y="132" width="336" height="32" rx="8" fill="#f8fafc" stroke="#cbd5e1" />`;
+    svg += `<text x="180" y="145" text-anchor="middle" font-size="9.5" font-weight="900" fill="#0f172a">红线(到 X̄ 距离) 永远比 蓝线(到真 μ 距离) 短一截！</text>`;
+    svg += `<text x="180" y="158" text-anchor="middle" font-size="9" font-weight="800" fill="#e11d48">所以分子 ∑(Xᵢ - X̄)² 偏小 → 分母必须除以 n-1 放大补偿！</text>`;
+    svg += `</g>`;
+
+    setExplain(
+      '① 为什么样本方差非要除以 n-1？为了补偿偏小！',
+      '1 / 3 · 实验1',
+      '因为 X̄ 是由样本自己算出来的“内部中心”，离样本更近，导致离差平方和缩水，除以 n-1 刚好抵消缩水。'
+    );
+  } else {
+    svg += `<g class="pop-anim">`;
+    svg += `<text x="180" y="16" text-anchor="middle" font-size="10" font-weight="900" fill="#0f172a">已知 3 个数的样本均值 X̄ = 10（即 X₁ + X₂ + X₃ = 30）</text>`;
+
+    // 自由名额 1
+    svg += `<rect x="18" y="32" width="94" height="72" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />`;
+    svg += `<text x="65" y="52" text-anchor="middle" font-size="9.5" font-weight="900" fill="#059669">✅ 自由名额 1</text>`;
+    svg += `<text x="65" y="75" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="900" fill="#0f172a">X₁ = 4</text>`;
+    svg += `<text x="65" y="93" text-anchor="middle" font-size="8.5" fill="#065f46">随便填任何数</text>`;
+
+    // 自由名额 2
+    svg += `<rect x="133" y="32" width="94" height="72" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />`;
+    svg += `<text x="180" y="52" text-anchor="middle" font-size="9.5" font-weight="900" fill="#059669">✅ 自由名额 2</text>`;
+    svg += `<text x="180" y="75" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="900" fill="#0f172a">X₂ = 11</text>`;
+    svg += `<text x="180" y="93" text-anchor="middle" font-size="8.5" fill="#065f46">随便填任何数</text>`;
+
+    // 被锁死名额 3
+    svg += `<rect x="248" y="32" width="94" height="72" rx="12" fill="#fff1f2" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="4 2" />`;
+    svg += `<text x="295" y="52" text-anchor="middle" font-size="9.5" font-weight="900" fill="#e11d48">🔒 被锁死！</text>`;
+    svg += `<text x="295" y="75" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="900" fill="#e11d48">X₃ = 15</text>`;
+    svg += `<text x="295" y="93" text-anchor="middle" font-size="8.5" fill="#e11d48">被迫凑够 30!</text>`;
+
+    svg += `<rect x="16" y="116" width="328" height="44" rx="10" fill="#eff6ff" stroke="#93c5fd" />`;
+    svg += `<text x="180" y="134" text-anchor="middle" font-size="10" font-weight="900" fill="#2563eb">自由度通俗定义 = 总变量数 - 等式限制条件个数</text>`;
+    svg += `<text x="180" y="150" text-anchor="middle" font-size="9" font-weight="800" fill="#334155">前两个数随便挑，第三个数没得选 → 自由度 = 3 - 1 = 2 (即 n - 1)</text>`;
+    svg += `</g>`;
+
+    setExplain(
+      '自由度（df）到底是什么？就是“能随便乱变的名额数”！',
+      '1 / 3 · 实验2',
+      '每用样本估算 1 个参数（多 1 个等式约束），就扣掉 1 个自由度名额。'
+    );
+  }
+
+  document.getElementById('layer-t1').innerHTML = svg;
+}
+
+function renderTab2() {
+  [0, 1, 2].forEach(i => {
+    document.getElementById(`t2-s${i}`).className = state.t2Sub === i
+      ? 'py-1.5 px-1 rounded-lg text-[9.5px] font-black bg-white text-[#2563eb] shadow-2xs transition-all leading-tight'
+      : 'py-1.5 px-1 rounded-lg text-[9.5px] font-black text-slate-600 transition-all leading-tight';
+  });
+
+  const body = document.getElementById('t2-body');
+
+  if (state.t2Sub === 0) {
+    body.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-black text-slate-900">⚔️ 点估计两大门派：为什么要搞两套方法？</span>
+        <span class="font-mono-code text-[9px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-[#2563eb]">猜未知参数 θ</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2 flex-1 my-1.5">
+        <div class="bg-blue-50 border-[1.5px] border-blue-300 rounded-xl p-2 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-black text-[#2563eb]">① 矩估计 (喝汤法)</div>
+            <div class="text-[9.5px] font-extrabold text-slate-500 mt-0.5">口诀：样本替总体</div>
+          </div>
+          <div class="bg-white border border-blue-200 rounded-lg p-1.5 text-center font-mono-code">
+            <div class="text-[10.5px] font-black text-[#2563eb]">E(X) = X̄</div>
+            <div class="text-[8.5px] text-slate-500 mt-0.5">(2未知数再加 E(X²)=A₂)</div>
+          </div>
+          <div class="text-[9.5px] text-slate-700 leading-snug">
+            🍜 <strong>来历：</strong>喝一口汤(样本均值)就猜整锅咸淡(总体期望)，不用知道分布长啥样，算起来最快！
+          </div>
+        </div>
+
+        <div class="bg-emerald-50 border-[1.5px] border-emerald-300 rounded-xl p-2 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-black text-[#059669]">② 最大似然 (找真凶)</div>
+            <div class="text-[9.5px] font-extrabold text-slate-500 mt-0.5">口诀：结果倒推原因</div>
+          </div>
+          <div class="bg-white border border-emerald-200 rounded-lg p-1.5 text-center font-mono-code">
+            <div class="text-[10.5px] font-black text-[#059669]">L(θ) = ∏ P(Xᵢ; θ)</div>
+            <div class="text-[8.5px] text-slate-500 mt-0.5">取对数 lnL → 求导 = 0</div>
+          </div>
+          <div class="text-[9.5px] text-slate-700 leading-snug">
+            🕵️ <strong>来历：</strong>眼前样本既然已经发生了，<strong>谁让它发生的概率最大</strong>，谁就是真凶 θ̂！
+          </div>
+        </div>
+      </div>
+      <div class="bg-amber-50 border-[1.5px] border-amber-300 rounded-xl px-2.5 py-1.5 text-center text-[10.5px] font-black text-amber-900">
+        很多常见分布（如正态、泊松、指数）算出来<strong>矩估计和最大似然估计结果一模一样</strong>！
+      </div>
+    `;
+    setExplain(
+      '① 矩估计 vs 最大似然估计：出发点完全不同',
+      '2 / 3 · 子页1',
+      '矩估计硬凑“平均值相等”；最大似然利用“最大概率事件最容易发生”倒推参数。'
+    );
+  } else if (state.t2Sub === 1) {
+    const p = state.mleP;
+    const maxL = Math.pow(0.7, 7) * Math.pow(0.3, 3);
+    const curL = Math.pow(p, 7) * Math.pow(1 - p, 3);
+    const relPct = Math.round((curL / maxL) * 100);
+    const isPeak = Math.abs(p - 0.7) < 0.02;
+
+    let path = 'M 30 112 ';
+    for (let x = 30; x <= 330; x += 4) {
+      const tp = (x - 30) / 300;
+      const val = (Math.pow(tp, 7) * Math.pow(1 - tp, 3)) / maxL;
+      const y = 112 - 86 * val;
+      path += `L ${x} ${y.toFixed(1)} `;
+    }
+    const curX = 30 + p * 300;
+    const curY = 112 - 86 * (curL / maxL);
+
+    body.innerHTML = `
+      <div class="flex items-center justify-between gap-1">
+        <span class="text-[10.5px] font-black text-slate-900">🪙 案情：连掷 10 次硬币 7 次正面！猜概率 p</span>
+        <span class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full ${isPeak ? 'bg-emerald-100 text-[#059669]' : 'bg-amber-100 text-[#d97706]'}">
+          p = ${p.toFixed(2)}
+        </span>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 my-1">
+        <div class="flex items-center justify-between text-[10px] font-extrabold mb-1">
+          <span>🎚️ 拖动猜测不同的硬币概率 p：</span>
+          <span class="font-mono-code" style="color:${isPeak ? '#059669' : '#d97706'};">发生概率相对值 = ${relPct}%</span>
+        </div>
+        <input type="range" min="0.10" max="0.95" step="0.05" value="${p.toFixed(2)}" oninput="onMleSlide(this.value)">
+      </div>
+      <div class="w-full h-[128px] my-auto select-none">
+        <svg viewBox="0 0 360 128" class="w-full h-full overflow-visible">
+          <path d="${path}" fill="none" stroke="#059669" stroke-width="2.4" />
+          <line x1="20" y1="112" x2="340" y2="112" stroke="#64748b" stroke-width="1.4" />
+          <line x1="240" y1="26" x2="240" y2="112" stroke="#cbd5e1" stroke-dasharray="3 3" />
+          <text x="240" y="124" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="900" fill="#059669">峰顶 p̂ = 0.70</text>
+          <circle cx="${curX.toFixed(1)}" cy="${curY.toFixed(1)}" r="5.5" fill="${isPeak ? '#059669' : '#e11d48'}" stroke="#fff" stroke-width="1.5" />
+          <text x="${curX.toFixed(1)}" y="${Math.max(16, curY - 9).toFixed(1)}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="900" fill="${isPeak ? '#059669' : '#e11d48'}">L(${p.toFixed(2)})</text>
+        </svg>
+      </div>
+      <div class="bg-amber-50 border-[1.5px] border-amber-300 rounded-xl px-2.5 py-1.5 text-center text-[10.5px] font-black text-amber-900">
+        ${isPeak ? '✅ 命中峰顶！p̂ = 0.70 时眼前“7正3反”出现的概率最大！' : '拖动滑块爬到曲线最高峰，就是“最大似然估计值”！'}
+      </div>
+    `;
+    setExplain(
+      '② 最大似然估计 (MLE) 的几何本质：爬山找最高峰',
+      '2 / 3 · 子页2',
+      '把样本看成已知常数，把未知参数 θ 当成自变量，求导找最高峰就是 MLE！'
+    );
+  } else {
+    body.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-black text-slate-900">📝 考研最大似然大题固定三步曲（含防坑）</span>
+        <span class="font-mono-code text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-[#e11d48]">必背步骤</span>
+      </div>
+      <div class="flex flex-col gap-1.5 my-auto">
+        <div class="bg-blue-50 border-[1.5px] border-[#2563eb] rounded-xl px-2.5 py-2 flex items-center justify-between gap-1.5">
+          <span class="bg-[#2563eb] text-white text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">第 1 步：列似然</span>
+          <span class="font-mono-code text-[10.5px] font-black text-[#2563eb]">L(θ) = f(x₁;θ)·f(x₂;θ)···f(xₙ;θ)</span>
+        </div>
+        <div class="bg-blue-50 border-[1.5px] border-[#2563eb] rounded-xl px-2.5 py-2 flex items-center justify-between gap-1.5">
+          <span class="bg-[#2563eb] text-white text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">第 2 步：取对数</span>
+          <span class="font-mono-code text-[10.5px] font-black text-[#2563eb]">ln L(θ) = ∑ ln f(xᵢ; θ) (乘变加!)</span>
+        </div>
+        <div class="bg-slate-50 border-[1.5px] border-slate-300 rounded-xl px-2.5 py-2 flex items-center justify-between gap-1.5">
+          <span class="bg-slate-200 text-slate-700 text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">第 3 步：求导=0</span>
+          <span class="font-mono-code text-[10.5px] font-black text-slate-900">d(ln L) / dθ = 0 → 解出驻点 θ̂</span>
+        </div>
+        <div class="bg-rose-50 border-[1.5px] border-[#e11d48] rounded-xl px-2.5 py-2 flex items-center justify-between gap-1.5">
+          <span class="bg-[#e11d48] text-white text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">⚠️ 无驻点特例</span>
+          <span class="text-[10px] font-black text-[#e11d48]">导数 ≠ 0（如均匀分布 U(0,θ)）→ 直接取定义域边界极值 <span class="font-mono-code">max(Xᵢ)</span>！</span>
+        </div>
+      </div>
+      <div class="bg-amber-50 border-[1.5px] border-amber-300 rounded-xl px-2.5 py-1.5 text-center text-[10.5px] font-black text-amber-900">
+        连续型写密度函数 <span class="font-mono-code">f(xᵢ;θ)</span> 连乘，离散型写分布律 <span class="font-mono-code">P(X=xᵢ)</span> 连乘！
+      </div>
+    `;
+    setExplain(
+      '③ 最大似然大题步骤与单调边界陷阱',
+      '2 / 3 · 子页3',
+      '凡是 θ 出现在自变量取值范围里的（如 0 < x < θ），求导一定没驻点，直接看单调性取边界！'
+    );
+  }
+}
+
+function renderTab3() {
+  const targets = [
+    { x: 64,  title: '① 无偏性', sub: 'E(θ̂) = θ',        desc: '平均命中靶心', subDesc: '不偏左也不偏右', dots: [[53,68],[75,68],[64,57],[64,79]], col: '#2563eb' },
+    { x: 180, title: '② 有效性', sub: 'D(θ̂₁) < D(θ̂₂)', desc: '弹孔最集中',   subDesc: '同为无偏比方差小', dots: [[177,65],[183,65],[177,71],[183,71]], col: '#059669' },
+    { x: 296, title: '③ 相合性', sub: 'n→∞, θ̂→θ',      desc: '子弹越多越准', subDesc: '大样本依概率收敛', dots: [[295,67],[297,69],[296,68]], col: '#d97706' }
+  ];
+
+  let svg = '';
+  targets.forEach(t => {
+    svg += `<g class="pop-anim">`;
+    svg += `<rect x="${t.x - 52}" y="4" width="104" height="128" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.3" />`;
+    svg += `<text x="${t.x}" y="20" text-anchor="middle" font-size="10.5" font-weight="900" fill="${t.col}">${t.title}</text>`;
+    svg += `<text x="${t.x}" y="33" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="800" fill="#475569">${t.sub}</text>`;
+    svg += `<circle cx="${t.x}" cy="68" r="22" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />`;
+    svg += `<circle cx="${t.x}" cy="68" r="12" fill="none" stroke="#cbd5e1" stroke-width="1.2" />`;
+    svg += `<circle cx="${t.x}" cy="68" r="3.5" fill="#e11d48" />`;
+    t.dots.forEach(([dx, dy]) => {
+      svg += `<circle cx="${dx}" cy="${dy}" r="2.7" fill="${t.col}" />`;
+    });
+    svg += `<text x="${t.x}" y="106" text-anchor="middle" font-size="9.5" font-weight="900" fill="#0f172a">${t.desc}</text>`;
+    svg += `<text x="${t.x}" y="121" text-anchor="middle" font-size="8.2" fill="#64748b">${t.subDesc}</text>`;
+    svg += `</g>`;
+  });
+
+  document.getElementById('layer-t3').innerHTML = svg;
+
+  // 渲染 4 道自测题
+  const q = QUIZ_BANK[state.quizIdx];
+  document.getElementById('q-num').textContent = state.quizIdx + 1;
+  document.getElementById('q-text').textContent = q.q;
+  const optsEl = document.getElementById('q-opts');
+  optsEl.innerHTML = q.opts.map((opt, idx) => {
+    let cls = 'py-1.5 px-2 rounded-lg border-[1.5px] border-slate-300 bg-white text-slate-900 text-[9.5px] font-extrabold text-center active:scale-95 transition-all';
+    if (state.quizPicked !== -1) {
+      if (idx === q.ans) {
+        cls = 'py-1.5 px-2 rounded-lg border-[1.5px] border-[#059669] bg-[#059669] text-white text-[9.5px] font-extrabold text-center';
+      } else if (idx === state.quizPicked) {
+        cls = 'py-1.5 px-2 rounded-lg border-[1.5px] border-[#e11d48] bg-[#e11d48] text-white text-[9.5px] font-extrabold text-center';
+      } else {
+        cls = 'py-1.5 px-2 rounded-lg border-[1.5px] border-slate-200 bg-slate-100 text-slate-400 text-[9.5px] font-extrabold text-center';
+      }
+    }
+    return `<button class="${cls}" onclick="pickQuiz(${idx})">${opt}</button>`;
+  }).join('');
+
+  if (state.quizPicked !== -1) {
+    const ok = state.quizPicked === q.ans;
+    setExplain(
+      ok ? '✅ 答对了！' : '❌ 看解析：',
+      `自测 ${state.quizIdx + 1}/4`,
+      q.tip
+    );
+  } else {
+    setExplain(
+      '③ 估计量好坏三大评选标准',
+      '3 / 3',
+      '考研验证无偏性最常考：把估计量拆开求期望 E(θ̂)，化简等于 θ 就是无偏！'
+    );
+  }
+}
+
+function setExplain(title, tag, descHtml) {
+  document.getElementById('explain-title').textContent = title;
+  document.getElementById('explain-tag').textContent = tag;
+  document.getElementById('explain-desc').innerHTML = descHtml;
+}
+
+window.onload = render;
+</script>
+</body>
+</html>

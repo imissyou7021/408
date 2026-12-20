@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2018统考真题第20题破题交互演示</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* 多色脉冲呼吸灯高亮 */
+        @keyframes pulseBlue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0); }
+        }
+        @keyframes pulseEmerald {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(5, 150, 105, 0); }
+        }
+        @keyframes pulseRose {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(225, 29, 72, 0); }
+        }
+        @keyframes pulseAmber {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0); }
+        }
+        @keyframes pulsePurple {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(124, 58, 237, 0); }
+        }
+        .hl-blue {
+            border-color: #2563EB !important;
+            background-color: #EFF6FF !important;
+            animation: pulseBlue 1.7s infinite;
+        }
+        .hl-emerald {
+            border-color: #059669 !important;
+            background-color: #ECFDF5 !important;
+            animation: pulseEmerald 1.7s infinite;
+        }
+        .hl-rose {
+            border-color: #E11D48 !important;
+            background-color: #FFF1F2 !important;
+            animation: pulseRose 1.7s infinite;
+        }
+        .hl-amber {
+            border-color: #D97706 !important;
+            background-color: #FFFBEB !important;
+            animation: pulseAmber 1.7s infinite;
+        }
+        .hl-purple {
+            border-color: #7C3AED !important;
+            background-color: #F5F3FF !important;
+            animation: pulsePurple 1.7s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 12px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">2018统考真题第20题图解</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="top-badge" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        全局框图
+                    </span>
+                    <span id="step-indicator" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 mono">
+                        0 / 2
+                    </span>
+                </div>
+            </div>
+
+            <!-- 3 模式胶囊 Tab 切换 -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-filter" onclick="switchMode('filter')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm truncate px-1">
+                    1. 屏蔽干扰看图
+                </button>
+                <button id="tab-hex" onclick="switchMode('hex')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. 填格子拼16进制
+                </button>
+                <button id="tab-qa" onclick="switchMode('qa')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. PDBR与CLOCK问答
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main class="max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col justify-center">
+
+        <!-- ==================== Tab 1：屏蔽干扰看图 (Step 0 ~ 2) ==================== -->
+        <div id="view-filter" class="flex flex-col gap-2">
+            
+            <!-- 顶部提示栏 -->
+            <div class="flex items-center justify-between px-1">
+                <span class="text-[11px] font-bold text-slate-500">原题硬件框图解剖</span>
+                <span id="fl-status-tag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                    看起来很复杂
+                </span>
+            </div>
+
+            <!-- 左右双栏硬件框图还原 -->
+            <div class="grid grid-cols-12 gap-2 items-stretch">
+                
+                <!-- 左侧虚线框：虚实地址转换 (核心考区) -->
+                <section id="fl-left-box" class="col-span-7 border-2 border-dashed border-slate-300 rounded-xl p-2 bg-white flex flex-col justify-between gap-1.5 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-bold text-blue-700">虚实地址转换 (MMU)</span>
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600">考区</span>
+                    </div>
+
+                    <!-- CPU 32位虚拟地址 -->
+                    <div class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-center">
+                        <div class="text-[9px] text-slate-400 font-semibold">CPU 32位虚拟地址</div>
+                        <div class="grid grid-cols-12 gap-1 mt-1 mono text-[9.5px] font-bold">
+                            <div class="col-span-7 py-0.5 rounded bg-white border border-slate-300 text-slate-700">虚页号(20位)</div>
+                            <div class="col-span-5 py-0.5 rounded bg-white border border-slate-300 text-slate-700">偏移(12)</div>
+                        </div>
+                    </div>
+
+                    <!-- TLB 快表框 -->
+                    <div class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50/70 flex items-center justify-between text-[10px]">
+                        <span class="font-bold text-slate-600">TLB 快表</span>
+                        <span class="text-[9px] text-rose-600 font-semibold">缺失(Miss) ↓</span>
+                    </div>
+
+                    <!-- 拆位三段框 (第1问破题核心) -->
+                    <div id="fl-split-box" class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-center transition-all">
+                        <div class="text-[9px] text-slate-500 font-bold mb-1">二级页表拆位结构</div>
+                        <div class="grid grid-cols-3 gap-1 mono text-[9px] font-bold">
+                            <div class="py-1 rounded bg-white border border-slate-300 text-slate-800">页目录<br>10位</div>
+                            <div class="py-1 rounded bg-white border border-slate-300 text-slate-800">页号<br>10位</div>
+                            <div class="py-1 rounded bg-white border border-slate-300 text-slate-800">页内<br>12位</div>
+                        </div>
+                    </div>
+
+                    <!-- PDBR + 页目录 + 页表 -->
+                    <div class="grid grid-cols-12 gap-1 items-center text-center mono text-[9.5px]">
+                        <div id="fl-pdbr-box" class="col-span-4 py-1.5 px-1 rounded-lg border border-slate-300 bg-slate-100 font-bold text-slate-800 transition-all">
+                            PDBR<br><span class="text-[8px] font-normal">基址寄存器</span>
+                        </div>
+                        <div class="col-span-1 text-slate-400 font-bold">→</div>
+                        <div class="col-span-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
+                            页目录
+                        </div>
+                        <div class="col-span-1 text-slate-400 font-bold">→</div>
+                        <div class="col-span-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
+                            页表
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 右侧虚线框：Cache 组相联结构 (干扰背景项) -->
+                <section id="fl-right-box" class="col-span-5 relative border-2 border-dashed border-slate-300 rounded-xl p-2 bg-slate-50/50 flex flex-col justify-between gap-1.5 transition-all">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-bold text-slate-600">Cache 缓存</span>
+                        <span class="text-[9px] text-slate-400">2路组相联</span>
+                    </div>
+
+                    <div class="py-1 rounded border border-slate-200 bg-white text-center text-[9.5px] font-bold text-slate-600">
+                        多路选择器
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1 text-center text-[9px] text-slate-500">
+                        <div class="py-1 rounded border border-slate-200 bg-white">比较器 =</div>
+                        <div class="py-1 rounded border border-slate-200 bg-white">比较器 =</div>
+                    </div>
+
+                    <div class="flex-1 rounded border border-slate-200 bg-white p-1.5 flex flex-col justify-around mono text-[8.5px] text-slate-400 text-center">
+                        <div class="border-b border-slate-100 pb-0.5">V | Tag | Data</div>
+                        <div class="border-b border-slate-100 pb-0.5">1 | F800H | ...</div>
+                        <div>0 | 0040H | ...</div>
+                    </div>
+
+                    <div class="py-1 rounded border border-slate-200 bg-white text-center mono text-[8.5px] text-slate-500">
+                        20位 | 3位 | 5位
+                    </div>
+
+                    <!-- 屏蔽印章遮罩 (Step >= 1 显示) -->
+                    <div id="fl-mask-overlay" class="hidden absolute inset-0 rounded-xl bg-white/80 backdrop-blur-[1px] flex-col items-center justify-center p-2 text-center">
+                        <div class="border-2 border-rose-500 text-rose-600 bg-rose-50/95 px-2 py-1.5 rounded-lg font-bold text-xs shadow-sm -rotate-6">
+                            本题不考<br>直接屏蔽!
+                        </div>
+                        <span class="text-[9.5px] font-semibold text-slate-500 mt-2">三问均未涉及Cache</span>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+        <!-- ==================== Tab 2：填格子拼16进制 (Step 0 ~ 3) ==================== -->
+        <div id="view-hex" class="hidden flex-col gap-2.5">
+            
+            <!-- 1. 题目给定十进制条件 -->
+            <section class="card-base p-2">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-slate-800">第1问已知条件 (十进制)</span>
+                    <span class="text-[10px] font-bold text-blue-600">总长 32 位</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-center mono text-[11px]">
+                    <div class="p-1.5 rounded-lg bg-blue-50/70 border border-blue-200">
+                        <div class="text-[9px] text-slate-500">页目录号 (10位)</div>
+                        <div class="font-bold text-blue-700 text-sm">6</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg bg-purple-50/70 border border-purple-200">
+                        <div class="text-[9px] text-slate-500">页号 (10位)</div>
+                        <div class="font-bold text-purple-700 text-sm">6</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg bg-amber-50/70 border border-amber-200">
+                        <div class="text-[9px] text-slate-500">页内偏移 (12位)</div>
+                        <div class="font-bold text-amber-700 text-sm">8</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 按位宽填二进制格子 [10位 | 10位 | 12位] -->
+            <section id="hx-bin-card" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">按位宽展开二进制 (补齐前导0)</span>
+                    <span id="hx-bin-tag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500">
+                        待填入
+                    </span>
+                </div>
+                <div class="grid grid-cols-12 gap-1.5 text-center mono">
+                    <div id="hx-slot-0" class="col-span-4 p-1.5 rounded-lg border border-slate-200 bg-slate-50">
+                        <div class="text-[9px] text-slate-400">高 10 位</div>
+                        <div id="hx-val-0" class="text-[11px] font-bold text-slate-400 mt-0.5">? (10位)</div>
+                    </div>
+                    <div id="hx-slot-1" class="col-span-4 p-1.5 rounded-lg border border-slate-200 bg-slate-50">
+                        <div class="text-[9px] text-slate-400">中 10 位</div>
+                        <div id="hx-val-1" class="text-[11px] font-bold text-slate-400 mt-0.5">? (10位)</div>
+                    </div>
+                    <div id="hx-slot-2" class="col-span-4 p-1.5 rounded-lg border border-slate-200 bg-slate-50">
+                        <div class="text-[9px] text-slate-400">低 12 位</div>
+                        <div id="hx-val-2" class="text-[11px] font-bold text-slate-400 mt-0.5">? (12位)</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 每4位切一刀 -> 8组4-bit与16进制结果 -->
+            <section id="hx-cut-card" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">从右往左每4位切一刀 (转16进制)</span>
+                    <span class="text-[9.5px] font-bold text-rose-600">注意跨格拼接!</span>
+                </div>
+                
+                <!-- 8组 4-bit 独立格子 -->
+                <div id="hx-nibbles-grid" class="grid grid-cols-4 gap-1.5 text-center mono">
+                    <!-- JS 动态渲染 8 组 4-bit 卡片 -->
+                </div>
+
+                <!-- 最终答案横幅 -->
+                <div id="hx-final-banner" class="hidden mt-2 p-2 rounded-xl bg-emerald-600 text-white text-center shadow-sm">
+                    <div class="text-[10px] opacity-90">该虚拟地址的十六进制表示</div>
+                    <div class="mono text-base font-bold tracking-wider mt-0.5">0180 6008H</div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ==================== Tab 3：PDBR与CLOCK问答 (Step 0 ~ 3) ==================== -->
+        <div id="view-qa" class="hidden flex-col gap-2">
+            
+            <!-- 第2问(1)：PDBR 地址属性 -->
+            <section id="qa-card-0" class="card-base p-2 flex items-center justify-between gap-2">
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-800">PDBR 存什么地址？</span>
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">即 PTBR</span>
+                    </div>
+                    <p class="text-[10px] text-slate-500 mt-0.5">MMU 必须直接访问主存页目录，否则查表死循环</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold shrink-0">
+                    物理地址
+                </span>
+            </section>
+
+            <!-- 第2问(2) & (3)：进程切换 vs 线程切换 -->
+            <section class="grid grid-cols-2 gap-2">
+                <!-- 进程切换 -->
+                <div id="qa-card-1" class="card-base p-2 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800">进程切换</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">会变化 ✓</span>
+                        </div>
+                        <div class="mono text-[10px] bg-slate-50 p-1.5 rounded border border-slate-200/80 mt-1.5 text-center">
+                            <div class="text-slate-600">进程A → 进程B</div>
+                            <div id="qa-proc-pdbr" class="font-bold text-rose-600 mt-0.5">0x1000 → 0x3000</div>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-600 mt-1.5 leading-snug">
+                        <b>理由：</b>不同进程虚拟地址空间独立，拥有各自不同的页目录。
+                    </p>
+                </div>
+
+                <!-- 线程切换 -->
+                <div id="qa-card-2" class="card-base p-2 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800">同进程线程切换</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">不变化 ✗</span>
+                        </div>
+                        <div class="mono text-[10px] bg-slate-50 p-1.5 rounded border border-slate-200/80 mt-1.5 text-center">
+                            <div class="text-slate-600">线程1 → 线程2</div>
+                            <div id="qa-thrd-pdbr" class="font-bold text-emerald-600 mt-0.5">0x1000 → 0x1000</div>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-600 mt-1.5 leading-snug">
+                        <b>理由：</b>同进程内所有线程共享同一虚拟地址空间与页目录。
+                    </p>
+                </div>
+            </section>
+
+            <!-- 第3问：改进型 CLOCK 算法页表项字段 -->
+            <section id="qa-card-3" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">第3问：支持改进型 CLOCK 的页表项字段</span>
+                    <span class="text-[9.5px] font-bold px-2 py-0.5 rounded bg-purple-50 text-purple-700">2个必背字段</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-center">
+                    <div class="p-1.5 rounded-lg border border-purple-200 bg-purple-50/60">
+                        <div class="text-xs font-bold text-purple-800">1. 访问位 (引用位 A)</div>
+                        <div class="text-[9.5px] text-purple-600 mt-0.5">记录近期是否被读写过</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg border border-amber-200 bg-amber-50/60">
+                        <div class="text-xs font-bold text-amber-800">2. 修改位 (脏位 M)</div>
+                        <div class="text-[9.5px] text-amber-700 mt-0.5">决定淘汰时是否写回外存</div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+    </main>
+
+    <!-- 底部固定操作栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3.5 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简步骤解说文字 (严格 <= 22字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    先看3个小问，发现全程没有一个字问Cache
+                </p>
+            </div>
+
+            <!-- 控制按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button id="btn-reset" onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const MODES = {
+            filter: {
+                steps: [
+                    { caption: "先看3个小问，发现全程没有一个字问Cache", badge: "全局框图", dot: "bg-slate-500", btn: "bg-blue-600" },
+                    { caption: "直接屏蔽右侧Cache干扰项，只看左侧虚实转换", badge: "屏蔽干扰", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "锁定10+10+12拆位框和PDBR，三问全部秒解", badge: "锁定破题点", dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            },
+            hex: {
+                steps: [
+                    { caption: "画出[10位 | 10位 | 12位]三个二进制位宽卡槽", badge: "准备卡槽", dot: "bg-slate-500", btn: "bg-blue-600" },
+                    { caption: "将6、6、8转为对应位宽的二进制并补齐前导0", badge: "展开二进制", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "从右往左每4位切一刀，注意第2、3组跨格拼接", badge: "每4位切刀", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "每4位转1位十六进制，拼出答案 0180 6008H", badge: "0180 6008H", dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            },
+            qa: {
+                steps: [
+                    { caption: "PDBR存页目录物理始址，避免硬件查表死循环", badge: "物理地址", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "进程切换：虚拟空间独立，PDBR必须换新页目录", badge: "进程切换变", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "线程切换：同进程共享地址空间，PDBR保持不变", badge: "线程切换不变", dot: "bg-emerald-600", btn: "bg-emerald-600" },
+                    { caption: "改进型CLOCK必备两字段：访问位(A)和修改位(M)", badge: "CLOCK字段", dot: "bg-purple-600", btn: "bg-purple-600" }
+                ]
+            }
+        };
+
+        let currentMode = 'filter';
+        let currentStep = 0;
+
+        function switchMode(mode) {
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                filter: { id: 'tab-filter', activeText: 'text-blue-600' },
+                hex: { id: 'tab-hex', activeText: 'text-rose-600' },
+                qa: { id: 'tab-qa', activeText: 'text-purple-600' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                const view = document.getElementById(`view-${k}`);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].activeText} shadow-sm truncate px-1`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            renderStep();
+        }
+
+        function renderStep() {
+            const cfg = MODES[currentMode];
+            const maxStep = cfg.steps.length - 1;
+            const st = cfg.steps[currentStep];
+
+            document.getElementById('top-badge').textContent = st.badge;
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = st.caption;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${st.dot}`;
+
+            const progBar = document.getElementById('progress-bar');
+            progBar.style.width = `${(currentStep / maxStep) * 100}%`;
+            progBar.className = `h-full transition-all duration-300 ${st.btn}`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${st.btn}`;
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            if (currentMode === 'filter') renderFilter();
+            else if (currentMode === 'hex') renderHex();
+            else renderQa();
+        }
+
+        // ==================== Tab 1：屏蔽干扰看图渲染 ====================
+        function renderFilter() {
+            const leftBox = document.getElementById('fl-left-box');
+            const rightBox = document.getElementById('fl-right-box');
+            const mask = document.getElementById('fl-mask-overlay');
+            const splitBox = document.getElementById('fl-split-box');
+            const pdbrBox = document.getElementById('fl-pdbr-box');
+            const statusTag = document.getElementById('fl-status-tag');
+
+            leftBox.classList.remove('hl-blue', 'hl-emerald');
+            splitBox.classList.remove('hl-emerald');
+            pdbrBox.classList.remove('hl-emerald');
+            mask.classList.add('hidden');
+            mask.classList.remove('flex');
+            rightBox.classList.remove('opacity-60');
+
+            if (currentStep === 0) {
+                statusTag.textContent = "看起来很复杂";
+                statusTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200";
+            } else if (currentStep === 1) {
+                leftBox.classList.add('hl-blue');
+                mask.classList.remove('hidden');
+                mask.classList.add('flex');
+                statusTag.textContent = "已屏蔽右半边Cache";
+                statusTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200";
+            } else if (currentStep === 2) {
+                leftBox.classList.add('border-blue-400');
+                splitBox.classList.add('hl-emerald');
+                pdbrBox.classList.add('hl-emerald');
+                mask.classList.remove('hidden');
+                mask.classList.add('flex');
+                statusTag.textContent = "破题核心已锁定";
+                statusTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200";
+            }
+        }
+
+        // ==================== Tab 2：填格子拼16进制渲染 ====================
+        function renderHex() {
+            const binCard = document.getElementById('hx-bin-card');
+            const cutCard = document.getElementById('hx-cut-card');
+            const binTag = document.getElementById('hx-bin-tag');
+            const banner = document.getElementById('hx-final-banner');
+
+            [binCard, cutCard].forEach(c => c.classList.remove('hl-blue', 'hl-rose', 'hl-emerald'));
+            banner.classList.add('hidden');
+
+            const vals = [
+                { id: 'hx-val-0', slot: 'hx-slot-0', bin: '00 0000 0110', empty: '? (10位)', cls: 'border-blue-300 bg-blue-50/70 text-blue-800' },
+                { id: 'hx-val-1', slot: 'hx-slot-1', bin: '00 0000 0110', empty: '? (10位)', cls: 'border-purple-300 bg-purple-50/70 text-purple-800' },
+                { id: 'hx-val-2', slot: 'hx-slot-2', bin: '0000 0000 1000', empty: '? (12位)', cls: 'border-amber-300 bg-amber-50/70 text-amber-800' }
+            ];
+
+            vals.forEach(v => {
+                const el = document.getElementById(v.id);
+                const sBox = document.getElementById(v.slot);
+                if (currentStep >= 1) {
+                    el.textContent = v.bin;
+                    el.className = "text-[10.5px] font-bold mt-0.5";
+                    sBox.className = `col-span-4 p-1.5 rounded-lg border ${v.cls}`;
+                } else {
+                    el.textContent = v.empty;
+                    el.className = "text-[11px] font-bold text-slate-400 mt-0.5";
+                    sBox.className = "col-span-4 p-1.5 rounded-lg border border-slate-200 bg-slate-50";
+                }
+            });
+
+            // 8组 4-bit 数据
+            const nibbles = [
+                { bits: '0000', hex: '0', cross: false },
+                { bits: '0001', hex: '1', cross: true },  // 跨页目录号与页号边界
+                { bits: '1000', hex: '8', cross: true },  // 跨页目录号与页号边界
+                { bits: '0000', hex: '0', cross: false },
+                { bits: '0110', hex: '6', cross: false },
+                { bits: '0000', hex: '0', cross: false },
+                { bits: '0000', hex: '0', cross: false },
+                { bits: '1000', hex: '8', cross: false }
+            ];
+
+            const nibGrid = document.getElementById('hx-nibbles-grid');
+            let nibHtml = '';
+            nibbles.forEach((n, idx) => {
+                let boxCls = "p-1.5 rounded-lg border transition-all ";
+                let bitsTxt = currentStep >= 2 ? n.bits : "----";
+                let hexTxt = currentStep >= 3 ? n.hex : "?";
+
+                if (currentStep >= 2) {
+                    boxCls += n.cross
+                        ? "border-rose-400 bg-rose-50 text-rose-900"
+                        : "border-slate-300 bg-slate-50 text-slate-800";
+                } else {
+                    boxCls += "border-slate-200 bg-slate-50/50 text-slate-400";
+                }
+
+                let hexCls = currentStep >= 3
+                    ? "text-sm font-bold text-emerald-600 mt-0.5"
+                    : "text-xs font-bold text-slate-300 mt-0.5";
+
+                nibHtml += `
+                    <div class="${boxCls}">
+                        <div class="text-[10px] font-bold tracking-wider">${bitsTxt}</div>
+                        <div class="${hexCls}">${hexTxt}</div>
+                    </div>
+                `;
+            });
+            nibGrid.innerHTML = nibHtml;
+
+            if (currentStep === 0) {
+                binCard.classList.add('hl-blue');
+                binTag.textContent = "待填入";
+                binTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500";
+            } else if (currentStep === 1) {
+                binCard.classList.add('hl-blue');
+                binTag.textContent = "已展开32位";
+                binTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700";
+            } else if (currentStep === 2) {
+                cutCard.classList.add('hl-rose');
+                binTag.textContent = "已展开32位";
+                binTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700";
+            } else if (currentStep === 3) {
+                cutCard.classList.add('hl-emerald');
+                banner.classList.remove('hidden');
+            }
+        }
+
+        // ==================== Tab 3：PDBR与CLOCK问答渲染 ====================
+        function renderQa() {
+            const c0 = document.getElementById('qa-card-0');
+            const c1 = document.getElementById('qa-card-1');
+            const c2 = document.getElementById('qa-card-2');
+            const c3 = document.getElementById('qa-card-3');
+
+            [c0, c1, c2, c3].forEach(c => c.classList.remove('hl-blue', 'hl-rose', 'hl-emerald', 'hl-purple'));
+
+            if (currentStep === 0) c0.classList.add('hl-blue');
+            else if (currentStep === 1) c1.classList.add('hl-rose');
+            else if (currentStep === 2) c2.classList.add('hl-emerald');
+            else if (currentStep === 3) c3.classList.add('hl-purple');
+        }
+
+        function nextStep() {
+            const maxStep = MODES[currentMode].steps.length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                renderStep();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+            }
+        }
+
+        function resetDemo() {
+            currentStep = 0;
+            renderStep();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => renderStep());
+    </script>
+</body>
+</html>

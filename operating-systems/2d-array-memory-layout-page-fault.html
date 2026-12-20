@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>二维数组存储映射（行优先vs列优先）与缺页中断图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* SVG 动态虚线流动动画 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.7s linear infinite;
+        }
+        /* 脉冲高亮动画 */
+        @keyframes pulseBlue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0); }
+        }
+        @keyframes pulseEmerald {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(5, 150, 105, 0); }
+        }
+        @keyframes pulsePurple {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(124, 58, 237, 0); }
+        }
+        @keyframes pulseRose {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(225, 29, 72, 0); }
+        }
+        @keyframes pulseAmber {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0); }
+        }
+        .hl-blue {
+            border-color: #2563EB !important;
+            background-color: #EFF6FF !important;
+            animation: pulseBlue 1.7s infinite;
+        }
+        .hl-emerald {
+            border-color: #059669 !important;
+            background-color: #ECFDF5 !important;
+            animation: pulseEmerald 1.7s infinite;
+        }
+        .hl-purple {
+            border-color: #7C3AED !important;
+            background-color: #F5F3FF !important;
+            animation: pulsePurple 1.7s infinite;
+        }
+        .hl-rose {
+            border-color: #E11D48 !important;
+            background-color: #FFF1F2 !important;
+            animation: pulseRose 1.7s infinite;
+        }
+        .hl-amber {
+            border-color: #D97706 !important;
+            background-color: #FFFBEB !important;
+            animation: pulseAmber 1.7s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 12px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 4 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-2.5 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">二维数组存储映射与缺页中断</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="top-badge" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 mono">
+                        硬件一维视角
+                    </span>
+                    <span id="step-indicator" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        0 / 3
+                    </span>
+                </div>
+            </div>
+
+            <!-- 4 模式胶囊 Tab 切换 -->
+            <div class="grid grid-cols-4 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-map" onclick="switchMode('map')" class="py-1.5 text-[10px] sm:text-[11px] font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm truncate px-0.5">
+                    1.为何后面下标变
+                </button>
+                <button id="tab-row" onclick="switchMode('row')" class="py-1.5 text-[10px] sm:text-[11px] font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-0.5">
+                    2.按行遍历(快)
+                </button>
+                <button id="tab-col" onclick="switchMode('col')" class="py-1.5 text-[10px] sm:text-[11px] font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-0.5">
+                    3.按列遍历(慢)
+                </button>
+                <button id="tab-exam" onclick="switchMode('exam')" class="py-1.5 text-[10px] sm:text-[11px] font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-0.5">
+                    4.408真题计算
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main id="canvas-container" class="relative max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col justify-center">
+        
+        <!-- SVG 动态虚线箭头层 -->
+        <svg id="connector-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                </marker>
+                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                </marker>
+                <marker id="arrow-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                </marker>
+                <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                </marker>
+            </defs>
+            <g id="svg-paths-layer"></g>
+        </svg>
+
+        <!-- ==================== Tab 1：为何后面下标先变 (行优先 vs 列优先) ==================== -->
+        <div id="view-map" class="flex flex-col gap-2.5">
+            
+            <!-- 1. 人类眼中的 2D 表格 A[3][4] -->
+            <section id="mp-2d-card" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">人类视角：二维表格 A[3][4]</span>
+                    <span id="mp-lang-tag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                        行列二维结构
+                    </span>
+                </div>
+                <div id="mp-2d-grid" class="grid grid-cols-4 gap-1.5 text-center mono text-[11px]">
+                    <!-- JS 渲染 3x4 矩阵 -->
+                </div>
+            </section>
+
+            <!-- 2. 编译器展开规则提示条 -->
+            <section id="mp-rule-card" class="card-base p-2 flex items-center justify-between gap-2">
+                <div class="flex flex-col">
+                    <span id="mp-rule-title" class="text-xs font-bold text-blue-700">MMU 硬件与操作系统规定</span>
+                    <span id="mp-rule-desc" class="text-[10.5px] text-slate-600 mt-0.5">只认一维连续物理地址，不认识 [i][j] 下标</span>
+                </div>
+                <span id="mp-index-badge" class="mono text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                    1页 = 4个连续格
+                </span>
+            </section>
+
+            <!-- 3. 硬件眼中的一维内存条 (Page 0) -->
+            <section id="mp-1d-card" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-800">物理内存条 (一维直线地址)</span>
+                    </div>
+                    <span id="mp-page-tag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                        Page 0 (打包前4格)
+                    </span>
+                </div>
+                <div id="mp-1d-slots" class="grid grid-cols-4 gap-1.5 text-center mono">
+                    <!-- JS 渲染一维地址槽 0x00 ~ 0x0C -->
+                </div>
+                <div id="mp-summary-box" class="hidden mt-2 pt-1.5 border-t border-slate-100 text-[10.5px] font-bold text-emerald-700 text-center">
+                    结论：C语言默认行优先，所以顺着后面下标 j 变（按行读）才不换页！
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ==================== Tab 2 & 3 共用视图：4×4 数组与 2 个物理块 ==================== -->
+        <div id="view-sim" class="hidden flex-col gap-2.5">
+            
+            <!-- 1. 代码片段与当前访问状态 -->
+            <section class="card-base p-2 flex items-center justify-between gap-2">
+                <div id="code-box" class="mono text-[10.5px] leading-snug bg-slate-50 px-2 py-1 rounded-lg border border-slate-200/80 text-slate-700">
+                    <!-- JS 填充按行/按列代码 -->
+                </div>
+                <div class="flex flex-col items-end shrink-0">
+                    <span class="text-[10px] text-slate-400 font-semibold">当前访问元素</span>
+                    <div id="cur-elem-badge" class="mono text-xs font-bold px-2 py-0.5 mt-0.5 rounded bg-slate-100 text-slate-600">
+                        等待开始
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 虚拟内存视图：4×4 二维数组（每行 = 1 个逻辑页面） -->
+            <section class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">虚拟内存：int a[4][4] (C行优先)</span>
+                    <span class="text-[10px] font-semibold text-slate-400">1行 = 1页</span>
+                </div>
+                <div id="array-grid" class="flex flex-col gap-1.5">
+                    <!-- JS 渲染 4 行页面 -->
+                </div>
+            </section>
+
+            <!-- 3. 物理内存视图：仅分配 2 个物理块 (页框 0 / 页框 1) -->
+            <section id="ram-card" class="card-base p-2.5 relative">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-800">物理内存 (仅2个页框)</span>
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">LRU替换</span>
+                    </div>
+                    <span id="hit-miss-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                        就绪
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-center mono">
+                    <div id="frame-0" class="p-2 rounded-xl border border-slate-200 bg-slate-50 transition-all">
+                        <div class="text-[10px] text-slate-400">物理页框 0</div>
+                        <div id="frame-0-val" class="text-xs font-bold text-slate-400 mt-0.5">空 (Empty)</div>
+                    </div>
+                    <div id="frame-1" class="p-2 rounded-xl border border-slate-200 bg-slate-50 transition-all">
+                        <div class="text-[10px] text-slate-400">物理页框 1</div>
+                        <div id="frame-1-val" class="text-xs font-bold text-slate-400 mt-0.5">空 (Empty)</div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ==================== Tab 4：考研 408 真题计算图解 ==================== -->
+        <div id="view-exam" class="hidden flex-col gap-2.5">
+            
+            <!-- 1. 真题题干条件卡片 -->
+            <section id="ex-card-0" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-900">经典真题条件</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-600">操作系统 · 页面置换</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-center mono text-[11px]">
+                    <div class="p-1.5 rounded-lg bg-slate-50 border border-slate-200">
+                        <div class="text-[9px] text-slate-400">整型数组</div>
+                        <div class="font-bold text-slate-800">A[128][128]</div>
+                        <div class="text-[9px] text-slate-500">int = 4B</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg bg-slate-50 border border-slate-200">
+                        <div class="text-[9px] text-slate-400">页面大小</div>
+                        <div class="font-bold text-blue-600">512 B</div>
+                        <div class="text-[9px] text-slate-500">512/4 = 128个</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg bg-slate-50 border border-slate-200">
+                        <div class="text-[9px] text-slate-400">分配页框</div>
+                        <div class="font-bold text-amber-600">1 个块</div>
+                        <div class="text-[9px] text-slate-500">仅驻留1页数据</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 页面映射关系图解：1行 = 1页 -->
+            <section id="ex-card-1" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">核心突破口：1 行 = 1 页 (512B)</span>
+                    <span class="mono text-[10px] font-bold text-blue-600">共 128 页</span>
+                </div>
+                <div class="space-y-1 mono text-[10.5px]">
+                    <div class="flex items-center justify-between px-2 py-1 rounded bg-blue-50/80 border border-blue-200 text-blue-900">
+                        <span class="font-bold">Page 0 (512B)</span>
+                        <span>A[0][0] ~ A[0][127] (第0行)</span>
+                    </div>
+                    <div class="flex items-center justify-between px-2 py-1 rounded bg-slate-50 border border-slate-200 text-slate-700">
+                        <span class="font-bold">Page 1 (512B)</span>
+                        <span>A[1][0] ~ A[1][127] (第1行)</span>
+                    </div>
+                    <div class="flex items-center justify-between px-2 py-1 rounded bg-slate-50 border border-slate-200 text-slate-500">
+                        <span class="font-bold">Page 127</span>
+                        <span>A[127][0] ~ A[127][127]</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 缺页次数终极对比 -->
+            <section class="grid grid-cols-2 gap-2.5">
+                <!-- 按行写 -->
+                <div id="ex-card-row" class="card-base p-2.5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-emerald-700">按行遍历</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">优</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 mt-1">每行首元素缺页1次，其余127个全命中</div>
+                    </div>
+                    <div class="mt-2 pt-1.5 border-t border-slate-100 text-center mono">
+                        <div class="text-[10px] text-slate-400">总缺页次数</div>
+                        <div class="text-sm font-bold text-emerald-600">128 次</div>
+                    </div>
+                </div>
+
+                <!-- 按列写 -->
+                <div id="ex-card-col" class="card-base p-2.5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-rose-700">按列遍历</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">差 128倍</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 mt-1">每次跨行跳到新页面，旧页立刻被淘汰</div>
+                    </div>
+                    <div class="mt-2 pt-1.5 border-t border-slate-100 text-center mono">
+                        <div class="text-[10px] text-slate-400">128 × 128</div>
+                        <div class="text-sm font-bold text-rose-600">16,384 次</div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+    </main>
+
+    <!-- 底部固定操作栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3.5 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简步骤解说文字 (严格 <= 22字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    物理内存是一维直线，OS页只切连续地址
+                </p>
+            </div>
+
+            <!-- 控制按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button id="btn-reset" onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        let currentMode = 'map';
+        let currentStep = 0;
+
+        // Tab 1 步骤配置（每句解说严格 <= 22字）
+        const MAP_STEPS = [
+            { caption: "物理内存是一维直线，OS页只切连续地址", badge: "硬件一维视角", dot: "bg-blue-600", btn: "bg-blue-600" },
+            { caption: "C语言行优先：先把第0行展开，后面下标j先变", badge: "C/C++行优先", dot: "bg-emerald-600", btn: "bg-emerald-600" },
+            { caption: "MATLAB列优先：先把第0列展开，前面下标i先变", badge: "MATLAB列优先", dot: "bg-purple-600", btn: "bg-purple-600" },
+            { caption: "地址紧挨着才进同一页，C默认行优先故按行快", badge: "核心规律总结", dot: "bg-amber-600", btn: "bg-amber-600" }
+        ];
+
+        // 预生成按行与按列的 16 步模拟轨迹（2个页框，LRU 替换）
+        function buildSimTrace(order) {
+            const steps = [{
+                r: -1, c: -1, page: -1,
+                frames: [null, null],
+                updatedFrame: -1,
+                isFault: false,
+                faults: 0,
+                caption: "初始状态：4个页面在外存，物理页框为空"
+            }];
+
+            let frames = [null, null];
+            let lruOrder = [];
+            let faults = 0;
+
+            const coords = [];
+            if (order === 'row') {
+                for (let r = 0; r < 4; r++) {
+                    for (let c = 0; c < 4; c++) coords.push([r, c]);
+                }
+            } else {
+                for (let c = 0; c < 4; c++) {
+                    for (let r = 0; r < 4; r++) coords.push([r, c]);
+                }
+            }
+
+            coords.forEach(([r, c]) => {
+                const page = r;
+                let isFault = false;
+                let updatedFrame = -1;
+                let caption = "";
+
+                const existIdx = frames.indexOf(page);
+                if (existIdx !== -1) {
+                    isFault = false;
+                    updatedFrame = existIdx;
+                    lruOrder = lruOrder.filter(p => p !== page);
+                    lruOrder.push(page);
+                    caption = `a[${r}][${c}]在Page ${page}，物理页框直接命中！`;
+                } else {
+                    isFault = true;
+                    faults++;
+                    const emptyIdx = frames.indexOf(null);
+                    if (emptyIdx !== -1) {
+                        frames[emptyIdx] = page;
+                        updatedFrame = emptyIdx;
+                        lruOrder.push(page);
+                        caption = `a[${r}][${c}]缺页！调入Page ${page}至页框${emptyIdx}`;
+                    } else {
+                        const victimPage = lruOrder.shift();
+                        const victimIdx = frames.indexOf(victimPage);
+                        frames[victimIdx] = page;
+                        updatedFrame = victimIdx;
+                        lruOrder.push(page);
+                        caption = `a[${r}][${c}]缺页！淘汰Page ${victimPage}换入Page ${page}`;
+                    }
+                }
+
+                steps.push({
+                    r, c, page,
+                    frames: [...frames],
+                    updatedFrame,
+                    isFault,
+                    faults,
+                    caption
+                });
+            });
+
+            return steps;
+        }
+
+        const ROW_STEPS = buildSimTrace('row');
+        const COL_STEPS = buildSimTrace('col');
+
+        const EXAM_STEPS = [
+            { caption: "已知int占4B，每行128个元素共512B", faults: "分析中" },
+            { caption: "页面大小恰为512B，故1行刚好占1个页面", faults: "1行 = 1页" },
+            { caption: "按行遍历：每行缺页1次，共128次缺页", faults: "行: 128次" },
+            { caption: "按列遍历：每次跨行换页，共16,384次缺页", faults: "列: 16384次" }
+        ];
+
+        // 获取元素锚点相对容器坐标
+        function getAnchor(elId, anchor = 'center') {
+            const container = document.getElementById('canvas-container').getBoundingClientRect();
+            const el = document.getElementById(elId);
+            if (!el || el.offsetParent === null) return { x: 0, y: 0 };
+            const rect = el.getBoundingClientRect();
+            const x = rect.left - container.left;
+            const y = rect.top - container.top;
+            const w = rect.width;
+            const h = rect.height;
+
+            if (anchor === 'top') return { x: x + w / 2, y: y };
+            if (anchor === 'bottom') return { x: x + w / 2, y: y + h };
+            if (anchor === 'left') return { x: x, y: y + h / 2 };
+            if (anchor === 'right') return { x: x + w, y: y + h / 2 };
+            return { x: x + w / 2, y: y + h / 2 };
+        }
+
+        function addSvgPath(d, color) {
+            const layer = document.getElementById('svg-paths-layer');
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const colorMap = {
+                blue: '#2563EB',
+                emerald: '#059669',
+                purple: '#7C3AED',
+                amber: '#D97706'
+            };
+            path.setAttribute('d', d);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', colorMap[color] || '#2563EB');
+            path.setAttribute('stroke-width', '2.5');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('marker-end', `url(#arrow-${color})`);
+            path.classList.add('animate-flow');
+            layer.appendChild(path);
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                map: { id: 'tab-map', activeText: 'text-blue-600' },
+                row: { id: 'tab-row', activeText: 'text-emerald-600' },
+                col: { id: 'tab-col', activeText: 'text-rose-600' },
+                exam: { id: 'tab-exam', activeText: 'text-blue-600' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10px] sm:text-[11px] font-bold rounded-lg transition-all bg-white ${tabs[k].activeText} shadow-sm truncate px-0.5`;
+                } else {
+                    btn.className = 'py-1.5 text-[10px] sm:text-[11px] font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-0.5';
+                }
+            });
+
+            const viewMap = document.getElementById('view-map');
+            const viewSim = document.getElementById('view-sim');
+            const viewExam = document.getElementById('view-exam');
+
+            [viewMap, viewSim, viewExam].forEach(v => {
+                v.classList.add('hidden');
+                v.classList.remove('flex');
+            });
+
+            if (mode === 'map') {
+                viewMap.classList.remove('hidden');
+                viewMap.classList.add('flex');
+            } else if (mode === 'exam') {
+                viewExam.classList.remove('hidden');
+                viewExam.classList.add('flex');
+            } else {
+                viewSim.classList.remove('hidden');
+                viewSim.classList.add('flex');
+            }
+
+            renderStep();
+        }
+
+        function renderStep() {
+            document.getElementById('svg-paths-layer').innerHTML = '';
+
+            if (currentMode === 'map') {
+                renderMapMode();
+            } else if (currentMode === 'exam') {
+                renderExamMode();
+            } else {
+                renderSimMode();
+            }
+        }
+
+        // ==================== Tab 1：为何后面下标先变渲染 ====================
+        function renderMapMode() {
+            const maxStep = MAP_STEPS.length - 1;
+            const st = MAP_STEPS[currentStep];
+
+            const topBadge = document.getElementById('top-badge');
+            topBadge.textContent = st.badge;
+            topBadge.className = "text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 mono";
+
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = st.caption;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${st.dot}`;
+
+            const progBar = document.getElementById('progress-bar');
+            progBar.style.width = `${(currentStep / maxStep) * 100}%`;
+            progBar.className = `h-full transition-all duration-300 ${st.btn}`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${st.btn}`;
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            const card2d = document.getElementById('mp-2d-card');
+            const ruleCard = document.getElementById('mp-rule-card');
+            const card1d = document.getElementById('mp-1d-card');
+            [card2d, ruleCard, card1d].forEach(c => c.classList.remove('hl-blue', 'hl-emerald', 'hl-purple', 'hl-amber'));
+
+            const langTag = document.getElementById('mp-lang-tag');
+            const ruleTitle = document.getElementById('mp-rule-title');
+            const ruleDesc = document.getElementById('mp-rule-desc');
+            const idxBadge = document.getElementById('mp-index-badge');
+            const pageTag = document.getElementById('mp-page-tag');
+            const summaryBox = document.getElementById('mp-summary-box');
+
+            summaryBox.classList.add('hidden');
+
+            // 渲染 3x4 矩阵
+            const grid2d = document.getElementById('mp-2d-grid');
+            let html2d = '';
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 4; c++) {
+                    let cls = "py-1.5 rounded-lg border font-semibold transition-all ";
+                    let label = `a[${r}][${c}]`;
+
+                    if (currentStep === 1 && r === 0) {
+                        cls += "bg-emerald-100 border-emerald-500 text-emerald-900 font-bold";
+                        label = `a[0][<span class="underline text-emerald-700">${c}</span>]`;
+                    } else if (currentStep === 2 && c === 0) {
+                        cls += "bg-purple-100 border-purple-500 text-purple-900 font-bold";
+                        label = `a[<span class="underline text-purple-700">${r}</span>][0]`;
+                    } else if (currentStep === 3 && r === 0) {
+                        cls += "bg-amber-100 border-amber-500 text-amber-900 font-bold";
+                    } else {
+                        cls += "bg-slate-50 border-slate-200 text-slate-600";
+                    }
+                    html2d += `<div id="mp-cell-${r}-${c}" class="${cls}">${label}</div>`;
+                }
+            }
+            grid2d.innerHTML = html2d;
+
+            // 渲染一维内存条 (4个连续槽位 = Page 0)
+            const slots1d = document.getElementById('mp-1d-slots');
+            const addrs = ["0x00", "0x04", "0x08", "0x0C"];
+            let slotItems = ["空闲", "空闲", "空闲", "空闲"];
+            let slotColor = "slate";
+
+            if (currentStep === 1 || currentStep === 3) {
+                slotItems = ["a[0][0]", "a[0][1]", "a[0][2]", "a[0][3]"];
+                slotColor = currentStep === 1 ? "emerald" : "amber";
+            } else if (currentStep === 2) {
+                slotItems = ["a[0][0]", "a[1][0]", "a[2][0]", "a[0][1]"];
+                slotColor = "purple";
+            }
+
+            let html1d = '';
+            for (let i = 0; i < 4; i++) {
+                let sCls = "p-1.5 rounded-lg border transition-all ";
+                if (slotColor === "emerald") {
+                    sCls += "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold";
+                } else if (slotColor === "purple") {
+                    sCls += i < 3
+                        ? "bg-purple-50 border-purple-400 text-purple-900 font-bold"
+                        : "bg-slate-100 border-slate-300 text-slate-500";
+                } else if (slotColor === "amber") {
+                    sCls += "bg-amber-50 border-amber-400 text-amber-900 font-bold";
+                } else {
+                    sCls += "bg-slate-50 border-slate-200 text-slate-400";
+                }
+                html1d += `
+                    <div id="mp-slot-${i}" class="${sCls}">
+                        <div class="text-[9px] opacity-70">${addrs[i]}</div>
+                        <div class="text-[11px] mt-0.5">${slotItems[i]}</div>
+                    </div>
+                `;
+            }
+            slots1d.innerHTML = html1d;
+
+            // 状态文案与连线
+            if (currentStep === 0) {
+                ruleCard.classList.add('hl-blue');
+                card1d.classList.add('hl-blue');
+                langTag.textContent = "行列二维结构";
+                langTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600";
+                ruleTitle.textContent = "MMU 硬件与操作系统规定";
+                ruleTitle.className = "text-xs font-bold text-blue-700";
+                ruleDesc.textContent = "只认一维连续物理地址，不认识 [i][j] 下标";
+                idxBadge.textContent = "1页 = 4个连续格";
+                idxBadge.className = "mono text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 shrink-0";
+                pageTag.textContent = "Page 0 (打包前4格)";
+            } else if (currentStep === 1) {
+                card2d.classList.add('hl-emerald');
+                card1d.classList.add('hl-emerald');
+                langTag.textContent = "C / C++ / Java：行优先";
+                langTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700";
+                ruleTitle.textContent = "编译器先把第 0 行塞进连续地址";
+                ruleTitle.className = "text-xs font-bold text-emerald-700";
+                ruleDesc.textContent = "地址依次排 a[0][0]→a[0][1]→a[0][2]→a[0][3]";
+                idxBadge.textContent = "后面下标 j 先变";
+                idxBadge.className = "mono text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-300 shrink-0";
+                pageTag.textContent = "Page 0 装满第0行";
+
+                const p1 = getAnchor('mp-cell-0-1', 'bottom');
+                const p2 = getAnchor('mp-slot-1', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'emerald');
+            } else if (currentStep === 2) {
+                card2d.classList.add('hl-purple');
+                card1d.classList.add('hl-purple');
+                langTag.textContent = "MATLAB / Fortran：列优先";
+                langTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-700";
+                ruleTitle.textContent = "列优先语言先把第 0 列塞进连续地址";
+                ruleTitle.className = "text-xs font-bold text-purple-700";
+                ruleDesc.textContent = "地址依次排 a[0][0]→a[1][0]→a[2][0]";
+                idxBadge.textContent = "前面下标 i 先变";
+                idxBadge.className = "mono text-[10px] font-bold px-2 py-1 rounded-lg bg-purple-50 text-purple-700 border border-purple-300 shrink-0";
+                pageTag.textContent = "Page 0 装入第0列";
+
+                const p1 = getAnchor('mp-cell-2-0', 'bottom');
+                const p2 = getAnchor('mp-slot-2', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'purple');
+            } else if (currentStep === 3) {
+                card1d.classList.add('hl-amber');
+                langTag.textContent = "C 语言规则锁定";
+                langTag.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800";
+                ruleTitle.textContent = "OS 按连续地址铲起一页，无法跨行挑拣";
+                ruleTitle.className = "text-xs font-bold text-amber-800";
+                ruleDesc.textContent = "C语言把同一行放连续地址，故一页就是一整行";
+                idxBadge.textContent = "按行遍历 = 零换页";
+                idxBadge.className = "mono text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-300 shrink-0";
+                pageTag.textContent = "Page 0 (第0行)";
+                summaryBox.classList.remove('hidden');
+            }
+        }
+
+        // ==================== Tab 2 & 3：按行 vs 按列遍历渲染 ====================
+        function renderSimMode() {
+            const steps = currentMode === 'row' ? ROW_STEPS : COL_STEPS;
+            const maxStep = steps.length - 1;
+            const st = steps[currentStep];
+
+            const topBadge = document.getElementById('top-badge');
+            topBadge.textContent = `缺页: ${st.faults} 次`;
+            topBadge.className = currentMode === 'row'
+                ? "text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 mono"
+                : "text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 mono";
+
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = st.caption;
+            document.getElementById('progress-bar').style.width = `${(currentStep / maxStep) * 100}%`;
+
+            const dot = document.getElementById('status-dot');
+            const btnNext = document.getElementById('btn-next');
+            const progBar = document.getElementById('progress-bar');
+
+            if (currentStep === 0) {
+                dot.className = "w-2 h-2 rounded-full bg-slate-400 shrink-0";
+                const baseBtn = currentMode === 'row' ? 'bg-emerald-600' : 'bg-rose-600';
+                btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${baseBtn}`;
+                progBar.className = `h-full transition-all duration-300 ${baseBtn}`;
+            } else if (st.isFault) {
+                dot.className = "w-2 h-2 rounded-full bg-rose-600 shrink-0";
+                btnNext.className = "col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition bg-rose-600";
+                progBar.className = "h-full transition-all duration-300 bg-rose-600";
+            } else {
+                dot.className = "w-2 h-2 rounded-full bg-emerald-600 shrink-0";
+                btnNext.className = "col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition bg-emerald-600";
+                progBar.className = "h-full transition-all duration-300 bg-emerald-600";
+            }
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            const codeBox = document.getElementById('code-box');
+            if (currentMode === 'row') {
+                codeBox.innerHTML = `
+                    <div><span class="text-blue-600 font-bold">for</span>(i=0; i&lt;4; i++) <span class="text-slate-400">// 外层行</span></div>
+                    <div class="pl-2"><span class="text-blue-600 font-bold">for</span>(j=0; j&lt;4; j++) <b class="text-emerald-700">a[i][j]=0</b>;</div>
+                `;
+            } else {
+                codeBox.innerHTML = `
+                    <div><span class="text-blue-600 font-bold">for</span>(j=0; j&lt;4; j++) <span class="text-slate-400">// 外层列</span></div>
+                    <div class="pl-2"><span class="text-blue-600 font-bold">for</span>(i=0; i&lt;4; i++) <b class="text-rose-700">a[i][j]=0</b>;</div>
+                `;
+            }
+
+            const elemBadge = document.getElementById('cur-elem-badge');
+            if (currentStep === 0) {
+                elemBadge.textContent = "等待开始";
+                elemBadge.className = "mono text-xs font-bold px-2 py-0.5 mt-0.5 rounded bg-slate-100 text-slate-500";
+            } else {
+                elemBadge.textContent = `a[${st.r}][${st.c}] (Page ${st.page})`;
+                elemBadge.className = st.isFault
+                    ? "mono text-xs font-bold px-2 py-0.5 mt-0.5 rounded bg-rose-100 text-rose-700"
+                    : "mono text-xs font-bold px-2 py-0.5 mt-0.5 rounded bg-emerald-100 text-emerald-700";
+            }
+
+            const visitedSet = new Set();
+            for (let s = 1; s <= currentStep; s++) {
+                visitedSet.add(`${steps[s].r}-${steps[s].c}`);
+            }
+
+            const gridEl = document.getElementById('array-grid');
+            let gridHtml = '';
+            for (let r = 0; r < 4; r++) {
+                const inRam = st.frames.includes(r);
+                const rowBorder = inRam ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200 bg-slate-50/50';
+                const pageTag = inRam
+                    ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-600 text-white shrink-0">Page ${r} · 在内存</span>`
+                    : `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-500 shrink-0">Page ${r} · 外存</span>`;
+
+                let cellsHtml = '';
+                for (let c = 0; c < 4; c++) {
+                    const isCur = (st.r === r && st.c === c);
+                    const isVisited = visitedSet.has(`${r}-${c}`);
+                    let cellCls = "py-1 rounded border text-center mono text-[11px] font-semibold transition-all ";
+
+                    if (isCur) {
+                        cellCls += st.isFault
+                            ? "bg-rose-600 text-white border-rose-700 font-bold scale-105 shadow-sm"
+                            : "bg-emerald-600 text-white border-emerald-700 font-bold scale-105 shadow-sm";
+                    } else if (isVisited) {
+                        cellCls += "bg-slate-200/70 text-slate-500 border-slate-300/60";
+                    } else {
+                        cellCls += "bg-white text-slate-700 border-slate-200";
+                    }
+                    cellsHtml += `<div class="${cellCls}">a[${r}][${c}]</div>`;
+                }
+
+                gridHtml += `
+                    <div class="p-1.5 rounded-xl border ${rowBorder} flex items-center justify-between gap-2 transition-all">
+                        ${pageTag}
+                        <div class="grid grid-cols-4 gap-1 flex-1">
+                            ${cellsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+            gridEl.innerHTML = gridHtml;
+
+            const ramCard = document.getElementById('ram-card');
+            const pill = document.getElementById('hit-miss-pill');
+            ramCard.classList.remove('hl-emerald', 'hl-rose');
+
+            if (currentStep === 0) {
+                pill.textContent = "就绪";
+                pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500";
+            } else if (st.isFault) {
+                ramCard.classList.add('hl-rose');
+                pill.textContent = "缺页中断 (Miss)";
+                pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white";
+            } else {
+                ramCard.classList.add('hl-emerald');
+                pill.textContent = "页框命中 (Hit)";
+                pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white";
+            }
+
+            [0, 1].forEach(idx => {
+                const fBox = document.getElementById(`frame-${idx}`);
+                const fVal = document.getElementById(`frame-${idx}-val`);
+                const pg = st.frames[idx];
+                const isUpdated = (currentStep > 0 && st.updatedFrame === idx);
+
+                if (pg === null) {
+                    fBox.className = "p-2 rounded-xl border border-slate-200 bg-slate-50 transition-all";
+                    fVal.textContent = "空 (Empty)";
+                    fVal.className = "text-xs font-bold text-slate-400 mt-0.5";
+                } else {
+                    if (isUpdated) {
+                        fBox.className = st.isFault
+                            ? "p-2 rounded-xl border-2 border-rose-500 bg-rose-50 transition-all"
+                            : "p-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 transition-all";
+                        fVal.className = st.isFault
+                            ? "text-xs font-bold text-rose-700 mt-0.5"
+                            : "text-xs font-bold text-emerald-700 mt-0.5";
+                    } else {
+                        fBox.className = "p-2 rounded-xl border border-blue-200 bg-blue-50/50 transition-all";
+                        fVal.className = "text-xs font-bold text-blue-700 mt-0.5";
+                    }
+                    fVal.textContent = `Page ${pg} (第${pg}行)`;
+                }
+            });
+        }
+
+        // ==================== Tab 4：408 真题计算渲染 ====================
+        function renderExamMode() {
+            const maxStep = EXAM_STEPS.length - 1;
+            const st = EXAM_STEPS[currentStep];
+
+            const topBadge = document.getElementById('top-badge');
+            topBadge.textContent = st.faults;
+            topBadge.className = "text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 mono";
+
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = st.caption;
+            document.getElementById('progress-bar').style.width = `${(currentStep / maxStep) * 100}%`;
+            document.getElementById('progress-bar').className = "h-full transition-all duration-300 bg-blue-600";
+            document.getElementById('status-dot').className = "w-2 h-2 rounded-full bg-blue-600 shrink-0";
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = "col-span-2 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm active:scale-95 transition";
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            ['ex-card-0', 'ex-card-1', 'ex-card-row', 'ex-card-col'].forEach(id => {
+                document.getElementById(id).classList.remove('hl-blue', 'hl-emerald', 'hl-rose');
+            });
+
+            if (currentStep === 0) document.getElementById('ex-card-0').classList.add('hl-blue');
+            else if (currentStep === 1) document.getElementById('ex-card-1').classList.add('hl-blue');
+            else if (currentStep === 2) document.getElementById('ex-card-row').classList.add('hl-emerald');
+            else if (currentStep === 3) document.getElementById('ex-card-col').classList.add('hl-rose');
+        }
+
+        function nextStep() {
+            let maxStep = ROW_STEPS.length - 1;
+            if (currentMode === 'map') maxStep = MAP_STEPS.length - 1;
+            else if (currentMode === 'exam') maxStep = EXAM_STEPS.length - 1;
+
+            if (currentStep < maxStep) {
+                currentStep++;
+                renderStep();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+            }
+        }
+
+        function resetDemo() {
+            currentStep = 0;
+            renderStep();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => renderStep());
+        window.addEventListener('resize', () => renderStep());
+    </script>
+</body>
+</html>

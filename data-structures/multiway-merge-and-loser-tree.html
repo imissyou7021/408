@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研408：普通多路归并 vs 败者树优化对比交互图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比极简卡片 */
+        .node-card {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 普通归并扫描高亮 - 琥珀橙/警示红 */
+        .scan-active {
+            background-color: #fff7ed !important;
+            border-color: #f97316 !important;
+            box-shadow: 0 0 0 2.5px rgba(249, 115, 22, 0.22);
+            transform: scale(1.04);
+        }
+
+        .scan-done {
+            background-color: #fef2f2 !important;
+            border-color: #fca5a5 !important;
+            color: #b91c1c !important;
+        }
+
+        /* 败者树路径高亮 - 科技蓝 & 翡翠绿 */
+        .tree-active {
+            background-color: #eff6ff !important;
+            border-color: #2563eb !important;
+            box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.22);
+        }
+
+        .tree-win {
+            background-color: #f0fdf4 !important;
+            border-color: #10b981 !important;
+            box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.2);
+        }
+
+        .tree-untouched {
+            opacity: 0.42;
+            background-color: #f8fafc !important;
+        }
+
+        /* 脉冲徽章动画 */
+        @keyframes pop-scale {
+            0% { transform: scale(0.85); opacity: 0.4; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: pop-scale 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 自定义滑块 */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 19px;
+            height: 19px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 3px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+            margin-top: -6.5px;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 3个胶囊 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block"></span>
+                    <h1 class="text-[14px] font-black text-slate-900 tracking-tight">普通多路归并 vs 败者树对比</h1>
+                </div>
+                <span id="header-status-pill" class="font-mono-code text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    步骤 0/8
+                </span>
+            </div>
+
+            <!-- 3个胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    1. 核心差别同屏对比
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. 败者树怎么工作
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. 408差异表&计算器
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 核心差别同屏对比 ==================== -->
+        <section id="view-tab-1" class="my-auto py-1 flex-1 flex flex-col justify-between gap-1.5">
+
+            <!-- 归并路数 k 切换器 + 节省比较次数实时统计 -->
+            <div class="flex items-center justify-between gap-1.5 bg-slate-50 border border-slate-200 rounded-2xl px-2.5 py-1.5">
+                <div class="flex items-center gap-1">
+                    <span class="text-[11px] font-black text-slate-700 mr-0.5">归并路数:</span>
+                    <button id="k-btn-4" onclick="setK(4)" class="px-2 py-0.5 rounded-lg font-mono-code text-[11px] font-bold bg-white text-slate-600 border border-slate-200">4路</button>
+                    <button id="k-btn-8" onclick="setK(8)" class="px-2 py-0.5 rounded-lg font-mono-code text-[11px] font-bold bg-blue-600 text-white shadow-2xs">8路</button>
+                    <button id="k-btn-16" onclick="setK(16)" class="px-2 py-0.5 rounded-lg font-mono-code text-[11px] font-bold bg-white text-slate-600 border border-slate-200">16路</button>
+                </div>
+                <span id="save-pct-badge" class="font-mono-code text-[10.5px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    节省 57% 比较
+                </span>
+            </div>
+
+            <!-- 上半区：【普通多路归并（顺序打擂台）】 -->
+            <div class="node-card rounded-2xl p-2.5 border-orange-200/90 bg-orange-50/20">
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.2 rounded bg-orange-600 text-white text-[9.5px] font-black">普通归并</span>
+                        <span class="text-[11.5px] font-black text-slate-900">顺序打擂台（全员重比）</span>
+                    </div>
+                    <span id="naive-round-badge" class="font-mono-code text-[10px] font-black px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 border border-rose-200">
+                        本轮: 0 / 7 次
+                    </span>
+                </div>
+
+                <!-- k 个输入缓冲区队头网格 -->
+                <div id="naive-buffers-grid" class="grid grid-cols-4 gap-1 my-1.5 font-mono-code">
+                    <!-- 由 JS 动态渲染 4/8/16 个队头 -->
+                </div>
+
+                <div class="flex items-center justify-between text-[10.5px] pt-1 border-t border-orange-200/60">
+                    <span id="naive-status-text" class="text-slate-600 truncate">每补1个数，其余 k-1 路全部重新扫一遍</span>
+                    <span id="naive-total-badge" class="font-mono-code font-black text-rose-600 shrink-0 ml-1">累计: 0 次</span>
+                </div>
+            </div>
+
+            <!-- 下半区：【败者树多路归并（沿祖先链爬升）】 -->
+            <div class="node-card rounded-2xl p-2.5 border-emerald-200/90 bg-emerald-50/20">
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[9.5px] font-black">败者树</span>
+                        <span class="text-[11.5px] font-black text-slate-900">沿祖先链单挑（旁支零参与）</span>
+                    </div>
+                    <span id="tree-round-badge" class="font-mono-code text-[10px] font-black px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        本轮: 0 / 3 次
+                    </span>
+                </div>
+
+                <!-- 败者树祖先攀爬可视化链路 -->
+                <div id="tree-climb-visual" class="my-1.5 bg-white border border-slate-200/80 rounded-xl p-2">
+                    <!-- 由 JS 渲染新补入叶节点 -> 父节点 -> 祖父节点 -> 冠军 ls[0] -->
+                </div>
+
+                <div class="flex items-center justify-between text-[10.5px] pt-1 border-t border-emerald-200/60">
+                    <span id="tree-status-text" class="text-slate-600 truncate">其他旁支败者已存好，直接跳过不比！</span>
+                    <span id="tree-total-badge" class="font-mono-code font-black text-emerald-700 shrink-0 ml-1">累计: 0 次</span>
+                </div>
+            </div>
+
+            <!-- 大白话核心结论条 -->
+            <div class="bg-blue-50/85 border border-blue-200 rounded-xl px-2.5 py-1.5 text-[11px] text-blue-950 leading-snug flex items-start gap-1.5">
+                <span class="shrink-0">💡</span>
+                <span><strong>核心真相：</strong>两者读写硬盘的 <strong>I/O 次数完全一样</strong>！差别全在<strong>内存里挑最小值的比较次数</strong>（<span id="formula-inline" class="font-mono-code font-bold text-blue-700">7次 vs 3次</span>）。</span>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: 败者树怎么工作（胜上败留） ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 胜上败留口诀条 -->
+            <div class="bg-slate-900 text-white rounded-2xl px-3 py-2 text-[11px] flex items-center justify-between">
+                <div>
+                    <span class="text-amber-400 font-black">铁律：</span>
+                    <span><strong>胜者（更小值）</strong>往上晋级，<strong>败者（更大值）</strong>留在父节点站岗</span>
+                </div>
+                <span class="font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-emerald-400 shrink-0 ml-1">⌈log₂4⌉=2次</span>
+            </div>
+
+            <!-- 4叶败者树 SVG + 节点卡片 -->
+            <div class="node-card rounded-2xl p-2.5 flex-1 flex flex-col justify-between">
+                <div class="flex items-center justify-between text-[10px] font-bold text-slate-500">
+                    <span>内部节点 <code class="font-mono-code text-slate-800">ls[1..3]</code> 存败者段号</span>
+                    <span>叶节点 <code class="font-mono-code text-blue-700">b0~b3</code> 存候选值</span>
+                </div>
+
+                <div class="relative w-full h-[215px] my-0.5 select-none">
+                    <svg viewBox="0 0 360 215" class="w-full h-full overflow-visible">
+                        <line id="t2-edge-0-1" x1="180" y1="30" x2="180" y2="62" stroke="#cbd5e1" stroke-width="2.2" />
+                        <line id="t2-edge-1-2" x1="180" y1="84" x2="105" y2="118" stroke="#cbd5e1" stroke-width="2.2" />
+                        <line id="t2-edge-1-3" x1="180" y1="84" x2="255" y2="118" stroke="#cbd5e1" stroke-width="2.2" />
+                        <line id="t2-edge-2-b0" x1="105" y1="140" x2="55" y2="176" stroke="#cbd5e1" stroke-width="2.2" />
+                        <line id="t2-edge-2-b1" x1="105" y1="140" x2="145" y2="176" stroke="#cbd5e1" stroke-width="2.2" />
+                        <line id="t2-edge-3-b2" x1="255" y1="140" x2="215" y2="176" stroke="#cbd5e1" stroke-width="2.2" />
+                        <line id="t2-edge-3-b3" x1="255" y1="140" x2="305" y2="176" stroke="#cbd5e1" stroke-width="2.2" />
+                    </svg>
+
+                    <!-- 总冠军 ls[0] -->
+                    <div id="t2-node-ls0" class="node-card rounded-xl px-2 py-1 text-center absolute top-0 left-1/2 -translate-x-1/2 w-[126px]">
+                        <div class="text-[9px] font-bold text-amber-700">🏆 冠军 ls[0]</div>
+                        <div id="t2-val-ls0" class="font-mono-code text-[11px] font-black text-slate-900">段 b2 (值 2)</div>
+                    </div>
+
+                    <!-- 根 ls[1] -->
+                    <div id="t2-node-ls1" class="node-card rounded-xl px-2 py-1 text-center absolute top-[54px] left-1/2 -translate-x-1/2 w-[114px]">
+                        <div class="text-[9px] font-bold text-slate-400">ls[1] (决赛败者)</div>
+                        <div id="t2-val-ls1" class="font-mono-code text-[10.5px] font-black text-slate-800">败者: b0 (3)</div>
+                    </div>
+
+                    <!-- 左内部 ls[2] -->
+                    <div id="t2-node-ls2" class="node-card rounded-xl px-2 py-1 text-center absolute top-[110px] left-[29%] -translate-x-1/2 w-[104px]">
+                        <div class="text-[9px] font-bold text-slate-400">ls[2] (左半区)</div>
+                        <div id="t2-val-ls2" class="font-mono-code text-[10.5px] font-black text-slate-800">败者: b1 (5)</div>
+                    </div>
+
+                    <!-- 右内部 ls[3] -->
+                    <div id="t2-node-ls3" class="node-card rounded-xl px-2 py-1 text-center absolute top-[110px] left-[71%] -translate-x-1/2 w-[104px]">
+                        <div class="text-[9px] font-bold text-slate-400">ls[3] (右半区)</div>
+                        <div id="t2-val-ls3" class="font-mono-code text-[10.5px] font-black text-slate-800">败者: b3 (8)</div>
+                    </div>
+
+                    <!-- 4个叶节点 -->
+                    <div id="t2-leaf-0" class="node-card rounded-xl py-1 px-1 text-center absolute bottom-0 left-[15%] -translate-x-1/2 w-[66px]">
+                        <div class="font-mono-code text-[9px] font-bold text-slate-500">b0 (R1)</div>
+                        <div id="t2-leaf-val-0" class="font-mono-code text-[12.5px] font-black text-slate-900">3</div>
+                    </div>
+                    <div id="t2-leaf-1" class="node-card rounded-xl py-1 px-1 text-center absolute bottom-0 left-[40%] -translate-x-1/2 w-[66px]">
+                        <div class="font-mono-code text-[9px] font-bold text-slate-500">b1 (R2)</div>
+                        <div id="t2-leaf-val-1" class="font-mono-code text-[12.5px] font-black text-slate-900">5</div>
+                    </div>
+                    <div id="t2-leaf-2" class="node-card rounded-xl py-1 px-1 text-center absolute bottom-0 left-[60%] -translate-x-1/2 w-[66px]">
+                        <div class="font-mono-code text-[9px] font-bold text-slate-500">b2 (R3)</div>
+                        <div id="t2-leaf-val-2" class="font-mono-code text-[12.5px] font-black text-slate-900">2</div>
+                    </div>
+                    <div id="t2-leaf-3" class="node-card rounded-xl py-1 px-1 text-center absolute bottom-0 left-[85%] -translate-x-1/2 w-[66px]">
+                        <div class="font-mono-code text-[9px] font-bold text-slate-500">b3 (R4)</div>
+                        <div id="t2-leaf-val-3" class="font-mono-code text-[12.5px] font-black text-slate-900">8</div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 flex items-center justify-between text-[10.5px]">
+                    <span class="font-bold text-slate-600">当前动作：</span>
+                    <span id="t2-path-badge" class="font-mono-code font-black text-blue-700">初始冠军 b2(2) 已就位</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 408 考场差异表 & 计算器 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 408 考场四维差异对照表 -->
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="bg-slate-900 text-white px-3 py-1.5 text-[11px] font-black flex items-center justify-between">
+                    <span>📊 普通多路归并 vs 败者树核心差异表</span>
+                    <span class="text-[9.5px] font-normal text-amber-300">408 高频陷阱</span>
+                </div>
+                <div class="grid grid-cols-12 bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-600 border-b border-slate-200">
+                    <div class="col-span-4">对比维度</div>
+                    <div class="col-span-4 text-orange-700">普通多路归并</div>
+                    <div class="col-span-4 text-emerald-700">败者树归并</div>
+                </div>
+                <div class="divide-y divide-slate-200 text-[10.5px]">
+                    <div class="grid grid-cols-12 px-2.5 py-1.5 bg-rose-50/60 items-center">
+                        <div class="col-span-4 font-black text-rose-700">外存读写 I/O</div>
+                        <div class="col-span-8 font-black text-rose-700 text-center">⚠️ 完全相同！（都由 k 和缓冲区大小决定）</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2.5 py-1.5 items-center">
+                        <div class="col-span-4 font-bold text-slate-700">挑1个最小比较</div>
+                        <div class="col-span-4 font-mono-code font-bold text-orange-700">k - 1 次</div>
+                        <div class="col-span-4 font-mono-code font-bold text-emerald-700">⌈log₂k⌉ 次</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2.5 py-1.5 items-center">
+                        <div class="col-span-4 font-bold text-slate-700">总内部比较次数</div>
+                        <div class="col-span-4 font-mono-code text-slate-600">随 k 增大而暴涨</div>
+                        <div class="col-span-4 font-mono-code font-bold text-blue-700">≈ n⌈log₂r⌉ (与k无关)</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2.5 py-1.5 items-center">
+                        <div class="col-span-4 font-bold text-slate-700">增大 k 的瓶颈</div>
+                        <div class="col-span-4 text-slate-600">CPU 比较先扛不住</div>
+                        <div class="col-span-4 text-slate-800 font-bold">仅受内存缓冲区限制</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 交互式 408 计算器 -->
+            <div class="node-card rounded-2xl p-2.5 bg-slate-50/70 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11.5px] font-black text-slate-900">🧮 408 考场公式实时计算器</span>
+                    <div class="flex gap-1">
+                        <button onclick="setCalcPreset(8, 3)" class="px-2 py-0.5 rounded text-[9.5px] font-bold bg-white border border-slate-200 text-slate-600">r=8,k=3</button>
+                        <button onclick="setCalcPreset(16, 4)" class="px-2 py-0.5 rounded text-[9.5px] font-bold bg-white border border-slate-200 text-slate-600">r=16,k=4</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <div class="flex justify-between text-[10.5px] font-bold mb-0.5">
+                            <span>初始段数 <code class="font-mono-code text-blue-700">r</code></span>
+                            <span id="calc-r-val" class="font-mono-code font-black text-blue-700">8</span>
+                        </div>
+                        <input id="slider-r" type="range" min="2" max="24" value="8" class="w-full" oninput="updateCalc()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10.5px] font-bold mb-0.5">
+                            <span>归并路数 <code class="font-mono-code text-purple-700">k</code></span>
+                            <span id="calc-k-val" class="font-mono-code font-black text-purple-700">3</span>
+                        </div>
+                        <input id="slider-k" type="range" min="2" max="8" value="3" class="w-full" oninput="updateCalc()">
+                    </div>
+                </div>
+
+                <!-- 3项输出卡 -->
+                <div class="grid grid-cols-3 gap-1.5 font-mono-code text-center">
+                    <div class="bg-white border border-blue-200 rounded-xl p-1.5">
+                        <div class="text-[9.5px] text-slate-500 font-sans font-bold">归并趟数 S</div>
+                        <div id="res-passes" class="text-[15px] font-black text-blue-600">2 趟</div>
+                        <div id="res-passes-sub" class="text-[9px] text-slate-400">⌈log₃8⌉</div>
+                    </div>
+                    <div class="bg-white border border-emerald-200 rounded-xl p-1.5">
+                        <div class="text-[9.5px] text-slate-500 font-sans font-bold">总读写盘趟数</div>
+                        <div id="res-io" class="text-[15px] font-black text-emerald-600">3 趟</div>
+                        <div id="res-io-sub" class="text-[9px] text-slate-400">初始1+归并2</div>
+                    </div>
+                    <div class="bg-white border border-amber-200 rounded-xl p-1.5">
+                        <div class="text-[9.5px] text-slate-500 font-sans font-bold">需补虚段数</div>
+                        <div id="res-dummy" class="text-[15px] font-black text-amber-600">1 个</div>
+                        <div id="res-dummy-sub" class="text-[9px] text-slate-400">(r-1)%(k-1)</div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 3. 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态白话解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-blue-700">准备开始：点击“下一步”同屏对比</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">READY</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    假设刚刚输出了最小值，<strong>R1 路补入新元素 19</strong>。点击 <strong>“下一步”</strong> 看两种方法如何选出下一个最小值！
+                </p>
+            </div>
+
+            <!-- 步进按钮组 (Tab 1 & Tab 2) -->
+            <div id="step-controls" class="grid grid-cols-4 gap-2">
+                <button onclick="resetStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (1/8)
+                </button>
+            </div>
+
+            <!-- 快捷返回组 (Tab 3) -->
+            <div id="calc-controls" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 返回同屏对比
+                </button>
+                <button onclick="switchTab(2)" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    看败者树怎么工作 →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 核心状态
+         */
+        const state = {
+            tab: 1,
+            k: 8,       // 支持 4, 8, 16 路
+            step1: 0,   // Tab 1 步进: 0 .. k
+            step2: 0    // Tab 2 步进: 0 .. 4
+        };
+
+        // 为 k=4, 8, 16 路生成的清晰候选数据（R1 刚补入新元素 19，全局最小值为 R3 的 6）
+        const K_DATASETS = {
+            4: {
+                values: [19, 14, 6, 23],
+                ancestors: [
+                    { node: 'ls[2]', rivalSeg: 'R2', rivalVal: 14, result: '19 > 14 → 19留守，14晋级' },
+                    { node: 'ls[1]', rivalSeg: 'R3', rivalVal: 6,  result: '14 > 6 → 14留守，6登顶冠军！' }
+                ]
+            },
+            8: {
+                values: [19, 14, 6, 23, 11, 27, 9, 31],
+                ancestors: [
+                    { node: 'ls[4]', rivalSeg: 'R2', rivalVal: 14, result: '第1次：19 > 14 → 19留守，14晋级' },
+                    { node: 'ls[2]', rivalSeg: 'R3', rivalVal: 6,  result: '第2次：14 > 6 → 14留守，6晋级' },
+                    { node: 'ls[1]', rivalSeg: 'R7', rivalVal: 9,  result: '第3次：6 < 9 → 9留守，6登顶冠军！' }
+                ]
+            },
+            16: {
+                values: [19, 14, 6, 23, 11, 27, 9, 31, 15, 22, 8, 29, 17, 25, 12, 34],
+                ancestors: [
+                    { node: 'ls[8]', rivalSeg: 'R2', rivalVal: 14, result: '第1次：19 > 14 → 14晋级' },
+                    { node: 'ls[4]', rivalSeg: 'R3', rivalVal: 6,  result: '第2次：14 > 6 → 6晋级' },
+                    { node: 'ls[2]', rivalSeg: 'R7', rivalVal: 9,  result: '第3次：6 < 9 → 6晋级' },
+                    { node: 'ls[1]', rivalSeg: 'R11', rivalVal: 8, result: '第4次：6 < 8 → 6登顶冠军！' }
+                ]
+            }
+        };
+
+        // Tab 2 败者树分步数据
+        const TAB2_STEPS = [
+            {
+                tag: 'STEP 0 · INIT',
+                title: '初始状态：冠军 b2(2) 登顶，败者蹲守内部节点',
+                desc: '叶节点 [3, 5, 2, 8] 建树后，<strong>内部节点 ls[1..3] 只存败者段号</strong>（b1=5, b3=8, b0=3），总冠军 b2(2) 存在树顶 ls[0]。',
+                leaves: [3, 5, 2, 8],
+                ls0: '段 b2 (值 2)',
+                ls1: '败者: b0 (3)',
+                ls2: '败者: b1 (5)',
+                ls3: '败者: b3 (8)',
+                activeNodes: ['ls0', 'leaf-2'],
+                winNodes: ['ls0'],
+                activeEdges: [],
+                pathText: '当前冠军: b2 (值 2)'
+            },
+            {
+                tag: 'STEP 1 · NEW INPUT',
+                title: '第 1 步：输出 2，叶节点 b2 补入新元素 9',
+                desc: '把冠军 2 送去输出后，R3 补进新元素 <strong>9</strong> 到叶节点 <strong>b2</strong>。它只需顺着红色父链往上爬，<strong>左半边 b0、b1 完全不用动</strong>！',
+                leaves: [3, 5, 9, 8],
+                ls0: '待选拔...',
+                ls1: '败者: b0 (3)',
+                ls2: '败者: b1 (5)',
+                ls3: '败者: b3 (8)',
+                activeNodes: ['leaf-2'],
+                winNodes: [],
+                activeEdges: [],
+                pathText: '新选手 b2(9) 准备挑战父节点 ls[3]'
+            },
+            {
+                tag: 'STEP 2 · ROUND 1',
+                title: '第 2 步（第1次比较）：b2(9) vs 父节点 ls[3]=b3(8)',
+                desc: '9 和蹲在 ls[3] 的旧败者 8 单挑：<strong>9 > 8（9 是败者）</strong>，所以<strong>把败者 b2(9) 留在 ls[3] 站岗</strong>，胜者 b3(8) 继续往上晋级！',
+                leaves: [3, 5, 9, 8],
+                ls0: '待选拔...',
+                ls1: '败者: b0 (3)',
+                ls2: '败者: b1 (5)',
+                ls3: '败者: b2 (9)',
+                activeNodes: ['ls3', 'leaf-2', 'leaf-3'],
+                winNodes: [],
+                activeEdges: ['3-b2'],
+                pathText: '第1次比较：9>8 → 败者b2留守，胜者b3(8)晋级'
+            },
+            {
+                tag: 'STEP 3 · ROUND 2',
+                title: '第 3 步（第2次比较）：胜者 b3(8) vs 根 ls[1]=b0(3)',
+                desc: '晋级的 8 挑战蹲在 ls[1] 的旧败者 3：<strong>8 > 3（8 是败者）</strong>，所以<strong>把败者 b3(8) 留在 ls[1]</strong>，胜者 b0(3) 登顶总冠军！',
+                leaves: [3, 5, 9, 8],
+                ls0: '段 b0 (值 3)',
+                ls1: '败者: b3 (8)',
+                ls2: '败者: b1 (5)',
+                ls3: '败者: b2 (9)',
+                activeNodes: ['ls1', 'ls0', 'leaf-0'],
+                winNodes: ['ls0', 'leaf-0'],
+                activeEdges: ['1-3', '0-1'],
+                pathText: '第2次比较：8>3 → 败者b3留守，b0(3)夺冠！'
+            },
+            {
+                tag: 'STEP 4 · DONE',
+                title: '重构完成！仅比较 ⌈log₂4⌉ = 2 次（胜上败留）',
+                desc: '全程只比了 2 次！每层比较都是<strong>“谁大谁留父节点，谁小谁往上爬”</strong>，彻底省去了找兄弟节点的麻烦。',
+                leaves: [3, 5, 9, 8],
+                ls0: '段 b0 (值 3)',
+                ls1: '败者: b3 (8)',
+                ls2: '败者: b1 (5)',
+                ls3: '败者: b2 (9)',
+                activeNodes: ['ls0', 'leaf-0'],
+                winNodes: ['ls0', 'leaf-0'],
+                activeEdges: ['0-1', '1-3', '3-b2'],
+                pathText: '✅ 仅 2 次比较选出新冠军 3'
+            }
+        ];
+
+        function switchTab(t) {
+            state.tab = t;
+            render();
+        }
+
+        function setK(newK) {
+            state.k = newK;
+            state.step1 = 0;
+            render();
+        }
+
+        function getMaxStep1() {
+            return state.k; // 0 = 初始, 1..(k-1) = 普通归并逐个扫描对比, k = 全部完成定格
+        }
+
+        function resetStep() {
+            if (state.tab === 1) state.step1 = 0;
+            else if (state.tab === 2) state.step2 = 0;
+            render();
+        }
+
+        function prevStep() {
+            if (state.tab === 1 && state.step1 > 0) state.step1--;
+            else if (state.tab === 2 && state.step2 > 0) state.step2--;
+            render();
+        }
+
+        function nextStep() {
+            if (state.tab === 1 && state.step1 < getMaxStep1()) state.step1++;
+            else if (state.tab === 2 && state.step2 < TAB2_STEPS.length - 1) state.step2++;
+            render();
+        }
+
+        function render() {
+            // 1. 顶部 3 个胶囊 Tab 切换
+            [1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                const view = document.getElementById(`view-tab-${i}`);
+                if (state.tab === i) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            const stepControls = document.getElementById('step-controls');
+            const calcControls = document.getElementById('calc-controls');
+            const headerPill = document.getElementById('header-status-pill');
+
+            if (state.tab === 1) {
+                stepControls.classList.remove('hidden');
+                stepControls.classList.add('grid');
+                calcControls.classList.add('hidden');
+                calcControls.classList.remove('grid');
+                const maxS = getMaxStep1();
+                headerPill.textContent = `步骤 ${state.step1}/${maxS}`;
+                renderTab1();
+            } else if (state.tab === 2) {
+                stepControls.classList.remove('hidden');
+                stepControls.classList.add('grid');
+                calcControls.classList.add('hidden');
+                calcControls.classList.remove('grid');
+                headerPill.textContent = `步骤 ${state.step2}/${TAB2_STEPS.length - 1}`;
+                renderTab2();
+            } else {
+                stepControls.classList.add('hidden');
+                stepControls.classList.remove('grid');
+                calcControls.classList.remove('hidden');
+                calcControls.classList.add('grid');
+                headerPill.textContent = '408 考点速查';
+                updateCalc();
+            }
+        }
+
+        function updateNavButtons(cur, max, doneText) {
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = cur === 0;
+            btnPrev.className = cur === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (cur === max) {
+                btnNext.disabled = true;
+                btnNext.textContent = doneText;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = `下一步 (${cur + 1}/${max})`;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+        }
+
+        /**
+         * 渲染 Tab 1：普通多路归并 vs 败者树 同屏同步对比
+         */
+        function renderTab1() {
+            const k = state.k;
+            const s = state.step1;
+            const maxS = getMaxStep1();
+            const dataset = K_DATASETS[k];
+            const naiveTotalNeeded = k - 1;
+            const treeTotalNeeded = Math.round(Math.log2(k));
+
+            updateNavButtons(s, maxS, `本轮对比完成 (${naiveTotalNeeded}次 vs ${treeTotalNeeded}次) ✓`);
+
+            // 1. 更新 k 路切换按钮样式与节省百分比
+            [4, 8, 16].forEach(val => {
+                const b = document.getElementById(`k-btn-${val}`);
+                if (val === k) {
+                    b.className = 'px-2 py-0.5 rounded-lg font-mono-code text-[11px] font-bold bg-blue-600 text-white shadow-2xs';
+                } else {
+                    b.className = 'px-2 py-0.5 rounded-lg font-mono-code text-[11px] font-bold bg-white text-slate-600 border border-slate-200 hover:border-blue-300';
+                }
+            });
+
+            const savedPct = Math.round(((naiveTotalNeeded - treeTotalNeeded) / naiveTotalNeeded) * 100);
+            document.getElementById('save-pct-badge').textContent = `省 ${savedPct}% 比较`;
+            document.getElementById('formula-inline').textContent = `${naiveTotalNeeded}次 vs ${treeTotalNeeded}次`;
+
+            // 2. 计算当前步数下两者的比较进度
+            const naiveCompsNow = Math.min(s, naiveTotalNeeded);
+            const treeCompsNow = Math.min(s, treeTotalNeeded);
+            const isFinished = (s === maxS);
+
+            // 假设已模拟到第 10 个输出元素的累计次数，让对比更直观
+            const prevOutputs = 9;
+            const naiveCum = prevOutputs * naiveTotalNeeded + naiveCompsNow;
+            const treeCum = prevOutputs * treeTotalNeeded + treeCompsNow;
+
+            document.getElementById('naive-round-badge').textContent = `本轮: ${naiveCompsNow} / ${naiveTotalNeeded} 次`;
+            document.getElementById('naive-total-badge').textContent = `累计(10轮): ${naiveCum} 次`;
+
+            document.getElementById('tree-round-badge').textContent = `本轮: ${treeCompsNow} / ${treeTotalNeeded} 次`;
+            document.getElementById('tree-total-badge').textContent = `累计(10轮): ${treeCum} 次`;
+
+            // 3. 渲染上半区：普通多路归并 k 个队头网格
+            const gridEl = document.getElementById('naive-buffers-grid');
+            gridEl.className = k === 16 ? 'grid grid-cols-8 gap-1 my-1 font-mono-code' : 'grid grid-cols-4 gap-1 my-1.5 font-mono-code';
+
+            // 当前正在扫描对比的索引 (1 .. k-1)
+            const scanningIdx = (s >= 1 && s <= naiveTotalNeeded) ? s : -1;
+
+            gridEl.innerHTML = dataset.values.map((val, idx) => {
+                let cardCls = 'bg-white border border-slate-200 text-slate-700';
+                let tagHtml = `<span class="text-[8.5px] text-slate-400">R${idx + 1}</span>`;
+
+                if (idx === 0) {
+                    // R1 刚补入的新元素 19
+                    cardCls = 'bg-blue-50 border border-blue-300 text-blue-800';
+                    tagHtml = `<span class="text-[8.5px] font-bold text-blue-600">R1新</span>`;
+                } else if (isFinished && idx === 2) {
+                    // R3 (值 6) 最终胜出
+                    cardCls = 'tree-win border-2 text-emerald-800';
+                    tagHtml = `<span class="text-[8.5px] font-black text-emerald-600">最小✓</span>`;
+                } else if (idx === scanningIdx) {
+                    cardCls = 'scan-active border-2 text-orange-800';
+                    tagHtml = `<span class="text-[8.5px] font-black text-orange-600">正在比</span>`;
+                } else if (s > idx) {
+                    cardCls = 'scan-done border text-rose-700';
+                    tagHtml = `<span class="text-[8.5px] text-rose-500">已比过</span>`;
+                }
+
+                const padCls = k === 16 ? 'py-0.5 px-0.5' : 'py-1 px-1';
+                const numCls = k === 16 ? 'text-[11px]' : 'text-[12.5px]';
+
+                return `
+                    <div class="${cardCls} ${padCls} rounded-lg text-center transition-all flex flex-col items-center justify-center leading-tight">
+                        ${tagHtml}
+                        <span class="${numCls} font-black">${val}</span>
+                    </div>
+                `;
+            }).join('');
+
+            const naiveStatus = document.getElementById('naive-status-text');
+            if (s === 0) {
+                naiveStatus.textContent = `R1 刚补入 19，其余 ${k - 1} 路明明没变也得全重比`;
+            } else if (scanningIdx !== -1) {
+                const rivalVal = dataset.values[scanningIdx];
+                naiveStatus.innerHTML = `第 ${s} 次比较：扫描到 <strong class="text-orange-700">R${scanningIdx + 1}(${rivalVal})</strong>，继续往后扫...`;
+            } else {
+                naiveStatus.innerHTML = `足足扫描比较了 <strong class="text-rose-600">${naiveTotalNeeded} 次</strong> 才确定最小值为 R3(6)！`;
+            }
+
+            // 4. 渲染下半区：败者树祖先攀爬链路
+            const climbContainer = document.getElementById('tree-climb-visual');
+            const stepsNodes = [
+                { label: '新叶 R1', val: '19', isLeaf: true },
+                ...dataset.ancestors.map(a => ({ label: a.node, val: `${a.rivalSeg}(${a.rivalVal})`, isLeaf: false })),
+                { label: '🏆 ls[0]', val: isFinished || treeCompsNow === treeTotalNeeded ? 'R3(6)' : '?', isCrown: true }
+            ];
+
+            const nodesHtml = stepsNodes.map((item, idx) => {
+                let boxCls = 'bg-slate-50 border border-slate-200 text-slate-500';
+                if (item.isLeaf) {
+                    boxCls = s >= 1 ? 'bg-blue-50 border-2 border-blue-500 text-blue-800' : 'bg-blue-50/60 border border-blue-200 text-blue-700';
+                } else if (item.isCrown) {
+                    boxCls = (treeCompsNow >= treeTotalNeeded) ? 'tree-win border-2 text-emerald-800 pop-in' : 'bg-slate-100 border border-dashed border-slate-300 text-slate-400';
+                } else {
+                    // 祖先节点 idx = 1 .. treeTotalNeeded
+                    if (s === idx) {
+                        boxCls = 'tree-active border-2 text-blue-800 pop-in';
+                    } else if (s > idx) {
+                        boxCls = 'bg-emerald-50/70 border border-emerald-300 text-emerald-800';
+                    }
+                }
+
+                const arrowHtml = idx < stepsNodes.length - 1
+                    ? `<span class="text-[10px] font-black ${s > idx ? 'text-emerald-600' : 'text-slate-300'}">→</span>`
+                    : '';
+
+                return `
+                    <div class="flex items-center gap-1 min-w-0">
+                        <div class="${boxCls} rounded-lg px-1.5 py-1 text-center transition-all min-w-[46px]">
+                            <div class="font-mono-code text-[8.5px] font-bold opacity-80 truncate">${item.label}</div>
+                            <div class="font-mono-code text-[10.5px] font-black truncate">${item.val}</div>
+                        </div>
+                        ${arrowHtml}
+                    </div>
+                `;
+            }).join('');
+
+            const untouchedCount = k - 1 - treeTotalNeeded;
+            climbContainer.innerHTML = `
+                <div class="flex items-center justify-between gap-0.5 overflow-x-auto pb-1">
+                    ${nodesHtml}
+                </div>
+                <div class="mt-1 pt-1 border-t border-slate-100 flex items-center justify-between text-[9.5px]">
+                    <span class="text-slate-400">其余 <strong>${untouchedCount} 个旁支败者</strong>（已存好）：</span>
+                    <span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 font-bold">💤 零比较 · 直接跳过</span>
+                </div>
+            `;
+
+            const treeStatus = document.getElementById('tree-status-text');
+            if (s === 0) {
+                treeStatus.textContent = `只需沿树高向上单挑 ${treeTotalNeeded} 次，其余 ${untouchedCount} 个旁支不碰`;
+            } else if (s <= treeTotalNeeded) {
+                treeStatus.innerHTML = `<strong class="text-blue-700">${dataset.ancestors[s - 1].result}</strong>`;
+            } else {
+                treeStatus.innerHTML = `✅ 败者树早在第 ${treeTotalNeeded} 步就已算完！省下 <strong>${naiveTotalNeeded - treeTotalNeeded} 次</strong>无用比较`;
+            }
+
+            // 5. 底部解说框
+            if (s === 0) {
+                setExplainBox(
+                    'bg-slate-50 border-slate-200',
+                    'text-slate-800',
+                    `k = ${k} 路对比`,
+                    `初始就绪：R1 刚补入 19，其余 ${k - 1} 路数据没变`,
+                    `点击 <strong>“下一步”</strong>，同时观察普通归并（上下全扫）与败者树（只爬树高）的速度差距！`
+                );
+            } else if (s <= treeTotalNeeded) {
+                setExplainBox(
+                    'bg-blue-50/70 border-blue-200',
+                    'text-blue-800',
+                    `第 ${s} 次比较`,
+                    `败者树正在向上单挑（${s}/${treeTotalNeeded}），普通归并还在挨个扫描`,
+                    `败者树直接利用之前存好的败者记录往上爬；而普通归并忘了谁是第二小，只能把 ${k} 个数全重新比一遍。`
+                );
+            } else if (s < maxS) {
+                setExplainBox(
+                    'bg-orange-50/80 border-orange-200',
+                    'text-orange-800',
+                    `败者树已完工`,
+                    `败者树早已歇着了！普通归并还在苦哈哈地第 ${s}/${naiveTotalNeeded} 次扫描`,
+                    `这就是两者最大的区别：<strong>路数 k 越大（如 16路、64路），普通归并浪费的重复比较就越惊人！</strong>`
+                );
+            } else {
+                setExplainBox(
+                    'bg-emerald-50 border-emerald-200',
+                    'text-emerald-800',
+                    `本轮对比结束`,
+                    `挑出 1 个最小值：普通归并 ${naiveTotalNeeded} 次 vs 败者树 ${treeTotalNeeded} 次`,
+                    `注意：两者选出的结果都是 <strong>R3(6)</strong>，写回硬盘的次数也<strong>完全一样</strong>，差别全在 CPU 内存比较次数！`
+                );
+            }
+        }
+
+        /**
+         * 渲染 Tab 2：败者树工作原理（胜上败留）
+         */
+        function renderTab2() {
+            const s = TAB2_STEPS[state.step2];
+            updateNavButtons(state.step2, TAB2_STEPS.length - 1, '胜上败留演示完成 ✓');
+
+            document.getElementById('t2-val-ls0').textContent = s.ls0;
+            document.getElementById('t2-val-ls1').textContent = s.ls1;
+            document.getElementById('t2-val-ls2').textContent = s.ls2;
+            document.getElementById('t2-val-ls3').textContent = s.ls3;
+            s.leaves.forEach((v, idx) => {
+                document.getElementById(`t2-leaf-val-${idx}`).textContent = v;
+            });
+
+            const allIds = ['ls0', 'ls1', 'ls2', 'ls3', 'leaf-0', 'leaf-1', 'leaf-2', 'leaf-3'];
+            allIds.forEach(id => {
+                const el = document.getElementById(`t2-node-${id}`) || document.getElementById(`t2-${id}`);
+                el.classList.remove('tree-active', 'tree-win', 'tree-untouched');
+                if (s.winNodes.includes(id)) el.classList.add('tree-win');
+                else if (s.activeNodes.includes(id)) el.classList.add('tree-active');
+                else if (state.step2 >= 2 && (id === 'ls2' || id === 'leaf-1')) el.classList.add('tree-untouched');
+            });
+
+            const allEdges = ['0-1', '1-2', '1-3', '2-b0', '2-b1', '3-b2', '3-b3'];
+            allEdges.forEach(edge => {
+                const line = document.getElementById(`t2-edge-${edge}`);
+                if (s.activeEdges.includes(edge)) {
+                    line.setAttribute('stroke', '#2563eb');
+                    line.setAttribute('stroke-width', '3.2');
+                } else {
+                    line.setAttribute('stroke', '#cbd5e1');
+                    line.setAttribute('stroke-width', '2');
+                }
+            });
+
+            document.getElementById('t2-path-badge').textContent = s.pathText;
+
+            setExplainBox(
+                state.step2 === 4 ? 'bg-emerald-50 border-emerald-200' : 'bg-blue-50/70 border-blue-200',
+                state.step2 === 4 ? 'text-emerald-800' : 'text-blue-800',
+                s.tag,
+                s.title,
+                s.desc
+            );
+        }
+
+        function setCalcPreset(r, k) {
+            document.getElementById('slider-r').value = r;
+            document.getElementById('slider-k').value = k;
+            updateCalc();
+        }
+
+        function updateCalc() {
+            const r = parseInt(document.getElementById('slider-r').value, 10);
+            const k = parseInt(document.getElementById('slider-k').value, 10);
+
+            document.getElementById('calc-r-val').textContent = r;
+            document.getElementById('calc-k-val').textContent = k;
+
+            const passes = Math.ceil(Math.log(r) / Math.log(k) - 1e-10);
+            document.getElementById('res-passes').textContent = `${passes} 趟`;
+            document.getElementById('res-passes-sub').textContent = `⌈log_${k}(${r})⌉`;
+
+            const totalIO = 1 + passes;
+            document.getElementById('res-io').textContent = `${totalIO} 趟`;
+            document.getElementById('res-io-sub').textContent = `初始1+归并${passes}`;
+
+            const rem = (r - 1) % (k - 1);
+            const dummy = rem === 0 ? 0 : (k - 1) - rem;
+            document.getElementById('res-dummy').textContent = dummy === 0 ? '0 个' : `补 ${dummy} 个`;
+            document.getElementById('res-dummy-sub').textContent = dummy === 0 ? '无需补虚段' : `(${r}-1)%(${k}-1)=${rem}`;
+
+            setExplainBox(
+                'bg-slate-50 border-slate-200',
+                'text-slate-800',
+                '408 考场铁律',
+                `记住：败者树减少的是“CPU比较次数”，不是“硬盘读写趟数”`,
+                `当前 r=${r}, k=${k} 时，无论用不用败者树，硬盘都要读写 <strong>${totalIO} 趟</strong>；败者树把每次选最小从 <strong>${k - 1} 次</strong>降到 <strong>${Math.ceil(Math.log2(k))} 次</strong>！`
+            );
+        }
+
+        function setExplainBox(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

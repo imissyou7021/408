@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研高数：大拇指盖字母法秒杀 8 大空间曲面 3D 交互图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 禁止画布触摸默认滚动以实现 360° 丝滑旋转 */
+        canvas {
+            touch-action: none;
+        }
+
+        /* 大拇指遮挡动画徽章 */
+        @keyframes thumb-press {
+            0% { transform: scale(1.25) rotate(-12deg); opacity: 0.5; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .thumb-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border: 1.5px solid #f59e0b;
+            color: #92400e;
+            border-radius: 6px;
+            padding: 0 5px;
+            font-weight: 900;
+            animation: thumb-press 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            box-shadow: 0 1px 2px rgba(245, 158, 11, 0.25);
+        }
+
+        /* 自定义滑块 */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+            margin-top: -6px;
+        }
+        #slice-slider-z::-webkit-slider-thumb { background: #e11d48; }
+        #slice-slider-y::-webkit-slider-thumb { background: #059669; }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 右上角步骤状态胶囊 + 3 个胶囊切换 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-4 rounded-full bg-amber-500 inline-block shrink-0"></span>
+                    <h1 class="text-[13.5px] font-black text-slate-900 tracking-tight truncate">大拇指盖字母法秒杀 8 大空间曲面</h1>
+                </div>
+                <span id="header-badge" class="font-mono-code text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shrink-0 ml-1">
+                    引导 0/3
+                </span>
+            </div>
+
+            <!-- 3 个胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    👍 盖字母拼3D
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    🔪 滑动剖切刀
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    🎯 3步实战与图鉴
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 👍 盖字母拼3D（核心互动） ==================== -->
+        <section id="view-tab-1" class="my-auto py-1 flex-1 flex flex-col justify-between gap-1.5">
+
+            <!-- 8 大高频曲面 4×2 紧凑矩阵按钮 -->
+            <div id="surface-grid" class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[10px] font-bold">
+                <!-- 由 JS 动态渲染 8 个曲面按钮 -->
+            </div>
+
+            <!-- 核心互动卡片：大拇指盖字母方程拆解台 -->
+            <div class="card-pure rounded-2xl p-2 bg-slate-50/70">
+                <div class="flex items-center justify-between mb-1">
+                    <span id="t1-surf-name" class="text-[11px] font-black text-slate-900">① 双曲抛物面（马鞍面）</span>
+                    <span id="t1-cover-status" class="font-mono-code text-[9.5px] font-black px-2 py-0.2 rounded-full bg-slate-200 text-slate-700">
+                        完整 3D 方程
+                    </span>
+                </div>
+
+                <!-- 方程遮挡展示框 + 退化后的初中 2D 曲线结果 -->
+                <div class="grid grid-cols-12 gap-1.5 items-center">
+                    <!-- 左侧：实时被大拇指盖住字母的方程 -->
+                    <div class="col-span-6 bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-center">
+                        <div class="text-[8.5px] font-bold text-slate-400 mb-0.5">当前方程（点下方盖字母）</div>
+                        <div id="t1-eq-display" class="font-mono-code text-[11.5px] font-black text-slate-900 leading-tight min-h-[22px] flex items-center justify-center flex-wrap gap-0.5">
+                            z = x²/a² - y²/b²
+                        </div>
+                    </div>
+
+                    <!-- 右侧：退化后的初中 2D 图形卡片 -->
+                    <div id="t1-2d-card" class="col-span-6 bg-blue-50/70 border border-blue-200 rounded-xl px-2 py-1.5 text-center">
+                        <div class="text-[8.5px] font-bold text-blue-700 mb-0.5">退化后初中 2D 曲线</div>
+                        <div id="t1-2d-result" class="font-mono-code text-[11px] font-black text-blue-900 leading-tight min-h-[22px] flex items-center justify-center">
+                            选下方👍按钮盖掉1个字母
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 个大拇指互动操作按钮 -->
+                <div class="grid grid-cols-4 gap-1 mt-1.5 text-[10px] font-black">
+                    <button id="cover-btn-z" onclick="setCoverAxis('z')" class="py-1.5 px-1 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 active:scale-95 transition-all">
+                        👍 盖住 z
+                    </button>
+                    <button id="cover-btn-y" onclick="setCoverAxis('y')" class="py-1.5 px-1 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 active:scale-95 transition-all">
+                        👍 盖住 y
+                    </button>
+                    <button id="cover-btn-x" onclick="setCoverAxis('x')" class="py-1.5 px-1 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 active:scale-95 transition-all">
+                        👍 盖住 x
+                    </button>
+                    <button id="cover-btn-none" onclick="setCoverAxis('none')" class="py-1.5 px-1 rounded-xl bg-slate-800 text-white active:scale-95 transition-all">
+                        全显 3D
+                    </button>
+                </div>
+            </div>
+
+            <!-- 中间高对比纯白 3D Canvas 渲染舞台 -->
+            <div id="t1-canvas-wrap" class="card-pure rounded-2xl p-1.5 relative flex-1 min-h-[196px] flex items-center justify-center overflow-hidden">
+                <canvas id="canvas-3d-main" class="w-full h-full block"></canvas>
+
+                <!-- 左上角：当前高亮截痕提示 -->
+                <div class="absolute top-2 left-2 bg-white/95 border border-slate-200 rounded-xl px-2 py-0.5 text-[9.5px] font-bold pointer-events-none shadow-2xs">
+                    <span id="t1-trace-hud" class="text-slate-700">👆 手指可 360° 拖拽旋转曲面</span>
+                </div>
+
+                <!-- 右上角：自动慢转开关 -->
+                <button id="btn-autorotate" onclick="toggleAutoRotate()" class="absolute top-2 right-2 bg-slate-900/90 text-white rounded-xl px-2 py-0.5 text-[9px] font-bold shadow-2xs active:scale-95 transition-all">
+                    ↻ 自动转: 关
+                </button>
+
+                <!-- 左下角：坐标轴色标 -->
+                <div class="absolute bottom-1.5 left-2 bg-white/90 border border-slate-200/80 rounded-lg px-1.5 py-0.5 font-mono-code text-[8.5px] font-bold flex items-center gap-1.5 pointer-events-none">
+                    <span class="text-blue-600">X轴</span>
+                    <span class="text-emerald-600">Y轴</span>
+                    <span class="text-rose-600">Z轴</span>
+                </div>
+
+                <!-- 右下角：4个快捷视角微按钮 -->
+                <div class="absolute bottom-1.5 right-1.5 flex gap-1">
+                    <button onclick="setCameraPreset(0)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[8.5px] font-bold text-slate-700">斜45°</button>
+                    <button onclick="setCoverAxis('z')" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[8.5px] font-bold text-rose-700">俯视z</button>
+                    <button onclick="setCoverAxis('y')" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[8.5px] font-bold text-emerald-700">正视y</button>
+                    <button onclick="setCoverAxis('x')" class="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[8.5px] font-bold text-blue-700">侧视x</button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: 🔪 滑动剖切刀 ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 4 种剖切曲面胶囊切换 -->
+            <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[10px] font-bold">
+                <button id="slice-btn-saddle" onclick="setSliceSurface('saddle')" class="py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all">
+                    马鞍面
+                </button>
+                <button id="slice-btn-hyper1" onclick="setSliceSurface('hyper1')" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all">
+                    单叶双曲
+                </button>
+                <button id="slice-btn-hyper2" onclick="setSliceSurface('hyper2')" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all">
+                    双叶双曲
+                </button>
+                <button id="slice-btn-bowl" onclick="setSliceSurface('bowl')" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all">
+                    椭圆抛物
+                </button>
+            </div>
+
+            <!-- 3D 剖切 Canvas 舞台 -->
+            <div id="t2-canvas-wrap" class="card-pure rounded-2xl p-1.5 relative flex-1 min-h-[210px] flex items-center justify-center overflow-hidden">
+                <canvas id="canvas-3d-slice" class="w-full h-full block"></canvas>
+
+                <!-- 左上角图例 -->
+                <div class="absolute top-2 left-2 bg-white/95 border border-slate-200 rounded-xl px-2 py-1 text-[9.5px] font-bold pointer-events-none leading-snug shadow-2xs">
+                    <div class="flex items-center gap-1 text-rose-600"><i class="w-2 h-2 rounded-full bg-rose-600 inline-block"></i>水平刀片 z = h</div>
+                    <div class="flex items-center gap-1 text-emerald-600"><i class="w-2 h-2 rounded-full bg-emerald-600 inline-block"></i>纵切刀片 y = d</div>
+                </div>
+
+                <div class="absolute top-2 right-2 bg-slate-100/90 border border-slate-200 rounded-lg px-2 py-0.5 text-[9px] font-bold text-slate-600 pointer-events-none">
+                    👆 拖拽可旋转剖面
+                </div>
+            </div>
+
+            <!-- 2 个核心剖切滑块 (z = h 与 y = d) -->
+            <div class="card-pure rounded-2xl p-2.5 bg-slate-50/75 space-y-2 text-[10.5px]">
+                <div>
+                    <div class="flex items-center justify-between font-bold mb-0.5">
+                        <span class="text-rose-700">🔴 水平切一刀：<code class="font-mono-code">z = <span id="val-z">0.35</span></code></span>
+                        <span id="desc-z" class="font-mono-code text-[9.5px] font-black text-rose-700 bg-rose-50 px-1.5 rounded">x² - y² = 0.35 (双曲线 )()</span>
+                    </div>
+                    <input id="slice-slider-z" type="range" min="-0.85" max="0.85" step="0.05" value="0.35" class="w-full" oninput="updateSliceParam('z', this.value)">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between font-bold mb-0.5">
+                        <span class="text-emerald-700">🟢 纵切一刀：<code class="font-mono-code">y = <span id="val-y">0.35</span></code></span>
+                        <span id="desc-y" class="font-mono-code text-[9.5px] font-black text-emerald-700 bg-emerald-50 px-1.5 rounded">z = x² - 0.12 (开口笑 U)</span>
+                    </div>
+                    <input id="slice-slider-y" type="range" min="-0.85" max="0.85" step="0.05" value="0.35" class="w-full" oninput="updateSliceParam('y', this.value)">
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 🎯 3步实战训练与图鉴 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 考场盖字母猜形状小测验卡片 -->
+            <div class="card-pure rounded-2xl p-2.5 bg-amber-50/45 border-amber-200">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-black text-amber-900">🎯 实战训练：不背公式，盖两刀猜立体形状！</span>
+                    <button onclick="nextQuiz()" class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white active:scale-95">
+                        换一题 ↻
+                    </button>
+                </div>
+
+                <!-- 题目方程展示 -->
+                <div class="bg-white border border-amber-200 rounded-xl px-2.5 py-1.5 text-center mb-1.5">
+                    <div class="text-[9px] font-bold text-slate-400">考题给出的陌生曲面方程：</div>
+                    <div id="quiz-eq" class="font-mono-code text-[13px] font-black text-slate-900 mt-0.5">
+                        x²/4 + y²/9 - z²/16 = -1
+                    </div>
+                </div>
+
+                <!-- 两步盖字母提示按钮 -->
+                <div class="grid grid-cols-2 gap-1.5 mb-1.5 text-[10px] font-bold">
+                    <button id="quiz-btn-z" onclick="revealQuizStep('z')" class="py-1.5 px-2 rounded-xl bg-white border border-rose-200 text-rose-700 text-left">
+                        <div class="font-black">第1刀：👍 点我盖住 z</div>
+                        <div id="quiz-hint-z" class="font-mono-code text-[9px] text-slate-400 mt-0.5">点击看 xOy 平面切出啥...</div>
+                    </button>
+                    <button id="quiz-btn-y" onclick="revealQuizStep('y')" class="py-1.5 px-2 rounded-xl bg-white border border-emerald-200 text-emerald-700 text-left">
+                        <div class="font-black">第2刀：👍 点我盖住 y</div>
+                        <div id="quiz-hint-y" class="font-mono-code text-[9px] text-slate-400 mt-0.5">点击看 xOz 平面切出啥...</div>
+                    </button>
+                </div>
+
+                <!-- 4 个生活物体选项 -->
+                <div id="quiz-options" class="grid grid-cols-4 gap-1 text-[10px] font-black">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+            <!-- 8 大曲面“盖两刀口诀”一页速查表 -->
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden flex-1 flex flex-col justify-between">
+                <div class="grid grid-cols-12 bg-slate-900 text-white px-2.5 py-1 text-[9.5px] font-black">
+                    <div class="col-span-4">曲面 (点行看3D)</div>
+                    <div class="col-span-4">👍 盖 z (z=0)</div>
+                    <div class="col-span-4 text-right">👍 盖 y (y=0)</div>
+                </div>
+                <div id="cheatsheet-list" class="divide-y divide-slate-100 text-[9.5px] flex-1 flex flex-col justify-around">
+                    <!-- 由 JS 动态渲染 8 行速查 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态白话解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-blue-700">第0步：初中 3 个图形就能拼出所有 3D 曲面</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">STEP 0</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    不用背几个正号几个负号！点击 <strong>“下一步”</strong>，看如何用大拇指先盖住 <code class="font-mono-code font-bold text-rose-600">z</code>、再盖住 <code class="font-mono-code font-bold text-emerald-600">y</code>，两刀拼出马鞍面！
+                </p>
+            </div>
+
+            <!-- 步进按钮组 (Tab 1 & Tab 2) -->
+            <div id="step-controls" class="grid grid-cols-4 gap-2">
+                <button onclick="resetGuide()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevGuide()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextGuide()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (盖住 z)
+                </button>
+            </div>
+
+            <!-- Tab 3 快捷返回组 -->
+            <div id="tab3-controls" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 回去盖字母拼3D
+                </button>
+                <button onclick="nextQuiz()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一道猜形状考题 →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 8 大考研高数空间曲面完整定义（含大拇指盖 z / y / x 三向退化数据与 3D 截痕生成器）
+         */
+        const SURFACES = [
+            {
+                id: 'saddle',
+                shortName: '① 马鞍面',
+                fullName: '① 双曲抛物面（马鞍面）',
+                plainObj: '骑马的马鞍',
+                eqRaw: 'z = x²/a² - y²/b²',
+                renderEq(cover) {
+                    if (cover === 'z') return `<span class="thumb-badge">👍0</span> = x²/a² - y²/b²`;
+                    if (cover === 'y') return `z = x²/a² - <span class="thumb-badge">👍0</span>`;
+                    if (cover === 'x') return `z = <span class="thumb-badge">👍0</span> - y²/b²`;
+                    return `z = x²/a² - y²/b²`;
+                },
+                covers: {
+                    z: {
+                        eq2d: 'x/a = ±y/b',
+                        shape: '交叉直线 X',
+                        color: '#e11d48',
+                        yaw: 0.0, pitch: 1.50,
+                        explain: '<strong>盖住 z (令 z=0)：</strong>变成 <code class="font-mono-code font-bold">x²/a² = y²/b²</code>，即俯视图中心两条交叉线 <strong>X</strong>（高度略微抬高一点就是双曲线 <code class="font-mono-code">)(</code>）。',
+                        trace() {
+                            return [
+                                [{ x: -1, y: -1, z: 0 }, { x: 1, y: 1, z: 0 }],
+                                [{ x: -1, y: 1, z: 0 }, { x: 1, y: -1, z: 0 }]
+                            ];
+                        }
+                    },
+                    y: {
+                        eq2d: 'z = +x²/a²',
+                        shape: '开口笑 U',
+                        color: '#059669',
+                        yaw: 0.0, pitch: 0.04,
+                        explain: '<strong>盖住 y (令 y=0)：</strong>剩下 <code class="font-mono-code font-bold">z = +x²/a²</code>，正视图就是初中<strong>开口向上的抛物线 U</strong>（往上翘）！',
+                        trace() {
+                            const pts = [];
+                            for (let i = 0; i <= 32; i++) {
+                                const x = -1 + (2 * i) / 32;
+                                pts.push({ x, y: 0, z: 0.72 * x * x });
+                            }
+                            return [pts];
+                        }
+                    },
+                    x: {
+                        eq2d: 'z = -y²/b²',
+                        shape: '哭脸拱桥 ∩',
+                        color: '#2563eb',
+                        yaw: 1.57, pitch: 0.04,
+                        explain: '<strong>盖住 x (令 x=0)：</strong>剩下 <code class="font-mono-code font-bold">z = -y²/b²</code>，侧视图是<strong>开口向下的拱桥 ∩</strong>！一头 U 往上翘、一头 ∩ 往下塌，拼出来就是<strong>马鞍面</strong>！',
+                        trace() {
+                            const pts = [];
+                            for (let j = 0; j <= 32; j++) {
+                                const y = -1 + (2 * j) / 32;
+                                pts.push({ x: 0, y, z: -0.72 * y * y });
+                            }
+                            return [pts];
+                        }
+                    }
+                },
+                buildMesh() {
+                    const N = 16, lines = [];
+                    for (let i = 0; i <= N; i++) {
+                        const x = -1 + (2 * i) / N, row = [];
+                        for (let j = 0; j <= N; j++) {
+                            const y = -1 + (2 * j) / N;
+                            row.push({ x, y, z: 0.72 * (x * x - y * y) });
+                        }
+                        lines.push(row);
+                    }
+                    for (let j = 0; j <= N; j++) {
+                        const col = [];
+                        for (let i = 0; i <= N; i++) col.push(lines[i][j]);
+                        lines.push(col);
+                    }
+                    return [{ lines, color: '#64748b' }];
+                }
+            },
+            {
+                id: 'ellip_parab',
+                shortName: '② 椭圆抛物面',
+                fullName: '② 椭圆抛物面（开口向上大碗）',
+                plainObj: '开口向上的大碗',
+                eqRaw: 'z = x²/a² + y²/b²',
+                renderEq(cover) {
+                    if (cover === 'z') return `<span class="thumb-badge">👍0</span> = x²/a² + y²/b²`;
+                    if (cover === 'y') return `z = x²/a² + <span class="thumb-badge">👍0</span>`;
+                    if (cover === 'x') return `z = <span class="thumb-badge">👍0</span> + y²/b²`;
+                    return `z = x²/a² + y²/b²`;
+                },
+                covers: {
+                    z: {
+                        eq2d: 'x²/a² + y²/b² = 0',
+                        shape: '碗底一点 • (切高是圆 O)',
+                        color: '#e11d48',
+                        yaw: 0.0, pitch: 1.50,
+                        explain: '<strong>盖住 z (令 z=0)：</strong><code class="font-mono-code font-bold">x²+y²=0</code> 只切到<strong>碗底一个点</strong>；把刀片往上抬一点（z>0），俯视全是<strong>椭圆/圆圈 O</strong>！',
+                        trace() {
+                            const ring = [];
+                            for (let s = 0; s <= 36; s++) {
+                                const th = (2 * Math.PI * s) / 36;
+                                ring.push({ x: 0.65 * Math.cos(th), y: 0.65 * 0.85 * Math.sin(th), z: 1.15 * 0.65 * 0.65 - 0.55 });
+                            }
+                            return [ring];
+                        }
+                    },
+                    y: {
+                        eq2d: 'z = +x²/a²',
+                        shape: '开口笑 U',
+                        color: '#059669',
+                        yaw: 0.0, pitch: 0.04,
+                        explain: '<strong>盖住 y (令 y=0)：</strong>剩下 <code class="font-mono-code font-bold">z = +x²/a²</code>，正视图是<strong>开口向上的抛物线 U</strong>！',
+                        trace() {
+                            const pts = [];
+                            for (let i = 0; i <= 32; i++) {
+                                const x = -1 + (2 * i) / 32;
+                                pts.push({ x, y: 0, z: 1.15 * x * x - 0.55 });
+                            }
+                            return [pts];
+                        }
+                    },
+                    x: {
+                        eq2d: 'z = +y²/b²',
+                        shape: '还是开口笑 U',
+                        color: '#2563eb',
+                        yaw: 1.57, pitch: 0.04,
+                        explain: '<strong>盖住 x (令 x=0)：</strong>剩下 <code class="font-mono-code font-bold">z = +y²/b²</code>，侧视图<strong>还是开口笑 U</strong>！正面是 U、侧面也是 U，四面往上翘就是<strong>大碗</strong>！',
+                        trace() {
+                            const pts = [];
+                            for (let j = 0; j <= 32; j++) {
+                                const y = -0.85 + (1.7 * j) / 32;
+                                pts.push({ x: 0, y, z: 1.15 * y * y - 0.55 });
+                            }
+                            return [pts];
+                        }
+                    }
+                },
+                buildMesh() {
+                    const lines = [], rings = 10, segs = 24;
+                    for (let rIdx = 1; rIdx <= rings; rIdx++) {
+                        const r = rIdx / rings, ringPts = [];
+                        for (let s = 0; s <= segs; s++) {
+                            const th = (2 * Math.PI * s) / segs;
+                            const x = r * Math.cos(th), y = r * Math.sin(th) * 0.85;
+                            ringPts.push({ x, y, z: 1.15 * (x * x + y * y) - 0.55 });
+                        }
+                        lines.push(ringPts);
+                    }
+                    for (let s = 0; s < segs; s += 2) {
+                        const th = (2 * Math.PI * s) / segs, ray = [{ x: 0, y: 0, z: -0.55 }];
+                        for (let rIdx = 1; rIdx <= rings; rIdx++) {
+                            const r = rIdx / rings;
+                            const x = r * Math.cos(th), y = r * Math.sin(th) * 0.85;
+                            ray.push({ x, y, z: 1.15 * (x * x + y * y) - 0.55 });
+                        }
+                        lines.push(ray);
+                    }
+                    return [{ lines, color: '#64748b' }];
+                }
+            },
+            {
+                id: 'hyper1',
+                shortName: '③ 单叶双曲面',
+                fullName: '③ 单叶双曲面（广州塔 / 小蛮腰）',
+                plainObj: '小蛮腰（广州塔）',
+                eqRaw: 'x²/a² + y²/b² - z²/c² = 1',
+                renderEq(cover) {
+                    if (cover === 'z') return `x²/a² + y²/b² - <span class="thumb-badge">👍0</span> = 1`;
+                    if (cover === 'y') return `x²/a² + <span class="thumb-badge">👍0</span> - z²/c² = 1`;
+                    if (cover === 'x') return `<span class="thumb-badge">👍0</span> + y²/b² - z²/c² = 1`;
+                    return `x²/a² + y²/b² - z²/c² = 1`;
+                },
+                covers: {
+                    z: {
+                        eq2d: 'x²/a² + y²/b² = 1',
+                        shape: '圆圈/椭圆 O (腰不断!)',
+                        color: '#e11d48',
+                        yaw: 0.0, pitch: 1.50,
+                        explain: '<strong>盖住 z (令 z=0)：</strong>剩下 <code class="font-mono-code font-bold">x²/a² + y²/b² = 1</code>，正中间腰部切出一个实实在在的<strong>椭圆圈 O</strong>（连通不断开）！',
+                        trace() {
+                            const ring = [];
+                            for (let s = 0; s <= 36; s++) {
+                                const th = (2 * Math.PI * s) / 36;
+                                ring.push({ x: 0.52 * Math.cos(th), y: 0.52 * Math.sin(th), z: 0 });
+                            }
+                            return [ring];
+                        }
+                    },
+                    y: {
+                        eq2d: 'x²/a² - z²/c² = 1',
+                        shape: '双曲线 )(',
+                        color: '#059669',
+                        yaw: 0.0, pitch: 0.04,
+                        explain: '<strong>盖住 y (令 y=0)：</strong>剩下 <code class="font-mono-code font-bold">x²/a² - z²/c² = 1</code>，正视图就是往里凹进去的<strong>双曲线 )(</strong>！中间有圆圈 O、两边凹成 )(，合起来就是<strong>小蛮腰</strong>！',
+                        trace() {
+                            const b1 = [], b2 = [];
+                            for (let i = 0; i <= 28; i++) {
+                                const z = -0.9 + (1.8 * i) / 28;
+                                const x = 0.52 * Math.sqrt(1 + 1.8 * z * z);
+                                b1.push({ x, y: 0, z });
+                                b2.push({ x: -x, y: 0, z });
+                            }
+                            return [b1, b2];
+                        }
+                    },
+                    x: {
+                        eq2d: 'y²/b² - z²/c² = 1',
+                        shape: '双曲线 )(',
+                        color: '#2563eb',
+                        yaw: 1.57, pitch: 0.04,
+                        explain: '<strong>盖住 x (令 x=0)：</strong>剩下 <code class="font-mono-code font-bold">y²/b² - z²/c² = 1</code>，侧视图同样是<strong>双曲线 )(</strong>！',
+                        trace() {
+                            const b1 = [], b2 = [];
+                            for (let i = 0; i <= 28; i++) {
+                                const z = -0.9 + (1.8 * i) / 28;
+                                const y = 0.52 * Math.sqrt(1 + 1.8 * z * z);
+                                b1.push({ x: 0, y, z });
+                                b2.push({ x: 0, y: -y, z });
+                            }
+                            return [b1, b2];
+                        }
+                    }
+                },
+                buildMesh() {
+                    const lines = [], zSteps = 12, segs = 24;
+                    for (let i = 0; i <= zSteps; i++) {
+                        const z = -0.9 + (1.8 * i) / zSteps;
+                        const r = 0.52 * Math.sqrt(1 + 1.8 * z * z), ring = [];
+                        for (let s = 0; s <= segs; s++) {
+                            const th = (2 * Math.PI * s) / segs;
+                            ring.push({ x: r * Math.cos(th), y: r * Math.sin(th), z });
+                        }
+                        lines.push(ring);
+                    }
+                    for (let s = 0; s < segs; s += 2) {
+                        const th = (2 * Math.PI * s) / segs, col = [];
+                        for (let i = 0; i <= zSteps; i++) {
+                            const z = -0.9 + (1.8 * i) / zSteps;
+                            const r = 0.52 * Math.sqrt(1 + 1.8 * z * z);
+                            col.push({ x: r * Math.cos(th), y: r * Math.sin(th), z });
+                        }
+                        lines.push(col);
+                    }
+                    return [{ lines, color: '#64748b' }];
+                }
+            },
+            {
+                id: 'hyper2',
+                shortName: '④ 双叶双曲面',
+                fullName: '④ 双叶双曲面（上下两只分开的碗）',
+                plainObj: '上下两只分开的碗',
+                eqRaw: 'x²/a² + y²/b² - z²/c² = -1',
+                renderEq(cover) {
+                    if (cover === 'z') return `x²/a² + y²/b² - <span class="thumb-badge">👍0</span> = -1`;
+                    if (cover === 'y') return `x²/a² + <span class="thumb-badge">👍0</span> - z²/c² = -1`;
+                    if (cover === 'x') return `<span class="thumb-badge">👍0</span> + y²/b² - z²/c² = -1`;
+                    return `x²/a² + y²/b² - z²/c² = -1`;
+                },
+                covers: {
+                    z: {
+                        eq2d: 'x²/a² + y²/b² = -1',
+                        shape: '∅ 无解（中间切空断开！）',
+                        color: '#e11d48',
+                        yaw: 0.0, pitch: 0.18,
+                        explain: '<strong>盖住 z (令 z=0)：</strong>变成 <code class="font-mono-code font-bold text-rose-600">x²/a² + y²/b² = -1</code>！两个平方相加不可能等于负数，说明<strong>中间 z=0 处完全切空断开了</strong>！',
+                        trace() {
+                            // 画出 z=0 虚空切面框表示切空
+                            return [[
+                                { x: -0.75, y: -0.75, z: 0 },
+                                { x: 0.75, y: -0.75, z: 0 },
+                                { x: 0.75, y: 0.75, z: 0 },
+                                { x: -0.75, y: 0.75, z: 0 },
+                                { x: -0.75, y: -0.75, z: 0 }
+                            ]];
+                        }
+                    },
+                    y: {
+                        eq2d: 'z²/c² - x²/a² = 1',
+                        shape: '上下开口双曲线 ∪/∩',
+                        color: '#059669',
+                        yaw: 0.0, pitch: 0.04,
+                        explain: '<strong>盖住 y (令 y=0)：</strong>整理得 <code class="font-mono-code font-bold">z²/c² - x²/a² = 1</code>，正视图是<strong>上下背对背的双曲线</strong>！合起来就是<strong>上下两只分开的碗</strong>！',
+                        trace() {
+                            const top = [], bot = [];
+                            for (let i = 0; i <= 28; i++) {
+                                const r = -0.78 + (1.56 * i) / 28;
+                                const z = 0.42 * Math.sqrt(1 + 3.2 * r * r);
+                                top.push({ x: r, y: 0, z });
+                                bot.push({ x: r, y: 0, z: -z });
+                            }
+                            return [top, bot];
+                        }
+                    },
+                    x: {
+                        eq2d: 'z²/c² - y²/b² = 1',
+                        shape: '上下开口双曲线 ∪/∩',
+                        color: '#2563eb',
+                        yaw: 1.57, pitch: 0.04,
+                        explain: '<strong>盖住 x (令 x=0)：</strong>侧视图同样是<strong>上下背对背的双曲线</strong>，中间断开成上下两叶。',
+                        trace() {
+                            const top = [], bot = [];
+                            for (let i = 0; i <= 28; i++) {
+                                const r = -0.78 + (1.56 * i) / 28;
+                                const z = 0.42 * Math.sqrt(1 + 3.2 * r * r);
+                                top.push({ x: 0, y: r, z });
+                                bot.push({ x: 0, y: r, z: -z });
+                            }
+                            return [top, bot];
+                        }
+                    }
+                },
+                buildMesh() {
+                    const buildSheet = (sign) => {
+                        const lines = [], rings = 7, segs = 22;
+                        for (let rIdx = 0; rIdx <= rings; rIdx++) {
+                            const r = (0.78 * rIdx) / rings, ring = [];
+                            for (let s = 0; s <= segs; s++) {
+                                const th = (2 * Math.PI * s) / segs;
+                                const x = r * Math.cos(th), y = r * Math.sin(th);
+                                ring.push({ x, y, z: sign * 0.42 * Math.sqrt(1 + 3.2 * r * r) });
+                            }
+                            lines.push(ring);
+                        }
+                        for (let s = 0; s < segs; s += 2) {
+                            const th = (2 * Math.PI * s) / segs, ray = [];
+                            for (let rIdx = 0; rIdx <= rings; rIdx++) {
+                                const r = (0.78 * rIdx) / rings;
+                                ray.push({ x: r * Math.cos(th), y: r * Math.sin(th), z: sign * 0.42 * Math.sqrt(1 + 3.2 * r * r) });
+                            }
+                            lines.push(ray);
+                        }
+                        return { lines, color: '#64748b' };
+                    };
+                    return [buildSheet(1), buildSheet(-1)];
+                }
+            },
+            {
+                id: 'ellipsoid',
+                shortName: '⑤ 椭球面',
+                fullName: '⑤ 椭球面（橄榄球 / 鸡蛋）',
+                plainObj: '封闭的鸡蛋 / 橄榄球',
+                eqRaw: 'x²/a² + y²/b² + z²/c² = 1',
+                renderEq(cover) {
+                    if (cover === 'z') return `x²/a² + y²/b² + <span class="thumb-badge">👍0</span> = 1`;
+                    if (cover === 'y') return `x²/a² + <span class="thumb-badge">👍0</span> + z²/c² = 1`;
+                    if (cover === 'x') return `<span class="thumb-badge">👍0</span> + y²/b² + z²/c² = 1`;
+                    return `x²/a² + y²/b² + z²/c² = 1`;
+                },
+                covers: {
+                    z: {
+                        eq2d: 'x²/a² + y²/b² = 1',
+                        shape: '椭圆圈 O',
+                        color: '#e11d48',
+                        yaw: 0.0, pitch: 1.50,
+                        explain: '<strong>盖住 z (令 z=0)：</strong>俯视切出一个封闭的<strong>椭圆圈 O</strong>！',
+                        trace() {
+                            const ring = [];
+                            for (let s = 0; s <= 36; s++) {
+                                const th = (2 * Math.PI * s) / 36;
+                                ring.push({ x: 1.05 * Math.cos(th), y: 0.8 * Math.sin(th), z: 0 });
+                            }
+                            return [ring];
+                        }
+                    },
+                    y: {
+                        eq2d: 'x²/a² + z²/c² = 1',
+                        shape: '还是椭圆圈 O',
+                        color: '#059669',
+                        yaw: 0.0, pitch: 0.04,
+                        explain: '<strong>盖住 y (令 y=0)：</strong>正视切出来<strong>还是椭圆圈 O</strong>！',
+                        trace() {
+                            const ring = [];
+                            for (let s = 0; s <= 36; s++) {
+                                const th = (2 * Math.PI * s) / 36;
+                                ring.push({ x: 1.05 * Math.cos(th), y: 0, z: 0.68 * Math.sin(th) });
+                            }
+                            return [ring];
+                        }
+                    },
+                    x: {
+                        eq2d: 'y²/b² + z²/c² = 1',
+                        shape: '依然是椭圆圈 O',
+                        color: '#2563eb',
+                        yaw: 1.57, pitch: 0.04,
+                        explain: '<strong>盖住 x (令 x=0)：</strong>侧视<strong>依然是椭圆圈 O</strong>！三刀全切出封闭椭圆，合起来就是<strong>鸡蛋（橄榄球）</strong>！',
+                        trace() {
+                            const ring = [];
+                            for (let s = 0; s <= 36; s++) {
+                                const th = (2 * Math.PI * s) / 36;
+                                ring.push({ x: 0, y: 0.8 * Math.cos(th), z: 0.68 * Math.sin(th) });
+                            }
+                            return [ring];
+                        }
+                    }
+                },
+                buildMesh() {
+                    const lines = [], uSteps = 12, vSteps = 24, a = 1.05, b = 0.8, c = 0.68;
+                    for (let i = 1; i < uSteps; i++) {
+                        const phi = (Math.PI * i) / uSteps, ring = [];
+                        for (let j = 0; j <= vSteps; j++) {
+                            const th = (2 * Math.PI * j) / vSteps;
+                            ring.push({ x: a * Math.sin(phi) * Math.cos(th), y: b * Math.sin(phi) * Math.sin(th), z: c * Math.cos(phi) });
+                        }
+                        lines.push(ring);
+                    }
+                    for (let j = 0; j < vSteps; j += 2) {
+                        const th = (2 * Math.PI * j) / vSteps, mer = [];
+                        for (let i = 0; i <= uSteps; i++) {
+                            const phi = (Math.PI * i) / uSteps;
+                            mer.push({ x: a * Math.sin(phi) * Math.cos(th), y: b * Math.sin(phi) * Math.sin(th), z: c * Math.cos(phi) });
+                        }
+                        lines.push(mer);
+                    }
+                    return [{ lines, color: '#64748b' }];
+                }
+            },
+            {
+                id: 'cone',
+                shortName: '⑥ 椭圆锥面',
+                fullName: '⑥ 椭圆锥面（上下对顶双甜筒）',
+                plainObj: '上下对顶双甜筒',
+                eqRaw: 'x²/a² + y²/b² - z²/c² = 0',
+                renderEq(cover) {
+                    if (cover === 'z') return `x²/a² + y²/b² - <span class="thumb-badge">👍0</span> = 0`;
+                    if (cover === 'y') return `x²/a² + <span class="thumb-badge">👍0</span> - z²/c² = 0`;
+                    if (cover === 'x') return `<span class="thumb-badge">👍0</span> + y²/b² - z²/c² = 0`;
+                    return `x²/a² + y²/b² - z²/c² = 0`;
+                },
+                covers: {
+                    z: {
+                        eq2d: 'x²/a² + y²/b² = 0',
+                        shape: '原点一个尖点 • (抬高是圆 O)',
+                        color: '#e11d48',
+                        yaw: 0.0, pitch: 1.50,
+                        explain: '<strong>盖住 z (令 z=0)：</strong><code class="font-mono-code font-bold">x²+y²=0</code> 捏成<strong>原点一个尖点</strong>（刀片上下移则切出圆圈 O）！',
+                        trace() {
+                            const ring = [];
+                            for (let s = 0; s <= 36; s++) {
+                                const th = (2 * Math.PI * s) / 36;
+                                ring.push({ x: 0.55 * 0.85 * Math.cos(th), y: 0.55 * 0.85 * Math.sin(th), z: 0.55 });
+                            }
+                            return [ring];
+                        }
+                    },
+                    y: {
+                        eq2d: 'z = ±(c/a)x',
+                        shape: '两条交叉斜线 X',
+                        color: '#059669',
+                        yaw: 0.0, pitch: 0.04,
+                        explain: '<strong>盖住 y (令 y=0)：</strong><code class="font-mono-code font-bold">x²/a² = z²/c²</code> 开方变成<strong>两条交叉斜直线 X</strong>！正面是 X、横切是圆 O，合起来就是<strong>对顶双甜筒</strong>！',
+                        trace() {
+                            return [
+                                [{ x: -0.9 * 0.85, y: 0, z: -0.9 }, { x: 0.9 * 0.85, y: 0, z: 0.9 }],
+                                [{ x: -0.9 * 0.85, y: 0, z: 0.9 }, { x: 0.9 * 0.85, y: 0, z: -0.9 }]
+                            ];
+                        }
+                    },
+                    x: {
+                        eq2d: 'z = ±(c/b)y',
+                        shape: '两条交叉斜线 X',
+                        color: '#2563eb',
+                        yaw: 1.57, pitch: 0.04,
+                        explain: '<strong>盖住 x (令 x=0)：</strong>侧视图同样是<strong>两条交叉斜线 X</strong>。',
+                        trace() {
+                            return [
+                                [{ x: 0, y: -0.9 * 0.85, z: -0.9 }, { x: 0, y: 0.9 * 0.85, z: 0.9 }],
+                                [{ x: 0, y: -0.9 * 0.85, z: 0.9 }, { x: 0, y: 0.9 * 0.85, z: -0.9 }]
+                            ];
+                        }
+                    }
+                },
+                buildMesh() {
+                    const lines = [], zSteps = 12, segs = 24;
+                    for (let i = 0; i <= zSteps; i++) {
+                        const z = -0.9 + (1.8 * i) / zSteps, r = Math.abs(z) * 0.85, ring = [];
+                        for (let s = 0; s <= segs; s++) {
+                            const th = (2 * Math.PI * s) / segs;
+                            ring.push({ x: r * Math.cos(th), y: r * Math.sin(th), z });
+                        }
+                        lines.push(ring);
+                    }
+                    for (let s = 0; s < segs; s += 2) {
+                        const th = (2 * Math.PI * s) / segs, gen = [];
+                        for (let i = 0; i <= zSteps; i++) {
+                            const z = -0.9 + (1.8 * i) / zSteps, r = Math.abs(z) * 0.85;
+                            gen.push({ x: r * Math.cos(th), y: r * Math.sin(th), z });
+                        }
+                        lines.push(gen);
+                    }
+                    return [{ lines, color: '#64748b' }];
+                }
+            },
+            {
+                id: 'cylinder',
+                shortName: '⑦ 圆柱面',
+                fullName: '⑦ 圆柱面（方程里压根没写 z！）',
+                plainObj: '竖直圆筒 / 水管子',
+                eqRaw: 'x²/a² + y²/b² = 1',
+                renderEq(cover) {
+                    if (cover === 'z') return `x²/a² + y²/b² = 1  <span class="thumb-badge">👍z本来就没写!</span>`;
+                    if (cover === 'y') return `x²/a² + <span class="thumb-badge">👍0</span> = 1 (x=±a)`;
+                    if (cover === 'x') return `<span class="thumb-badge">👍0</span> + y²/b² = 1 (y=±b)`;
+                    return `x²/a² + y²/b² = 1`;
+                },
+                covers: {
+                    z: {
+                        eq2d: 'x²/a² + y²/b² = 1',
+                        shape: '圆圈 O (沿z轴无限拉长)',
+                        color: '#e11d48',
+                        yaw: 0.0, pitch: 1.50,
+                        explain: '<strong>方程里连 z 都没有！</strong>说明无论 z 取多少都是地上这个<strong>圆圈 O</strong>，往天上一拉就是一根<strong>圆柱面</strong>！',
+                        trace() {
+                            const ring = [];
+                            for (let s = 0; s <= 36; s++) {
+                                const th = (2 * Math.PI * s) / 36;
+                                ring.push({ x: 0.72 * Math.cos(th), y: 0.72 * Math.sin(th), z: 0 });
+                            }
+                            return [ring];
+                        }
+                    },
+                    y: {
+                        eq2d: 'x = ±a',
+                        shape: '两根竖直平行线 ||',
+                        color: '#059669',
+                        yaw: 0.0, pitch: 0.04,
+                        explain: '<strong>盖住 y (令 y=0)：</strong>变成 <code class="font-mono-code font-bold">x = ±a</code>，正视图就是<strong>两根竖直平行线 ||</strong>（圆筒的左右两边轮廓）！',
+                        trace() {
+                            return [
+                                [{ x: 0.72, y: 0, z: -0.82 }, { x: 0.72, y: 0, z: 0.82 }],
+                                [{ x: -0.72, y: 0, z: -0.82 }, { x: -0.72, y: 0, z: 0.82 }]
+                            ];
+                        }
+                    },
+                    x: {
+                        eq2d: 'y = ±b',
+                        shape: '两根竖直平行线 ||',
+                        color: '#2563eb',
+                        yaw: 1.57, pitch: 0.04,
+                        explain: '<strong>盖住 x (令 x=0)：</strong>侧视图同样是<strong>两根竖直平行线 ||</strong>。',
+                        trace() {
+                            return [
+                                [{ x: 0, y: 0.72, z: -0.82 }, { x: 0, y: 0.72, z: 0.82 }],
+                                [{ x: 0, y: -0.72, z: -0.82 }, { x: 0, y: -0.72, z: 0.82 }]
+                            ];
+                        }
+                    }
+                },
+                buildMesh() {
+                    const lines = [], zSteps = 10, segs = 24, r = 0.72;
+                    for (let i = 0; i <= zSteps; i++) {
+                        const z = -0.82 + (1.64 * i) / zSteps, ring = [];
+                        for (let s = 0; s <= segs; s++) {
+                            const th = (2 * Math.PI * s) / segs;
+                            ring.push({ x: r * Math.cos(th), y: r * Math.sin(th), z });
+                        }
+                        lines.push(ring);
+                    }
+                    for (let s = 0; s < segs; s += 2) {
+                        const th = (2 * Math.PI * s) / segs, col = [];
+                        for (let i = 0; i <= zSteps; i++) {
+                            const z = -0.82 + (1.64 * i) / zSteps;
+                            col.push({ x: r * Math.cos(th), y: r * Math.sin(th), z });
+                        }
+                        lines.push(col);
+                    }
+                    return [{ lines, color: '#64748b' }];
+                }
+            },
+            {
+                id: 'parab_cyl',
+                shortName: '⑧ 抛物柱面',
+                fullName: '⑧ 抛物柱面（方程里压根没写 y！）',
+                plainObj: 'U 形滑梯 / 抛物柱面',
+                eqRaw: 'x² = 2pz  (缺 y！)',
+                renderEq(cover) {
+                    if (cover === 'z') return `x² = 2p·<span class="thumb-badge">👍0</span> (x=0)`;
+                    if (cover === 'y') return `x² = 2pz  <span class="thumb-badge">👍y本来就没写!</span>`;
+                    if (cover === 'x') return `<span class="thumb-badge">👍0</span> = 2pz (z=0)`;
+                    return `x² = 2pz`;
+                },
+                covers: {
+                    z: {
+                        eq2d: 'x = 0',
+                        shape: '槽底一条直线 |',
+                        color: '#e11d48',
+                        yaw: 0.0, pitch: 1.50,
+                        explain: '<strong>盖住 z (令 z=0)：</strong>变成 <code class="font-mono-code font-bold">x = 0</code>，切出槽底一条直线。',
+                        trace() {
+                            return [[{ x: 0, y: -0.9, z: -0.45 }, { x: 0, y: 0.9, z: -0.45 }]];
+                        }
+                    },
+                    y: {
+                        eq2d: 'z = x²/(2p)',
+                        shape: '开口笑 U (沿y轴无限拉长)',
+                        color: '#059669',
+                        yaw: 0.0, pitch: 0.04,
+                        explain: '<strong>方程里根本没写 y！</strong>正视图是个<strong>开口笑 U</strong>，沿 Y 轴平行一拉就成了<strong>U 形大滑梯（抛物柱面）</strong>！',
+                        trace() {
+                            const pts = [];
+                            for (let i = 0; i <= 32; i++) {
+                                const x = -0.9 + (1.8 * i) / 32;
+                                pts.push({ x, y: 0, z: 0.95 * x * x - 0.45 });
+                            }
+                            return [pts];
+                        }
+                    },
+                    x: {
+                        eq2d: 'z = 0',
+                        shape: '水平直线 —',
+                        color: '#2563eb',
+                        yaw: 1.57, pitch: 0.04,
+                        explain: '<strong>盖住 x (令 x=0)：</strong>侧视图看到滑梯底部是一条水平直线。',
+                        trace() {
+                            return [[{ x: 0, y: -0.9, z: -0.45 }, { x: 0, y: 0.9, z: -0.45 }]];
+                        }
+                    }
+                },
+                buildMesh() {
+                    const lines = [], xSteps = 16, ySteps = 10;
+                    for (let j = 0; j <= ySteps; j++) {
+                        const y = -0.9 + (1.8 * j) / ySteps, curve = [];
+                        for (let i = 0; i <= xSteps; i++) {
+                            const x = -0.9 + (1.8 * i) / xSteps;
+                            curve.push({ x, y, z: 0.95 * x * x - 0.45 });
+                        }
+                        lines.push(curve);
+                    }
+                    for (let i = 0; i <= xSteps; i += 2) {
+                        const x = -0.9 + (1.8 * i) / xSteps, z = 0.95 * x * x - 0.45, ruling = [];
+                        for (let j = 0; j <= ySteps; j++) {
+                            const y = -0.9 + (1.8 * j) / ySteps;
+                            ruling.push({ x, y, z });
+                        }
+                        lines.push(ruling);
+                    }
+                    return [{ lines, color: '#64748b' }];
+                }
+            }
+        ];
+
+        // Tab 3 实战小测验题库
+        const QUIZ_BANK = [
+            {
+                eq: 'x²/4 + y²/9 - z²/16 = -1',
+                zHint: 'x²/4 + y²/9 = -1 → ∅ 无解（中间切空断开！）',
+                yHint: 'z²/16 - x²/4 = 1 → 上下开口双曲线 ∪/∩',
+                answerIdx: 3, // 双叶双曲面
+                options: [
+                    { label: '小蛮腰(单叶)', idx: 2 },
+                    { label: '两只碗(双叶)', idx: 3 },
+                    { label: '马鞍面', idx: 0 },
+                    { label: '封闭鸡蛋', idx: 4 }
+                ]
+            },
+            {
+                eq: 'x²/4 + y²/9 - z²/16 = 1',
+                zHint: 'x²/4 + y²/9 = 1 → 椭圆圈 O（腰不断！）',
+                yHint: 'x²/4 - z²/16 = 1 → 左右凹进双曲线 )(',
+                answerIdx: 2, // 单叶双曲面
+                options: [
+                    { label: '小蛮腰(单叶)', idx: 2 },
+                    { label: '两只碗(双叶)', idx: 3 },
+                    { label: '对顶甜筒', idx: 5 },
+                    { label: '开口大碗', idx: 1 }
+                ]
+            },
+            {
+                eq: 'z = x²/4 - y²/9',
+                zHint: 'x²/4 - y²/9 = 0 → 交叉直线 X',
+                yHint: 'z = +x²/4 → 开口笑 U（另一方向哭脸 ∩）',
+                answerIdx: 0, // 马鞍面
+                options: [
+                    { label: '开口大碗', idx: 1 },
+                    { label: '马鞍面', idx: 0 },
+                    { label: 'U形滑梯', idx: 7 },
+                    { label: '竖直圆筒', idx: 6 }
+                ]
+            },
+            {
+                eq: 'x²/9 + y²/4 = 1  (没写 z)',
+                zHint: 'x²/9 + y²/4 = 1 → 椭圆圈 O（沿z拉长）',
+                yHint: 'x = ±3 → 两根竖直平行线 ||',
+                answerIdx: 6, // 圆柱面
+                options: [
+                    { label: '封闭鸡蛋', idx: 4 },
+                    { label: '开口大碗', idx: 1 },
+                    { label: '竖直圆筒', idx: 6 },
+                    { label: '对顶甜筒', idx: 5 }
+                ]
+            }
+        ];
+
+        const state = {
+            tab: 1,
+            surfaceIdx: 0,
+            coverAxis: 'none', // 'none' | 'z' | 'y' | 'x'
+            guideStep: 0,      // Tab 1 底部 4 步引导: 0=全显, 1=盖z, 2=盖y, 3=盖x拼合
+            yaw: 0.68,
+            pitch: 0.44,
+            targetYaw: 0.68,
+            targetPitch: 0.44,
+            autoRotate: false,
+            // Tab 2 剖切状态
+            sliceSurface: 'saddle', // 'saddle' | 'hyper1' | 'hyper2' | 'bowl'
+            sliceYaw: 0.66,
+            slicePitch: 0.45,
+            sliceZ: 0.35,
+            sliceY: 0.35,
+            // Tab 3 测验状态
+            quizIdx: 0,
+            quizShowZ: false,
+            quizShowY: false,
+            quizPicked: -1
+        };
+
+        const cachedMeshes = SURFACES.map(s => s.buildMesh());
+
+        function switchTab(t) {
+            state.tab = t;
+            renderUI();
+        }
+
+        function selectSurface(idx) {
+            state.surfaceIdx = idx;
+            state.coverAxis = 'none';
+            state.guideStep = 0;
+            state.targetYaw = 0.68;
+            state.targetPitch = 0.44;
+            renderUI();
+        }
+
+        function jumpToSurface(idx) {
+            state.surfaceIdx = idx;
+            state.tab = 1;
+            state.coverAxis = 'none';
+            state.guideStep = 0;
+            state.targetYaw = 0.68;
+            state.targetPitch = 0.44;
+            renderUI();
+        }
+
+        function setCoverAxis(axis) {
+            state.coverAxis = axis;
+            state.autoRotate = false;
+            if (axis === 'none') {
+                state.targetYaw = 0.68;
+                state.targetPitch = 0.44;
+                state.guideStep = 0;
+            } else {
+                const cInfo = SURFACES[state.surfaceIdx].covers[axis];
+                state.targetYaw = cInfo.yaw;
+                state.targetPitch = cInfo.pitch;
+                if (axis === 'z') state.guideStep = 1;
+                else if (axis === 'y') state.guideStep = 2;
+                else if (axis === 'x') state.guideStep = 3;
+            }
+            renderUI();
+        }
+
+        function setCameraPreset(pIdx) {
+            if (pIdx === 0) setCoverAxis('none');
+        }
+
+        function toggleAutoRotate() {
+            state.autoRotate = !state.autoRotate;
+            renderUI();
+        }
+
+        // Tab 1 底部 4 步引导控制
+        function resetGuide() {
+            if (state.tab === 1) {
+                setCoverAxis('none');
+            } else if (state.tab === 2) {
+                state.sliceZ = 0.35;
+                state.sliceY = 0.35;
+                document.getElementById('slice-slider-z').value = 0.35;
+                document.getElementById('slice-slider-y').value = 0.35;
+                updateSliceLabels();
+            }
+        }
+
+        function prevGuide() {
+            if (state.tab === 1) {
+                const seq = ['none', 'z', 'y', 'x'];
+                const nextIdx = Math.max(0, state.guideStep - 1);
+                setCoverAxis(seq[nextIdx]);
+            }
+        }
+
+        function nextGuide() {
+            if (state.tab === 1) {
+                const seq = ['none', 'z', 'y', 'x'];
+                const nextIdx = Math.min(3, state.guideStep + 1);
+                setCoverAxis(seq[nextIdx]);
+            }
+        }
+
+        // Tab 2 控制
+        function setSliceSurface(type) {
+            state.sliceSurface = type;
+            updateSliceLabels();
+            renderUI();
+        }
+
+        function updateSliceParam(axis, val) {
+            const num = parseFloat(val);
+            if (axis === 'z') state.sliceZ = num;
+            else if (axis === 'y') state.sliceY = num;
+            updateSliceLabels();
+        }
+
+        function updateSliceLabels() {
+            const z = state.sliceZ;
+            const y = state.sliceY;
+            document.getElementById('val-z').textContent = z.toFixed(2);
+            document.getElementById('val-y').textContent = y.toFixed(2);
+
+            const descZ = document.getElementById('desc-z');
+            const descY = document.getElementById('desc-y');
+
+            if (state.sliceSurface === 'saddle') {
+                const k = z / 0.72;
+                descZ.textContent = Math.abs(k) < 0.03
+                    ? 'x² - y² = 0 (交叉直线 X)'
+                    : (k > 0 ? `x² - y² = ${k.toFixed(2)} (双曲线 )()` : `y² - x² = ${(-k).toFixed(2)} (双曲线 ∪/∩)`);
+                descY.textContent = `z = x² - ${(y * y).toFixed(2)} (开口笑 U)`;
+            } else if (state.sliceSurface === 'hyper1') {
+                const r2 = (0.52 * 0.52 * (1 + 1.8 * z * z)).toFixed(2);
+                descZ.textContent = `x² + y² = ${r2} (圆圈 O 腰不断)`;
+                descY.textContent = `x² - z² = ${(1 - y * y).toFixed(2)} (双曲线 )()`;
+            } else if (state.sliceSurface === 'hyper2') {
+                if (Math.abs(z) < 0.42) {
+                    descZ.textContent = `x² + y² < 0 → ∅ 切空断开！`;
+                } else {
+                    descZ.textContent = `x² + y² = ${((z / 0.42) ** 2 - 1).toFixed(2)} (上下碗切出圆 O)`;
+                }
+                descY.textContent = `z² - x² = ${(1 + y * y).toFixed(2)} (上下双曲线 ∪/∩)`;
+            } else {
+                const hRel = z + 0.55;
+                descZ.textContent = hRel < 0
+                    ? `低于碗底 → ∅ 无交线`
+                    : `x² + y² = ${(hRel / 1.15).toFixed(2)} (圆圈 O)`;
+                descY.textContent = `z = x² + ${(y * y - 0.55).toFixed(2)} (开口笑 U)`;
+            }
+        }
+
+        // Tab 3 测验控制
+        function revealQuizStep(axis) {
+            if (axis === 'z') state.quizShowZ = true;
+            if (axis === 'y') state.quizShowY = true;
+            renderUI();
+        }
+
+        function pickQuizOption(idx) {
+            state.quizPicked = idx;
+            state.quizShowZ = true;
+            state.quizShowY = true;
+            renderUI();
+        }
+
+        function nextQuiz() {
+            state.quizIdx = (state.quizIdx + 1) % QUIZ_BANK.length;
+            state.quizShowZ = false;
+            state.quizShowY = false;
+            state.quizPicked = -1;
+            renderUI();
+        }
+
+        function renderUI() {
+            // 1. 顶部 3 个胶囊 Tab 切换
+            [1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                const view = document.getElementById(`view-tab-${i}`);
+                if (state.tab === i) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            const badge = document.getElementById('header-badge');
+            const stepControls = document.getElementById('step-controls');
+            const tab3Controls = document.getElementById('tab3-controls');
+
+            if (state.tab === 1) {
+                stepControls.classList.remove('hidden');
+                stepControls.classList.add('grid');
+                tab3Controls.classList.add('hidden');
+                tab3Controls.classList.remove('grid');
+                badge.textContent = `引导 ${state.guideStep}/3`;
+                renderTab1UI();
+            } else if (state.tab === 2) {
+                stepControls.classList.add('hidden');
+                stepControls.classList.remove('grid');
+                tab3Controls.classList.add('hidden');
+                tab3Controls.classList.remove('grid');
+                badge.textContent = '实时刀切';
+                renderTab2UI();
+            } else {
+                stepControls.classList.add('hidden');
+                stepControls.classList.remove('grid');
+                tab3Controls.classList.remove('hidden');
+                tab3Controls.classList.add('grid');
+                badge.textContent = `测验 ${state.quizIdx + 1}/${QUIZ_BANK.length}`;
+                renderTab3UI();
+            }
+        }
+
+        function renderTab1UI() {
+            const surf = SURFACES[state.surfaceIdx];
+
+            // 1. 8 个曲面按钮网格
+            const gridEl = document.getElementById('surface-grid');
+            gridEl.innerHTML = SURFACES.map((s, idx) => {
+                const active = idx === state.surfaceIdx;
+                const cls = active
+                    ? 'py-1.5 px-1 rounded-xl bg-blue-600 text-white shadow-2xs transition-all truncate'
+                    : 'py-1.5 px-1 rounded-xl bg-white text-slate-700 border border-slate-200/70 hover:border-blue-300 transition-all truncate';
+                return `<button onclick="selectSurface(${idx})" class="${cls}">${s.shortName}</button>`;
+            }).join('');
+
+            // 2. 互动方程卡片与退化 2D 卡片
+            document.getElementById('t1-surf-name').textContent = surf.fullName;
+            document.getElementById('t1-eq-display').innerHTML = surf.renderEq(state.coverAxis);
+
+            const statusPill = document.getElementById('t1-cover-status');
+            const card2d = document.getElementById('t1-2d-card');
+            const res2d = document.getElementById('t1-2d-result');
+            const traceHud = document.getElementById('t1-trace-hud');
+
+            if (state.coverAxis === 'none') {
+                statusPill.textContent = '完整 3D 方程';
+                statusPill.className = 'font-mono-code text-[9.5px] font-black px-2 py-0.2 rounded-full bg-slate-200 text-slate-700';
+                card2d.className = 'col-span-6 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-center';
+                res2d.innerHTML = `<span class="text-slate-500 text-[10px]">点下方 👍 盖掉 1 个字母</span>`;
+                traceHud.textContent = '👆 手指可 360° 拖拽旋转曲面';
+            } else {
+                const cInfo = surf.covers[state.coverAxis];
+                const axisLabel = state.coverAxis.toUpperCase();
+                statusPill.textContent = `👍 已盖住 ${state.coverAxis} (令${state.coverAxis}=0)`;
+                statusPill.className = 'font-mono-code text-[9.5px] font-black px-2 py-0.2 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+                card2d.className = 'col-span-6 bg-amber-50/80 border-2 border-amber-400 rounded-xl px-2 py-1.5 text-center';
+                res2d.innerHTML = `<div><div class="text-[10.5px] text-slate-900">${cInfo.eq2d}</div><div class="text-[9.5px] text-rose-600 font-black mt-0.5">${cInfo.shape}</div></div>`;
+                traceHud.textContent = `已切至正对视角 · 亮线即退化后的 ${axisLabel}=0 截痕`;
+            }
+
+            // 3. 4 个大拇指按钮高亮
+            const btnConfigs = [
+                { id: 'cover-btn-z', key: 'z', activeCls: 'py-1.5 px-1 rounded-xl bg-rose-600 text-white shadow-2xs transition-all', idleCls: 'py-1.5 px-1 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 transition-all' },
+                { id: 'cover-btn-y', key: 'y', activeCls: 'py-1.5 px-1 rounded-xl bg-emerald-600 text-white shadow-2xs transition-all', idleCls: 'py-1.5 px-1 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 transition-all' },
+                { id: 'cover-btn-x', key: 'x', activeCls: 'py-1.5 px-1 rounded-xl bg-blue-600 text-white shadow-2xs transition-all', idleCls: 'py-1.5 px-1 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 transition-all' },
+                { id: 'cover-btn-none', key: 'none', activeCls: 'py-1.5 px-1 rounded-xl bg-slate-900 text-white shadow-2xs transition-all', idleCls: 'py-1.5 px-1 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 transition-all' }
+            ];
+            btnConfigs.forEach(b => {
+                document.getElementById(b.id).className = state.coverAxis === b.key ? b.activeCls : b.idleCls;
+            });
+
+            // 4. 自动旋转按钮
+            const autoBtn = document.getElementById('btn-autorotate');
+            autoBtn.textContent = state.autoRotate ? '⏸ 自动转: 开' : '↻ 自动转: 关';
+
+            // 5. 底部解说框与步进按钮
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = state.guideStep === 0;
+            btnPrev.className = state.guideStep === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            const nextLabels = ['下一步 (盖住 z)', '下一步 (盖住 y)', '下一步 (盖住 x)', '三刀全切完 · 点上方换曲面 ✓'];
+            btnNext.textContent = nextLabels[state.guideStep];
+            btnNext.disabled = state.guideStep === 3;
+            btnNext.className = state.guideStep === 3
+                ? 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default'
+                : 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+
+            if (state.coverAxis === 'none') {
+                setExplainBox(
+                    'bg-slate-50 border-slate-200', 'text-blue-700', '不背分类表',
+                    `三步拼出【${surf.plainObj}】：盖 z → 盖 y → 盖 x`,
+                    `不用管几个正号几个负号！直接点 <strong>“下一步”</strong>（或上方 <strong>👍 盖住 z</strong>），看大拇指盖掉一个字母后它退化成什么初中图形！`
+                );
+            } else {
+                const cInfo = surf.covers[state.coverAxis];
+                setExplainBox(
+                    'bg-amber-50/75 border-amber-200', 'text-amber-900', `退化为 ${cInfo.shape}`,
+                    `盖住 ${state.coverAxis} 后得到：${cInfo.eq2d}（${cInfo.shape}）`,
+                    cInfo.explain
+                );
+            }
+        }
+
+        function renderTab2UI() {
+            const types = ['saddle', 'hyper1', 'hyper2', 'bowl'];
+            types.forEach(t => {
+                const b = document.getElementById(`slice-btn-${t}`);
+                b.className = state.sliceSurface === t
+                    ? 'py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all'
+                    : 'py-1.5 px-1 rounded-xl text-slate-600 transition-all';
+            });
+
+            setExplainBox(
+                'bg-slate-50 border-slate-200', 'text-blue-700', '移动大拇指',
+                '滑动上方两把剖切刀，看截面形状随位置怎么变',
+                '盖住字母相当于切在 <code class="font-mono-code font-bold">0</code> 处；拖动滑块就是把刀片上下左右平行移动，完整扫描出整个 3D 曲面！'
+            );
+        }
+
+        function renderTab3UI() {
+            const q = QUIZ_BANK[state.quizIdx];
+            document.getElementById('quiz-eq').textContent = q.eq;
+
+            const hintZ = document.getElementById('quiz-hint-z');
+            const hintY = document.getElementById('quiz-hint-y');
+            hintZ.textContent = state.quizShowZ ? q.zHint : '点击看 xOy 平面切出啥...';
+            hintZ.className = state.quizShowZ ? 'font-mono-code text-[9px] font-black text-rose-700 mt-0.5' : 'font-mono-code text-[9px] text-slate-400 mt-0.5';
+
+            hintY.textContent = state.quizShowY ? q.yHint : '点击看 xOz 平面切出啥...';
+            hintY.className = state.quizShowY ? 'font-mono-code text-[9px] font-black text-emerald-700 mt-0.5' : 'font-mono-code text-[9px] text-slate-400 mt-0.5';
+
+            const optContainer = document.getElementById('quiz-options');
+            optContainer.innerHTML = q.options.map((opt, idx) => {
+                let cls = 'py-2 px-1 rounded-xl bg-white border border-slate-200 text-slate-800 active:scale-95 transition-all';
+                if (state.quizPicked !== -1) {
+                    if (opt.idx === q.answerIdx) {
+                        cls = 'py-2 px-1 rounded-xl bg-emerald-600 text-white border border-emerald-700 shadow-2xs';
+                    } else if (idx === state.quizPicked) {
+                        cls = 'py-2 px-1 rounded-xl bg-rose-600 text-white border border-rose-700';
+                    } else {
+                        cls = 'py-2 px-1 rounded-xl bg-slate-100 text-slate-400 border border-slate-200';
+                    }
+                }
+                return `<button onclick="pickQuizOption(${idx})" class="${cls}">${opt.label}</button>`;
+            }).join('');
+
+            // 渲染下方 8 大曲面速查列表
+            const listEl = document.getElementById('cheatsheet-list');
+            listEl.innerHTML = SURFACES.map((s, idx) => `
+                <div onclick="jumpToSurface(${idx})" class="grid grid-cols-12 px-2.5 py-1 items-center cursor-pointer hover:bg-blue-50/60 active:bg-blue-100">
+                    <div class="col-span-4 font-black text-slate-900 truncate">${s.shortName}</div>
+                    <div class="col-span-4 font-mono-code text-[8.5px] text-rose-700 font-bold truncate">${s.covers.z.shape}</div>
+                    <div class="col-span-4 font-mono-code text-[8.5px] text-emerald-700 font-bold text-right truncate">${s.covers.y.shape}</div>
+                </div>
+            `).join('');
+
+            if (state.quizPicked === -1) {
+                setExplainBox(
+                    'bg-amber-50/75 border-amber-200', 'text-amber-900', '考场实战',
+                    '先点左边“第1刀：盖住 z”，再点右边“第2刀：盖住 y”',
+                    '两刀切出的初中图形一出来，直接选出对应的 3D 物体！点下方速查表任意一行还能直接跳回 3D 模型。'
+                );
+            } else {
+                const pickedOpt = q.options[state.quizPicked];
+                const isRight = pickedOpt.idx === q.answerIdx;
+                setExplainBox(
+                    isRight ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200',
+                    isRight ? 'text-emerald-800' : 'text-rose-800',
+                    isRight ? '答对了 ✓' : '再看两刀结果',
+                    isRight ? `秒杀成功！这就是【${SURFACES[q.answerIdx].plainObj}】` : `正确答案是【${SURFACES[q.answerIdx].plainObj}】`,
+                    `第1刀盖 z 得到 <strong>${q.zHint}</strong>，第2刀盖 y 得到 <strong>${q.yHint}</strong>，合起来就是它！`
+                );
+            }
+        }
+
+        function setExplainBox(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        // ==================== 3D 投影与高清 Canvas 渲染引擎 ====================
+        function syncCanvas(canvasId, wrapId) {
+            const wrap = document.getElementById(wrapId);
+            const canvas = document.getElementById(canvasId);
+            if (!wrap || !canvas) return null;
+            const W = wrap.clientWidth;
+            const H = wrap.clientHeight;
+            if (W === 0 || H === 0) return null;
+            const dpr = window.devicePixelRatio || 1;
+            if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+                canvas.width = Math.round(W * dpr);
+                canvas.height = Math.round(H * dpr);
+            }
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { ctx, W, H };
+        }
+
+        function projectPoint(pt, yaw, pitch, cx, cy, scale) {
+            const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+            const x1 = pt.x * cosY - pt.y * sinY;
+            const y1 = pt.x * sinY + pt.y * cosY;
+            const z1 = pt.z;
+
+            const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+            const y2 = y1 * cosP - z1 * sinP;
+            const z2 = y1 * sinP + z1 * cosP;
+
+            return { px: cx + x1 * scale, py: cy - z2 * scale, depth: y2 };
+        }
+
+        function drawAxes(ctx, yaw, pitch, cx, cy, scale) {
+            const len = 1.18;
+            const axes = [
+                { to: { x: len, y: 0, z: 0 }, from: { x: -len * 0.65, y: 0, z: 0 }, color: '#2563eb', label: 'X' },
+                { to: { x: 0, y: len, z: 0 }, from: { x: 0, y: -len * 0.65, z: 0 }, color: '#059669', label: 'Y' },
+                { to: { x: 0, y: 0, z: len * 0.92 }, from: { x: 0, y: 0, z: -len * 0.8 }, color: '#e11d48', label: 'Z' }
+            ];
+
+            axes.forEach(ax => {
+                const p0 = projectPoint(ax.from, yaw, pitch, cx, cy, scale);
+                const p1 = projectPoint(ax.to, yaw, pitch, cx, cy, scale);
+                ctx.save();
+                ctx.strokeStyle = ax.color;
+                ctx.globalAlpha = 0.55;
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                ctx.moveTo(p0.px, p0.py);
+                ctx.lineTo(p1.px, p1.py);
+                ctx.stroke();
+
+                const angle = Math.atan2(p1.py - p0.py, p1.px - p0.px);
+                ctx.fillStyle = ax.color;
+                ctx.beginPath();
+                ctx.moveTo(p1.px, p1.py);
+                ctx.lineTo(p1.px - 6 * Math.cos(angle - 0.35), p1.py - 6 * Math.sin(angle - 0.35));
+                ctx.lineTo(p1.px - 6 * Math.cos(angle + 0.35), p1.py - 6 * Math.sin(angle + 0.35));
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.globalAlpha = 0.95;
+                ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                ctx.fillText(ax.label, p1.px + 5 * Math.cos(angle) - 3, p1.py + 5 * Math.sin(angle) + 3);
+                ctx.restore();
+            });
+        }
+
+        function drawMeshGroups(ctx, meshGroups, yaw, pitch, cx, cy, scale, baseAlpha = 0.72) {
+            const segments = [];
+            meshGroups.forEach(group => {
+                group.lines.forEach(polyline => {
+                    for (let i = 0; i < polyline.length - 1; i++) {
+                        const a = projectPoint(polyline[i], yaw, pitch, cx, cy, scale);
+                        const b = projectPoint(polyline[i + 1], yaw, pitch, cx, cy, scale);
+                        segments.push({
+                            ax: a.px, ay: a.py, bx: b.px, by: b.py,
+                            depth: (a.depth + b.depth) * 0.5,
+                            color: group.color
+                        });
+                    }
+                });
+            });
+
+            segments.sort((s1, s2) => s1.depth - s2.depth);
+            segments.forEach(seg => {
+                const normD = Math.max(0, Math.min(1, (seg.depth + 1.2) / 2.4));
+                ctx.strokeStyle = seg.color;
+                ctx.globalAlpha = baseAlpha * (0.25 + 0.75 * normD);
+                ctx.lineWidth = 1.0 + 0.45 * normD;
+                ctx.beginPath();
+                ctx.moveTo(seg.ax, seg.ay);
+                ctx.lineTo(seg.bx, seg.by);
+                ctx.stroke();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function drawPolyline3D(ctx, pts, yaw, pitch, cx, cy, scale, color, width = 3.4, dashed = false) {
+            if (pts.length < 2) return;
+            ctx.save();
+            // 外发光底衬
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = 0.25;
+            ctx.lineWidth = width + 4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            pts.forEach((pt, idx) => {
+                const p = projectPoint(pt, yaw, pitch, cx, cy, scale);
+                if (idx === 0) ctx.moveTo(p.px, p.py);
+                else ctx.lineTo(p.px, p.py);
+            });
+            ctx.stroke();
+
+            // 核心亮线
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = width;
+            if (dashed) ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            pts.forEach((pt, idx) => {
+                const p = projectPoint(pt, yaw, pitch, cx, cy, scale);
+                if (idx === 0) ctx.moveTo(p.px, p.py);
+                else ctx.lineTo(p.px, p.py);
+            });
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function renderMain3D() {
+            const res = syncCanvas('canvas-3d-main', 't1-canvas-wrap');
+            if (!res) return;
+            const { ctx, W, H } = res;
+            ctx.clearRect(0, 0, W, H);
+
+            const cx = W / 2;
+            const cy = H / 2 + 6;
+            const scale = Math.min(W, H) * 0.34;
+
+            drawAxes(ctx, state.yaw, state.pitch, cx, cy, scale);
+            const meshAlpha = state.coverAxis === 'none' ? 0.82 : 0.34;
+            drawMeshGroups(ctx, cachedMeshes[state.surfaceIdx], state.yaw, state.pitch, cx, cy, scale, meshAlpha);
+
+            // 若大拇指盖住了某个字母，在 3D 曲面上用发光粗线标出该 2D 截痕！
+            if (state.coverAxis !== 'none') {
+                const surf = SURFACES[state.surfaceIdx];
+                const cInfo = surf.covers[state.coverAxis];
+                const traceCurves = cInfo.trace();
+                const isDashed = (surf.id === 'hyper2' && state.coverAxis === 'z');
+                traceCurves.forEach(curve => {
+                    drawPolyline3D(ctx, curve, state.yaw, state.pitch, cx, cy, scale, cInfo.color, 3.4, isDashed);
+                });
+            }
+        }
+
+        function renderSlice3D() {
+            const res = syncCanvas('canvas-3d-slice', 't2-canvas-wrap');
+            if (!res) return;
+            const { ctx, W, H } = res;
+            ctx.clearRect(0, 0, W, H);
+
+            const cx = W / 2;
+            const cy = H / 2 + 10;
+            const scale = Math.min(W, H) * 0.34;
+            const yaw = state.sliceYaw;
+            const pitch = state.slicePitch;
+
+            drawAxes(ctx, yaw, pitch, cx, cy, scale);
+
+            const meshIdxMap = { saddle: 0, hyper1: 2, hyper2: 3, bowl: 1 };
+            drawMeshGroups(ctx, cachedMeshes[meshIdxMap[state.sliceSurface]], yaw, pitch, cx, cy, scale, 0.38);
+
+            const h = state.sliceZ;
+            const d = state.sliceY;
+
+            if (state.sliceSurface === 'saddle') {
+                // 绿线 y = d => z = 0.72(x² - d²)
+                const yCurve = [];
+                for (let i = 0; i <= 32; i++) {
+                    const x = -1 + (2 * i) / 32;
+                    yCurve.push({ x, y: d, z: 0.72 * (x * x - d * d) });
+                }
+                drawPolyline3D(ctx, yCurve, yaw, pitch, cx, cy, scale, '#059669', 3.2);
+
+                // 红线 z = h => 0.72(x² - y²) = h
+                const k = h / 0.72;
+                if (Math.abs(k) < 0.03) {
+                    drawPolyline3D(ctx, [{ x: -1, y: -1, z: 0 }, { x: 1, y: 1, z: 0 }], yaw, pitch, cx, cy, scale, '#e11d48', 3.0);
+                    drawPolyline3D(ctx, [{ x: -1, y: 1, z: 0 }, { x: 1, y: -1, z: 0 }], yaw, pitch, cx, cy, scale, '#e11d48', 3.0);
+                } else if (k > 0 && k < 1) {
+                    const yMax = Math.sqrt(1 - k), b1 = [], b2 = [];
+                    for (let s = 0; s <= 28; s++) {
+                        const y = -yMax + (2 * yMax * s) / 28, x = Math.sqrt(k + y * y);
+                        b1.push({ x, y, z: h }); b2.push({ x: -x, y, z: h });
+                    }
+                    drawPolyline3D(ctx, b1, yaw, pitch, cx, cy, scale, '#e11d48', 3.2);
+                    drawPolyline3D(ctx, b2, yaw, pitch, cx, cy, scale, '#e11d48', 3.2);
+                } else if (k < 0 && -k < 1) {
+                    const pk = -k, xMax = Math.sqrt(1 - pk), b1 = [], b2 = [];
+                    for (let s = 0; s <= 28; s++) {
+                        const x = -xMax + (2 * xMax * s) / 28, y = Math.sqrt(pk + x * x);
+                        b1.push({ x, y, z: h }); b2.push({ x, y: -y, z: h });
+                    }
+                    drawPolyline3D(ctx, b1, yaw, pitch, cx, cy, scale, '#e11d48', 3.2);
+                    drawPolyline3D(ctx, b2, yaw, pitch, cx, cy, scale, '#e11d48', 3.2);
+                }
+            } else if (state.sliceSurface === 'hyper1') {
+                // 红线 z = h => 圆环
+                const rH = 0.52 * Math.sqrt(1 + 1.8 * h * h), ring = [];
+                for (let s = 0; s <= 36; s++) {
+                    const th = (2 * Math.PI * s) / 36;
+                    ring.push({ x: rH * Math.cos(th), y: rH * Math.sin(th), z: h });
+                }
+                drawPolyline3D(ctx, ring, yaw, pitch, cx, cy, scale, '#e11d48', 3.2);
+
+                // 绿线 y = d => 两支双曲线
+                const dScaled = d * 0.72, b1 = [], b2 = [];
+                for (let i = 0; i <= 28; i++) {
+                    const z = -0.9 + (1.8 * i) / 28;
+                    const x2 = 0.52 * 0.52 * (1 + 1.8 * z * z) - dScaled * dScaled;
+                    if (x2 >= 0) {
+                        const x = Math.sqrt(x2);
+                        b1.push({ x, y: dScaled, z }); b2.push({ x: -x, y: dScaled, z });
+                    }
+                }
+                drawPolyline3D(ctx, b1, yaw, pitch, cx, cy, scale, '#059669', 3.2);
+                drawPolyline3D(ctx, b2, yaw, pitch, cx, cy, scale, '#059669', 3.2);
+            } else if (state.sliceSurface === 'hyper2') {
+                if (Math.abs(h) >= 0.42) {
+                    const rH = Math.sqrt(((h / 0.42) ** 2 - 1) / 3.2);
+                    if (rH <= 0.78) {
+                        const ring = [];
+                        for (let s = 0; s <= 36; s++) {
+                            const th = (2 * Math.PI * s) / 36;
+                            ring.push({ x: rH * Math.cos(th), y: rH * Math.sin(th), z: h });
+                        }
+                        drawPolyline3D(ctx, ring, yaw, pitch, cx, cy, scale, '#e11d48', 3.2);
+                    }
+                }
+                const dScaled = d * 0.65, top = [], bot = [];
+                for (let i = 0; i <= 28; i++) {
+                    const x = -0.78 + (1.56 * i) / 28;
+                    const r2 = x * x + dScaled * dScaled;
+                    if (r2 <= 0.78 * 0.78) {
+                        const z = 0.42 * Math.sqrt(1 + 3.2 * r2);
+                        top.push({ x, y: dScaled, z }); bot.push({ x, y: dScaled, z: -z });
+                    }
+                }
+                drawPolyline3D(ctx, top, yaw, pitch, cx, cy, scale, '#059669', 3.2);
+                drawPolyline3D(ctx, bot, yaw, pitch, cx, cy, scale, '#059669', 3.2);
+            } else {
+                const hRel = h + 0.55;
+                if (hRel >= 0 && hRel <= 1.15) {
+                    const rH = Math.sqrt(hRel / 1.15), ring = [];
+                    for (let s = 0; s <= 36; s++) {
+                        const th = (2 * Math.PI * s) / 36;
+                        ring.push({ x: rH * Math.cos(th), y: rH * 0.85 * Math.sin(th), z: h });
+                    }
+                    drawPolyline3D(ctx, ring, yaw, pitch, cx, cy, scale, '#e11d48', 3.2);
+                }
+                const dScaled = d * 0.75, pts = [];
+                for (let i = 0; i <= 32; i++) {
+                    const x = -1 + (2 * i) / 32;
+                    const z = 1.15 * (x * x + dScaled * dScaled) - 0.55;
+                    if (z <= 0.65) pts.push({ x, y: dScaled, z });
+                }
+                drawPolyline3D(ctx, pts, yaw, pitch, cx, cy, scale, '#059669', 3.2);
+            }
+        }
+
+        function attachOrbitControl(canvasId, isMain) {
+            const canvas = document.getElementById(canvasId);
+            let dragging = false, lastX = 0, lastY = 0;
+
+            canvas.addEventListener('pointerdown', (e) => {
+                dragging = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                canvas.setPointerCapture(e.pointerId);
+                if (isMain) state.autoRotate = false;
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+
+                if (isMain) {
+                    state.yaw += dx * 0.012;
+                    state.pitch = Math.max(-1.55, Math.min(1.55, state.pitch + dy * 0.012));
+                    state.targetYaw = state.yaw;
+                    state.targetPitch = state.pitch;
+                } else {
+                    state.sliceYaw += dx * 0.012;
+                    state.slicePitch = Math.max(-1.55, Math.min(1.55, state.slicePitch + dy * 0.012));
+                }
+            });
+
+            canvas.addEventListener('pointerup', (e) => {
+                dragging = false;
+                canvas.releasePointerCapture(e.pointerId);
+            });
+        }
+
+        function animateLoop() {
+            if (state.tab === 1) {
+                if (state.autoRotate) {
+                    state.yaw += 0.012;
+                    state.targetYaw = state.yaw;
+                } else {
+                    state.yaw += (state.targetYaw - state.yaw) * 0.14;
+                    state.pitch += (state.targetPitch - state.pitch) * 0.14;
+                }
+                renderMain3D();
+            } else if (state.tab === 2) {
+                renderSlice3D();
+            }
+            requestAnimationFrame(animateLoop);
+        }
+
+        window.addEventListener('resize', () => {
+            if (state.tab === 1) renderMain3D();
+            else if (state.tab === 2) renderSlice3D();
+        });
+
+        window.onload = function () {
+            attachOrbitControl('canvas-3d-main', true);
+            attachOrbitControl('canvas-3d-slice', false);
+            updateSliceLabels();
+            renderUI();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>

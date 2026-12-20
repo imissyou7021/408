@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>考研408 操作系统：进程三态（运行/就绪/阻塞）与五态转换交互动画</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.48;
+      padding: 14px 12px 44px;
+    }
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-size: 18px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.3;
+    }
+    .mode-switch {
+      appearance: none;
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* 置顶秒杀口诀 */
+    .rule-card {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-left: 4px solid #2563eb;
+      border-radius: 11px;
+      padding: 9px 11px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+    }
+    .rule-title {
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+    .rule-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .r-tag {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .r-tag b {
+      color: #dc2626;
+    }
+
+    /* SVG 动画舞台 */
+    .stage-card {
+      background: #fafafa;
+      border: 1px solid #e2e8f0;
+      border-radius: 13px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .svg-box {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 9px;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -20; }
+    }
+    .active-edge {
+      stroke-dasharray: 6 4;
+      animation: dashFlow 0.6s linear infinite;
+    }
+    @keyframes shakeEdge {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .shake {
+      animation: shakeEdge 0.35s ease-in-out 2;
+    }
+
+    /* 硬件队列条 */
+    .hw-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 9px;
+    }
+    .hw-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 7px;
+      text-align: center;
+    }
+    .hw-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+    }
+    .hw-val {
+      font-size: 11.5px;
+      font-weight: 800;
+      margin-top: 2px;
+      color: #0f172a;
+    }
+
+    /* 解说框 */
+    .exp-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #16a34a;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.8px;
+      color: #1e293b;
+      margin-bottom: 9px;
+    }
+    .exp-box.warn {
+      border-left-color: #d97706;
+      background: #fffbeb;
+    }
+    .exp-box.err {
+      border-left-color: #dc2626;
+      background: #fef2f2;
+      color: #7f1d1d;
+    }
+
+    /* 触发按钮网格 */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .act-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 8px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .act-btn:active { transform: scale(0.97); }
+    .act-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .act-btn.illegal {
+      border-color: #fecaca;
+      background: #fff5f5;
+      color: #991b1b;
+    }
+    .act-btn.illegal.active {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #dc2626;
+    }
+    .act-btn small {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 500;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    /* 408 真题自测 */
+    .quiz-card {
+      background: #fafafa;
+      border: 1px solid #e2e8f0;
+      border-radius: 13px;
+      padding: 11px;
+    }
+    .quiz-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .q-item {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 9px;
+      margin-bottom: 8px;
+    }
+    .q-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .q-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .opt-btn {
+      appearance: none;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .opt-btn.ok { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    .opt-btn.no { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .q-exp {
+      display: none;
+      margin-top: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      border-left: 3px solid #2563eb;
+      font-size: 11.5px;
+      color: #334155;
+    }
+    .q-exp.show { display: block; }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <span class="badge">考研 408 操作系统 · 手机速看版</span>
+        <h1>进程三态（运行 / 就绪 / 阻塞）转换动画</h1>
+      </div>
+      <button id="modeBtn" class="mode-switch" onclick="toggleFiveState()">切换五态模型</button>
+    </header>
+
+    <!-- 置顶秒杀口诀 -->
+    <div class="rule-card">
+      <div class="rule-title">⚡ 1 秒秒杀口诀（点击下方按钮看动画）</div>
+      <div class="rule-tags">
+        <span class="r-tag">1. <b>主动</b>变阻塞（运行→阻塞）</span>
+        <span class="r-tag">2. <b>被动</b>回就绪（阻塞→就绪）</span>
+        <span class="r-tag">3. 只有<b>就绪 ↔ 运行</b>可双向互转</span>
+      </div>
+    </div>
+
+    <!-- 动画舞台 -->
+    <section class="stage-card">
+      <div class="svg-box">
+        <svg id="fsmSvg" viewBox="0 0 460 250">
+          <defs>
+            <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+            </marker>
+            <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#16a34a" />
+            </marker>
+            <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706" />
+            </marker>
+            <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+            </marker>
+            <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#dc2626" />
+            </marker>
+          </defs>
+
+          <!-- 五态扩展节点（默认隐藏） -->
+          <g id="fiveGroup" style="display:none;">
+            <!-- 创建态 -> 就绪态 -->
+            <rect x="6" y="12" width="64" height="34" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" />
+            <text x="38" y="33" font-size="11" font-weight="800" text-anchor="middle" fill="#334155">⚪ 创建态</text>
+            <line x1="70" y1="29" x2="104" y2="44" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr-gray)" />
+            <text x="84" y="25" font-size="9.5" font-weight="700" text-anchor="middle" fill="#64748b">初始化完</text>
+
+            <!-- 运行态 -> 终止态 -->
+            <rect x="390" y="12" width="64" height="34" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" />
+            <text x="422" y="33" font-size="11" font-weight="800" text-anchor="middle" fill="#334155">⚫ 终止态</text>
+            <line x1="354" y1="44" x2="388" y2="29" stroke="#64748b" stroke-width="1.6" marker-end="url(#arr-gray)" />
+            <text x="376" y="25" font-size="9.5" font-weight="700" text-anchor="middle" fill="#64748b">结束撤销</text>
+          </g>
+
+          <!-- ① 就绪态 -> 运行态（上方弧线） -->
+          <path id="edge-r2run" d="M 185 45 Q 230 20 273 45" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arr-gray)" />
+          <text id="lbl-r2run" x="230" y="23" font-size="10.5" font-weight="800" text-anchor="middle" fill="#475569">① 调度选中（分 CPU）</text>
+
+          <!-- ② 运行态 -> 就绪态（下方弧线） -->
+          <path id="edge-run2r" d="M 275 73 Q 230 98 187 73" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arr-gray)" />
+          <text id="lbl-run2r" x="230" y="102" font-size="10.5" font-weight="800" text-anchor="middle" fill="#475569">② 时间片完 / 被抢占</text>
+
+          <!-- ③ 运行态 -> 阻塞态（右侧斜线向下） -->
+          <path id="edge-run2b" d="M 312 86 L 265 174" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arr-gray)" />
+          <text id="lbl-run2b" x="348" y="136" font-size="10.5" font-weight="800" text-anchor="middle" fill="#475569">③ 主动等 I/O 或资源</text>
+
+          <!-- ④ 阻塞态 -> 就绪态（左侧斜线向上） -->
+          <path id="edge-b2r" d="M 195 176 L 148 88" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arr-gray)" />
+          <text id="lbl-b2r" x="112" y="136" font-size="10.5" font-weight="800" text-anchor="middle" fill="#475569">④ I/O 完成（回队排队）</text>
+
+          <!-- 非法虚线（默认隐藏，点击排雷按钮显现） -->
+          <g id="illegalEdge" style="display:none;">
+            <path d="M 235 174 L 292 88" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="4 3" marker-end="url(#arr-red)" />
+            <rect x="195" y="118" width="130" height="22" rx="5" fill="#fee2e2" stroke="#dc2626" />
+            <text id="illegalText" x="260" y="133" font-size="10.5" font-weight="800" text-anchor="middle" fill="#991b1b">❌ 严禁直接跳运行态！</text>
+          </g>
+
+          <!-- 节点：就绪态 -->
+          <g id="node-ready">
+            <rect x="106" y="36" width="80" height="48" rx="12" fill="#fefce8" stroke="#eab308" stroke-width="2.2" />
+            <text x="146" y="57" font-size="13" font-weight="800" text-anchor="middle" fill="#854d0e">🟡 就绪态</text>
+            <text x="146" y="73" font-size="10" font-weight="700" text-anchor="middle" fill="#a16207">万事俱备等CPU</text>
+          </g>
+
+          <!-- 节点：运行态 -->
+          <g id="node-run">
+            <rect x="274" y="36" width="80" height="48" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.2" />
+            <text x="314" y="57" font-size="13" font-weight="800" text-anchor="middle" fill="#14532d">🟢 运行态</text>
+            <text x="314" y="73" font-size="10" font-weight="700" text-anchor="middle" fill="#15803d">正占CPU跑指令</text>
+          </g>
+
+          <!-- 节点：阻塞态 -->
+          <g id="node-block">
+            <rect x="186" y="176" width="88" height="48" rx="12" fill="#fef2f2" stroke="#dc2626" stroke-width="2.2" />
+            <text x="230" y="197" font-size="13" font-weight="800" text-anchor="middle" fill="#991b1b">🔴 阻塞态</text>
+            <text x="230" y="213" font-size="10" font-weight="700" text-anchor="middle" fill="#b91c1c">等慢速I/O睡觉</text>
+          </g>
+
+          <!-- 进程 A 动态圆球 -->
+          <g id="procPuck" transform="translate(146, 24)">
+            <rect x="-32" y="-12" width="64" height="20" rx="10" fill="#0f172a" />
+            <text x="0" y="2" font-size="10.5" font-weight="800" text-anchor="middle" fill="#ffffff">● 进程 A</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- 队列状态条 -->
+      <div class="hw-strip">
+        <div class="hw-box">
+          <div class="hw-lbl">🖥️ 单核 CPU</div>
+          <div id="hwCpu" class="hw-val">进程 B 运行中</div>
+        </div>
+        <div class="hw-box">
+          <div class="hw-lbl">📋 就绪队列</div>
+          <div id="hwReady" class="hw-val" style="color:#b45309;">进程 A（排队）</div>
+        </div>
+        <div class="hw-box">
+          <div class="hw-lbl">💤 阻塞队列</div>
+          <div id="hwBlock" class="hw-val" style="color:#94a3b8;">（空）</div>
+        </div>
+      </div>
+
+      <div id="expBox" class="exp-box">
+        <strong>初始位置（就绪态）：</strong>进程 A 已拿到内存等全部资源，躺在<strong>就绪队列</strong>里等 CPU 调度。点击下方 6 个按钮观看转换动画：
+      </div>
+
+      <div class="btn-grid">
+        <button class="act-btn active" onclick="trigger('r2run', this)">
+          ① 就绪态 ➔ 运行态
+          <small>被动 · 调度程序分配 CPU</small>
+        </button>
+        <button class="act-btn" onclick="trigger('run2r', this)">
+          ② 运行态 ➔ 就绪态
+          <small>被动 · 时间片用完 / 被抢占</small>
+        </button>
+        <button class="act-btn" onclick="trigger('run2b', this)">
+          ③ 运行态 ➔ 阻塞态
+          <small>主动 · 发起读盘 I/O 或等资源</small>
+        </button>
+        <button class="act-btn" onclick="trigger('b2r', this)">
+          ④ 阻塞态 ➔ 就绪态
+          <small>被动 · I/O 完成（⚠️ 回队排队）</small>
+        </button>
+        <button class="act-btn illegal" onclick="trigger('bad_b2run', this)">
+          ❌ 测坑：阻塞 ➔ 运行？
+          <small>为什么不能直接跳回运行态？</small>
+        </button>
+        <button class="act-btn illegal" onclick="trigger('bad_r2b', this)">
+          ❌ 测坑：就绪 ➔ 阻塞？
+          <small>为什么就绪态不会直接变阻塞？</small>
+        </button>
+      </div>
+    </section>
+
+    <!-- 408 真题秒杀 -->
+    <section class="quiz-card">
+      <div class="quiz-head">
+        <span>🎯 408 真题秒杀自测（4 题）</span>
+        <span id="scoreSpan" style="color:#2563eb;">得分：0 / 4</span>
+      </div>
+      <div id="quizList"></div>
+    </section>
+  </div>
+
+  <script>
+    let isFive = false;
+
+    function toggleFiveState() {
+      isFive = !isFive;
+      document.getElementById('fiveGroup').style.display = isFive ? 'block' : 'none';
+      document.getElementById('modeBtn').textContent = isFive ? '切回三态模型' : '切换五态模型';
+    }
+
+    function resetEdges() {
+      const edges = ['r2run', 'run2r', 'run2b', 'b2r'];
+      edges.forEach(id => {
+        const e = document.getElementById('edge-' + id);
+        const l = document.getElementById('lbl-' + id);
+        e.setAttribute('stroke', '#94a3b8');
+        e.setAttribute('stroke-width', '2.2');
+        e.setAttribute('marker-end', 'url(#arr-gray)');
+        e.classList.remove('active-edge');
+        l.setAttribute('fill', '#475569');
+      });
+      const ill = document.getElementById('illegalEdge');
+      ill.style.display = 'none';
+      ill.classList.remove('shake');
+    }
+
+    function trigger(type, btn) {
+      document.querySelectorAll('.act-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      resetEdges();
+
+      const puck = document.getElementById('procPuck');
+      const exp = document.getElementById('expBox');
+      const hwCpu = document.getElementById('hwCpu');
+      const hwReady = document.getElementById('hwReady');
+      const hwBlock = document.getElementById('hwBlock');
+
+      if (type === 'r2run') {
+        const e = document.getElementById('edge-r2run');
+        const l = document.getElementById('lbl-r2run');
+        e.setAttribute('stroke', '#16a34a');
+        e.setAttribute('stroke-width', '3');
+        e.setAttribute('marker-end', 'url(#arr-green)');
+        e.classList.add('active-edge');
+        l.setAttribute('fill', '#15803d');
+
+        puck.setAttribute('transform', 'translate(314, 24)');
+        hwCpu.innerHTML = '<span style="color:#15803d;">🟢 进程 A 运行中</span>';
+        hwReady.innerHTML = '<span style="color:#94a3b8;">（空）</span>';
+        hwBlock.innerHTML = '<span style="color:#94a3b8;">（空）</span>';
+
+        exp.className = 'exp-box';
+        exp.innerHTML = '<strong>① 就绪态 ➔ 运行态（被动）：</strong>进程调度程序从就绪队列选中进程 A，分配 CPU 时间片，进程 A 上台执行指令。';
+      } else if (type === 'run2r') {
+        const e = document.getElementById('edge-run2r');
+        const l = document.getElementById('lbl-run2r');
+        e.setAttribute('stroke', '#d97706');
+        e.setAttribute('stroke-width', '3');
+        e.setAttribute('marker-end', 'url(#arr-amber)');
+        e.classList.add('active-edge');
+        l.setAttribute('fill', '#b45309');
+
+        puck.setAttribute('transform', 'translate(146, 24)');
+        hwCpu.innerHTML = '进程 B 抢占/接管';
+        hwReady.innerHTML = '<span style="color:#b45309;">🟡 进程 A（回队）</span>';
+        hwBlock.innerHTML = '<span style="color:#94a3b8;">（空）</span>';
+
+        exp.className = 'exp-box warn';
+        exp.innerHTML = '<strong>② 运行态 ➔ 就绪态（被动）：</strong>时间片用完（时钟中断），或来了更高优先级的进程 B 抢占 CPU，进程 A 被迫下台回就绪队列。';
+      } else if (type === 'run2b') {
+        const e = document.getElementById('edge-run2b');
+        const l = document.getElementById('lbl-run2b');
+        e.setAttribute('stroke', '#dc2626');
+        e.setAttribute('stroke-width', '3');
+        e.setAttribute('marker-end', 'url(#arr-red)');
+        e.classList.add('active-edge');
+        l.setAttribute('fill', '#dc2626');
+
+        puck.setAttribute('transform', 'translate(230, 236)');
+        hwCpu.innerHTML = '进程 B 运行中';
+        hwReady.innerHTML = '<span style="color:#94a3b8;">（空）</span>';
+        hwBlock.innerHTML = '<span style="color:#dc2626;">🔴 进程 A（等I/O）</span>';
+
+        exp.className = 'exp-box err';
+        exp.innerHTML = '<strong>③ 运行态 ➔ 阻塞态（主动）：</strong>进程 A 在运行中主动调用 <code>read()</code> 读磁盘或请求信号量失败，<strong>主动放弃 CPU</strong> 进入阻塞队列等待。';
+      } else if (type === 'b2r') {
+        const e = document.getElementById('edge-b2r');
+        const l = document.getElementById('lbl-b2r');
+        e.setAttribute('stroke', '#2563eb');
+        e.setAttribute('stroke-width', '3');
+        e.setAttribute('marker-end', 'url(#arr-blue)');
+        e.classList.add('active-edge');
+        l.setAttribute('fill', '#1d4ed8');
+
+        puck.setAttribute('transform', 'translate(146, 24)');
+        hwCpu.innerHTML = '进程 B 仍占着 CPU';
+        hwReady.innerHTML = '<span style="color:#1d4ed8;">🟡 进程 A（唤醒入队）</span>';
+        hwBlock.innerHTML = '<span style="color:#94a3b8;">（空）</span>';
+
+        exp.className = 'exp-box';
+        exp.innerHTML = '<strong>④ 阻塞态 ➔ 就绪态（被动 · 高频考点）：</strong>磁盘读完触发 I/O 中断，OS 把进程 A 唤醒并放入<strong>就绪队列排队</strong>（注意：CPU 可能正忙，不能直接变运行态！）。';
+      } else if (type === 'bad_b2run') {
+        const ill = document.getElementById('illegalEdge');
+        ill.style.display = 'block';
+        ill.classList.add('shake');
+        document.getElementById('illegalText').textContent = '❌ 严禁阻塞直接跳运行！';
+        puck.setAttribute('transform', 'translate(230, 236)');
+
+        exp.className = 'exp-box err';
+        exp.innerHTML = '<strong>❌ 为什么【阻塞态 ↛ 运行态】是非法的？</strong><br />1. 事件没完成时，给它 CPU 也跑不了；<br />2. 事件刚完成时，CPU 往往正被别的进程占用，必须先回<strong>就绪态</strong>排队等调度！';
+      } else if (type === 'bad_r2b') {
+        puck.setAttribute('transform', 'translate(146, 24)');
+        exp.className = 'exp-box err';
+        exp.innerHTML = '<strong>❌ 为什么【就绪态 ↛ 阻塞态】是非法的？</strong><br />就绪态进程根本<strong>没拿到 CPU</strong>，连一行代码都没执行，不可能主动发出读磁盘 I/O 或申请资源的请求！';
+      }
+    }
+
+    const QUIZZES = [
+      {
+        q: '1.【408 经典原题】系统进程所请求的一次 I/O 操作完成后，将使进程状态从（ ）。',
+        opts: ['A. 运行态变为就绪态', 'B. 运行态变为阻塞态', 'C. 就绪态变为运行态', 'D. 阻塞态变为就绪态'],
+        ans: 3,
+        exp: '选 D！等待的 I/O 事件完成，进程被唤醒，从阻塞态进入就绪态重新排队等 CPU。'
+      },
+      {
+        q: '2.【双向转化考点】在进程的三态模型中，一个进程的基本状态可以从其他两种基本状态转变过去，这个状态一定是（ ）。',
+        opts: ['A. 运行态', 'B. 阻塞态', 'C. 就绪态', 'D. 终止态'],
+        ans: 2,
+        exp: '选 C！就绪态既可以由“运行态（时间片完）”转过来，也可以由“阻塞态（I/O 完成）”转过来，入度为 2。'
+      },
+      {
+        q: '3.【主动与被动】导致进程从“运行态”变为“阻塞态”的原因是（ ）。',
+        opts: ['A. 时间片用完', 'B. 进程主动请求 I/O 操作或等待某事件发生', 'C. 更高优先级进程到达', 'D. 进程执行完毕'],
+        ans: 1,
+        exp: '选 B！只有进程自己主动等待资源/I/O 才会进入阻塞态；A 和 C 都是回到就绪态。'
+      },
+      {
+        q: '4.【非法路径排雷】下列进程状态转换中，绝对不可能发生的是（ ）。',
+        opts: ['A. 运行态 → 就绪态', 'B. 阻塞态 → 就绪态', 'C. 阻塞态 → 运行态', 'D. 运行态 → 阻塞态'],
+        ans: 2,
+        exp: '选 C！阻塞态唤醒后只能先进入就绪态排队，绝不能直接跳到运行态。'
+      }
+    ];
+
+    let doneSet = new Set();
+    let rightCnt = 0;
+
+    function renderQuiz() {
+      document.getElementById('quizList').innerHTML = QUIZZES.map((item, i) => `
+        <div class="q-item">
+          <div class="q-title">${item.q}</div>
+          <div class="q-opts">
+            ${item.opts.map((o, j) => `<button class="opt-btn" id="q${i}_${j}" onclick="ansQ(${i},${j})">${o}</button>`).join('')}
+          </div>
+          <div class="q-exp" id="e${i}">${item.exp}</div>
+        </div>
+      `).join('');
+    }
+
+    function ansQ(i, j) {
+      if (doneSet.has(i)) return;
+      doneSet.add(i);
+      const item = QUIZZES[i];
+      item.opts.forEach((_, k) => {
+        const b = document.getElementById(`q${i}_${k}`);
+        b.disabled = true;
+        if (k === item.ans) b.classList.add('ok');
+        else if (k === j) b.classList.add('no');
+      });
+      if (j === item.ans) rightCnt++;
+      document.getElementById('scoreSpan').textContent = `得分：${rightCnt} / ${QUIZZES.length}`;
+      document.getElementById(`e${i}`).classList.add('show');
+    }
+
+    renderQuiz();
+  </script>
+</body>
+</html>

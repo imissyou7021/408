@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>考研数学一专属：向量空间、解空间与过渡矩阵全图解</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #ffffff; color: #0f172a; display: flex; justify-content: center; min-height: 100vh;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .app {
+    width: 100%; max-width: 480px; min-height: 100vh; background: #ffffff;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 10px 14px 14px; gap: 8px;
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .title-bar { width: 6px; height: 16px; border-radius: 99px; background: #2563eb; flex-shrink: 0; }
+  h1 { font-size: 13.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #f1f5f9; padding: 4px; border-radius: 99px; border: 1px solid #e2e8f0; }
+  .tab-btn { border: none; background: transparent; padding: 6px 2px; border-radius: 99px; font-size: 10px; font-weight: 800; color: #475569; cursor: pointer; }
+  .tab-btn.active { background: #ffffff; color: #2563eb; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+  .view-section { display: none; flex-direction: column; gap: 7px; flex: 1; justify-content: space-between; }
+  .view-section.active { display: flex; }
+  .card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 10px; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .sub-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; background: #f1f5f9; padding: 4px; border-radius: 12px; border: 1px solid #e2e8f0; }
+  .sub-btn { border: none; background: transparent; padding: 6px 4px; border-radius: 9px; font-size: 10px; font-weight: 900; color: #475569; cursor: pointer; }
+  .sub-btn.active { background: #ffffff; color: #2563eb; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+  .action-btn { border: 1px solid #2563eb; background: #2563eb; color: #ffffff; font-size: 10px; font-weight: 800; padding: 5px 10px; border-radius: 99px; cursor: pointer; }
+  .one-liner { background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 11px; padding: 7px 9px; font-size: 10.5px; font-weight: 900; color: #92400e; text-align: center; }
+  .explain-box { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 8px 10px; margin-bottom: 7px; }
+  .explain-title { font-size: 11.5px; font-weight: 900; color: #1d4ed8; margin-bottom: 2px; }
+  .explain-desc { font-size: 11px; font-weight: 700; color: #334155; line-height: 1.38; }
+  .nav-grid { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
+  .nav-btn { border: 1px solid #e2e8f0; background: #f1f5f9; color: #334155; font-size: 12px; font-weight: 800; padding: 10px 6px; border-radius: 12px; cursor: pointer; }
+  .nav-btn.next { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+  .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
+  .q-opt { border: 1.5px solid #cbd5e1; background: #ffffff; color: #0f172a; font-size: 9.5px; font-weight: 800; padding: 6px; border-radius: 9px; text-align: center; cursor: pointer; }
+  .q-opt.correct { background: #059669; color: #ffffff; border-color: #059669; }
+  .q-opt.wrong { background: #e11d48; color: #ffffff; border-color: #e11d48; }
+  .q-opt.dim { background: #f1f5f9; color: #94a3b8; }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="header-top">
+      <div class="title-wrap">
+        <span class="title-bar"></span>
+        <h1>考研数一专属：向量空间、解空间与过渡矩阵</h1>
+      </div>
+      <span id="top-badge" class="badge mono">1 / 3</span>
+    </div>
+    <div class="tabs">
+      <button id="tab-1" class="tab-btn active" onclick="switchTab(1)">1. 向量与解空间</button>
+      <button id="tab-2" class="tab-btn" onclick="switchTab(2)">2. 基·坐标·过渡矩阵</button>
+      <button id="tab-3" class="tab-btn" onclick="switchTab(3)">3. 防坑清单与自测</button>
+    </div>
+  </header>
+
+  <section id="view-1" class="view-section active">
+    <div class="sub-pills">
+      <button id="t1-s0" class="sub-btn active" onclick="setT1Sub(0)">① 封闭性（地盘法则）</button>
+      <button id="t1-s1" class="sub-btn" onclick="setT1Sub(1)">② 齐次解空间 Ax=0</button>
+    </div>
+    <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+      <div class="row-between">
+        <span id="t1-title" style="font-size:11px; font-weight:900;">过原点直线 y=x 是空间；不过原点 x+y=2 不是</span>
+        <button id="t1-btn" class="action-btn" onclick="toggleT1()">对比非齐次(飞出)</button>
+      </div>
+      <div style="width:100%; height:180px;">
+        <svg id="svg-t1" viewBox="0 0 360 180" style="width:100%; height:100%; overflow:visible;"><g id="layer-t1"></g></svg>
+      </div>
+      <div id="t1-liner" class="one-liner">非齐次方程组 Ax=b (b≠0) 不含原点，不是解空间！</div>
+    </div>
+  </section>
+
+  <section id="view-2" class="view-section">
+    <div class="sub-pills">
+      <button id="t2-s0" class="sub-btn active" onclick="setT2Sub(0)">① 换尺子看坐标</button>
+      <button id="t2-s1" class="sub-btn" onclick="setT2Sub(1)">② 过渡矩阵防反</button>
+    </div>
+    <div id="t2-body" class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;"></div>
+  </section>
+
+  <section id="view-3" class="view-section">
+    <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:6px; font-size:10.5px;">
+      <div style="font-weight:900; color:#1d4ed8;">📌 考研数学一专属 4 条防坑清单</div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:7px 9px; line-height:1.5;">
+        <div>1. <strong>解空间维数</strong> = 基础解系向量个数 = <span class="mono" style="font-weight:800;">n - r(A)</span></div>
+        <div>2. <strong>基变换（旧基→新基）</strong>：<span class="mono" style="font-weight:800;">β = α P</span>（P 写右边）</div>
+        <div>3. <strong>坐标变换（旧坐标→新坐标）</strong>：<span class="mono" style="font-weight:800;">y = P⁻¹ x</span>（尺子变长、刻度变小）</div>
+        <div>4. <strong>数二/数三</strong>不考向量空间、基、坐标与过渡矩阵</div>
+      </div>
+    </div>
+    <div class="card" style="background:#fffbeb; border-color:#fde68a; padding:8px 10px;">
+      <div class="row-between" style="margin-bottom:4px;">
+        <span style="font-size:10px; font-weight:900; color:#92400e;">⚡ 自测 (<span id="q-num">1</span>/2)</span>
+        <button class="action-btn" style="background:#d97706; border-color:#d97706; padding:2px 8px;" onclick="nextQuiz()">下一题 ↻</button>
+      </div>
+      <div id="q-text" style="font-size:10.5px; font-weight:900;"></div>
+      <div id="q-opts" class="quiz-opts"></div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="explain-box">
+      <div id="explain-title" class="explain-title">① 向量空间核心：加法与数乘关在门里</div>
+      <div id="explain-desc" class="explain-desc">点右上角按钮看“两个解相加飞出非齐次直线”的反例。</div>
+    </div>
+    <div class="nav-grid">
+      <button class="nav-btn" onclick="resetApp()">重置</button>
+      <button id="btn-prev" class="nav-btn" onclick="prevTab()">上一步</button>
+      <button id="btn-next" class="nav-btn next" onclick="nextTab()">下一步：基与过渡矩阵 →</button>
+    </div>
+  </footer>
+</div>
+<script>
+const QUIZ = [
+  { q: '1. 已知 β = α P，旧坐标为 x，新坐标为 y，则 y 等于？', opts: ['A. P x', 'B. P⁻¹ x', 'C. Pᵀ x', 'D. (P⁻¹)ᵀ x'], ans: 1, tip: 'α x = β y = α P y ⇒ x = P y ⇒ y = P⁻¹ x。' },
+  { q: '2. 齐次方程组 Ax=0 未知数 n=4，r(A)=1，解空间维数是？', opts: ['A. 1', 'B. 2', 'C. 3', 'D. 4'], ans: 2, tip: '解空间维数 = n - r(A) = 4 - 1 = 3。' }
+];
+const state = { tab: 1, t1Sub: 0, showNonHom: false, t2Sub: 0, skewedBasis: false, qIdx: 0, qPicked: -1 };
+function switchTab(t) { state.tab = t; render(); }
+function setT1Sub(s) { state.t1Sub = s; renderTab1(); }
+function toggleT1() { state.showNonHom = !state.showNonHom; renderTab1(); }
+function setT2Sub(s) { state.t2Sub = s; renderTab2(); }
+function nextQuiz() { state.qIdx = (state.qIdx + 1) % QUIZ.length; state.qPicked = -1; renderTab3(); }
+function pickQuiz(i) { state.qPicked = i; renderTab3(); }
+function resetApp() { state.tab = 1; state.t1Sub = 0; state.showNonHom = false; state.t2Sub = 0; state.skewedBasis = false; state.qIdx = 0; state.qPicked = -1; render(); }
+function prevTab() { if (state.tab > 1) { state.tab--; render(); } }
+function nextTab() { if (state.tab < 3) { state.tab++; render(); } }
+function render() {
+  [1,2,3].forEach(i => {
+    document.getElementById('tab-'+i).className = state.tab===i ? 'tab-btn active' : 'tab-btn';
+    document.getElementById('view-'+i).className = state.tab===i ? 'view-section active' : 'view-section';
+  });
+  document.getElementById('top-badge').textContent = state.tab + ' / 3';
+  document.getElementById('btn-prev').disabled = state.tab === 1;
+  const bn = document.getElementById('btn-next');
+  bn.disabled = state.tab === 3;
+  bn.textContent = state.tab === 3 ? '全通关 ✓' : (state.tab === 1 ? '下一步：基与过渡矩阵 →' : '下一步：防坑与自测 →');
+  if (state.tab === 1) renderTab1(); else if (state.tab === 2) renderTab2(); else renderTab3();
+}
+function renderTab1() {
+  document.getElementById('t1-s0').className = state.t1Sub===0 ? 'sub-btn active' : 'sub-btn';
+  document.getElementById('t1-s1').className = state.t1Sub===1 ? 'sub-btn active' : 'sub-btn';
+  const layer = document.getElementById('layer-t1');
+  const title = document.getElementById('t1-title');
+  const btn = document.getElementById('t1-btn');
+  const liner = document.getElementById('t1-liner');
+  let svg = '<line x1="30" y1="90" x2="330" y2="90" stroke="#cbd5e1" /><line x1="180" y1="15" x2="180" y2="165" stroke="#cbd5e1" />';
+  if (state.t1Sub === 0) {
+    btn.style.display = 'inline-block';
+    if (!state.showNonHom) {
+      title.textContent = '过原点直线 y=x：任意相加/数乘都在直线上';
+      btn.textContent = '对比非齐次(飞出)';
+      svg += '<line x1="70" y1="150" x2="290" y2="30" stroke="#2563eb" stroke-width="3" />';
+      svg += '<circle cx="180" cy="90" r="5" fill="#0f172a" /><text x="192" y="102" font-size="10" font-weight="900">原点(0,0)</text>';
+      liner.textContent = '满足封闭性（含原点），是合法向量空间！';
+    } else {
+      title.textContent = '非齐次直线 x+y=2：不过原点，相加直接飞出！';
+      btn.textContent = '↺ 回到 y=x';
+      svg += '<line x1="80" y1="30" x2="280" y2="150" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="5 4" />';
+      svg += '<circle cx="180" cy="90" r="4" fill="#64748b" /><text x="192" y="84" font-size="9.5" fill="#64748b">原点不在直线上</text>';
+      liner.textContent = '非齐次方程组 Ax=b (b≠0) 不是解空间！';
+    }
+  } else {
+    btn.style.display = 'none';
+    title.textContent = '齐次解空间 Ax=0：维数 = n - r(A)';
+    svg += '<polygon points="70,130 230,130 290,50 130,50" fill="#dbeafe" fill-opacity="0.65" stroke="#2563eb" stroke-width="2" />';
+    svg += '<text x="180" y="94" text-anchor="middle" font-size="12" font-weight="900" fill="#1d4ed8">解空间（基 = 基础解系）</text>';
+    liner.textContent = '解空间的维数就是自由变量个数 n - r(A)！';
+  }
+  layer.innerHTML = svg;
+}
+function renderTab2() {
+  document.getElementById('t2-s0').className = state.t2Sub===0 ? 'sub-btn active' : 'sub-btn';
+  document.getElementById('t2-s1').className = state.t2Sub===1 ? 'sub-btn active' : 'sub-btn';
+  const body = document.getElementById('t2-body');
+  if (state.t2Sub === 0) {
+    const sk = state.skewedBasis;
+    body.innerHTML = `
+      <div class="row-between">
+        <span style="font-size:11px;font-weight:900;">向量 ξ 物理位置不变，换尺子坐标就变</span>
+        <button class="action-btn" onclick="state.skewedBasis=!state.skewedBasis;renderTab2()">${sk ? '↺ 标准直角基' : '换成歪斜新基 →'}</button>
+      </div>
+      <div style="background:#f8fafc;border:1.5px solid #2563eb;border-radius:12px;padding:14px;text-align:center;margin:10px 0;" class="mono">
+        <div style="font-size:11px;color:#64748b;">${sk ? '新基 β₁=(2,1)ᵀ, β₂=(1,2)ᵀ' : '标准基 e₁=(1,0)ᵀ, e₂=(0,1)ᵀ'}</div>
+        <div style="font-size:20px;font-weight:900;color:#2563eb;margin-top:6px;">坐标 = ${sk ? '(1, 1)ᵀ' : '(3, 3)ᵀ'}</div>
+      </div>
+      <div class="one-liner">同一根向量，尺子变了，坐标数字跟着变！</div>
+    `;
+  } else {
+    body.innerHTML = `
+      <div style="font-size:11px;font-weight:900;">过渡矩阵公式防反推导（10 秒不记混）</div>
+      <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:12px;padding:12px;line-height:1.7;font-size:11px;" class="mono">
+        <div>1. 基变换：<strong>β = α P</strong>（P 写在右边）</div>
+        <div>2. 同一向量：<strong>α x = β y = α P y</strong></div>
+        <div>3. 坐标变换：<strong>x = P y</strong> ⇔ <strong>y = P⁻¹ x</strong></div>
+      </div>
+      <div class="one-liner">基乘 P，坐标乘 P⁻¹（尺子变长，刻度变小）！</div>
+    `;
+  }
+}
+function renderTab3() {
+  const q = QUIZ[state.qIdx];
+  document.getElementById('q-num').textContent = state.qIdx + 1;
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('q-opts').innerHTML = q.opts.map((o, i) => {
+    let cls = 'q-opt';
+    if (state.qPicked !== -1) {
+      if (i === q.ans) cls += ' correct';
+      else if (i === state.qPicked) cls += ' wrong';
+      else cls += ' dim';
+    }
+    return `<button class="${cls}" onclick="pickQuiz(${i})">${o}</button>`;
+  }).join('');
+  if (state.qPicked !== -1) {
+    document.getElementById('explain-title').textContent = state.qPicked === q.ans ? '✅ 答对了！' : '❌ 解析：';
+    document.getElementById('explain-desc').textContent = q.tip;
+  }
+}
+window.onload = render;
+</script>
+</body>
+</html>

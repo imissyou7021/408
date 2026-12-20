@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>阻塞 / 非阻塞 / 异步 I/O 大白话动画（含现实应用案例）</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --card: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --block: #ef4444;
+    --block-bg: #fef2f2;
+    --nonblock: #0284c7;
+    --nonblock-bg: #f0f9ff;
+    --async: #7c3aed;
+    --async-bg: #f5f3ff;
+    --green: #16a34a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 12px 12px 84px;
+    max-width: 520px;
+    margin: 0 auto;
+    line-height: 1.5;
+  }
+  header {
+    text-align: center;
+    padding: 6px 0 12px;
+  }
+  header h1 {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+  }
+  header p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    background: #f1f5f9;
+    padding: 5px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    padding: 8px 4px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tab.active[data-mode="block"] { background: #fff; color: var(--block); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .tab.active[data-mode="nonblock"] { background: #fff; color: var(--nonblock); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .tab.active[data-mode="async"] { background: #fff; color: var(--async); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .tab.active[data-mode="table"] { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+  .stage-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .step-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 99px;
+    margin-bottom: 8px;
+  }
+  .mode-block .step-badge { background: var(--block-bg); color: var(--block); }
+  .mode-nonblock .step-badge { background: var(--nonblock-bg); color: var(--nonblock); }
+  .mode-async .step-badge { background: var(--async-bg); color: var(--async); }
+
+  svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .explain-box {
+    margin-top: 10px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .explain-title {
+    font-size: 15px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .explain-row {
+    font-size: 13.5px;
+    margin-bottom: 6px;
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .explain-row:last-child { margin-bottom: 0; }
+  .tag {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    margin-top: 2px;
+  }
+  .tag-pc { background: #e2e8f0; color: #334155; }
+  .tag-tea { background: #fef3c7; color: #b45309; }
+
+  .real-world-box {
+    margin-top: 10px;
+    background: #ffffff;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .rw-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 4px;
+  }
+  .rw-desc {
+    font-size: 12.5px;
+    color: #334155;
+  }
+
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .summary-table th, .summary-table td {
+    padding: 9px 7px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  .summary-table th {
+    background: #f1f5f9;
+    font-weight: 800;
+    color: #334155;
+  }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(255,255,255,0.95);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    z-index: 10;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 10px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    flex: 1;
+    max-width: 160px;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary {
+    border: none;
+    color: #fff;
+  }
+  .mode-block .btn-primary { background: var(--block); }
+  .mode-nonblock .btn-primary { background: var(--nonblock); }
+  .mode-async .btn-primary { background: var(--async); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
+  }
+  .blink { animation: pulse 1.2s infinite; }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="mode-block">
+
+<header>
+  <h1>三种 I/O 方式大白话动画</h1>
+  <p>点击底部“下一步”，看你的程序怎么向硬盘要数据</p>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-mode="block" onclick="switchMode('block')">🐢 阻塞IO</button>
+  <button class="tab" data-mode="nonblock" onclick="switchMode('nonblock')">🐇 非阻塞IO</button>
+  <button class="tab" data-mode="async" onclick="switchMode('async')">🚀 异步IO</button>
+  <button class="tab" data-mode="table" onclick="switchMode('table')">📊 对比表</button>
+</div>
+
+<div id="anim-view" class="stage-card">
+  <div id="step-badge" class="step-badge">第 1 / 4 步</div>
+  <svg id="scene" viewBox="0 0 360 225"></svg>
+  <div class="explain-box">
+    <div id="exp-title" class="explain-title"></div>
+    <div class="explain-row"><span class="tag tag-pc">电脑里</span><span id="exp-pc"></span></div>
+    <div class="explain-row"><span class="tag tag-tea">买奶茶</span><span id="exp-tea"></span></div>
+  </div>
+  <div class="real-world-box">
+    <div class="rw-title">🏢 现实中谁在用？</div>
+    <div id="rw-desc" class="rw-desc"></div>
+  </div>
+</div>
+
+<div id="table-view" class="stage-card" style="display:none;">
+  <table class="summary-table">
+    <thead>
+      <tr>
+        <th style="width:18%">模式</th>
+        <th style="width:27%">准备阶段</th>
+        <th style="width:27%">拿数据阶段</th>
+        <th style="width:28%">现实应用例子</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong style="color:#ef4444">🐢 阻塞<br>I/O</strong></td>
+        <td><strong>原地死等</strong>，音乐卡住。</td>
+        <td>等拷贝完才恢复干活。</td>
+        <td>C语言 <code>scanf()</code>、日常读本地小文件（SSD极快，代码最简单）。</td>
+      </tr>
+      <tr>
+        <td><strong style="color:#0284c7">🐇 非阻塞<br>I/O</strong></td>
+        <td><strong>不死等</strong>，边干活边问“好了没？”。</td>
+        <td>问到好了，<strong>停下来自己搬数据</strong>（仍阻塞）。</td>
+        <td>微信/淘宝后台、Nginx、Redis（搭配 <code>epoll</code> 大管家扛高并发）。</td>
+      </tr>
+      <tr>
+        <td><strong style="color:#7c3aed">🚀 异步<br>I/O</strong></td>
+        <td><strong>完全不管</strong>，打声招呼就走。</td>
+        <td>系统把数据<strong>直接送进盒里再通知你</strong>（一步到位）。</td>
+        <td>Windows 高性能服务器（IOCP）、MySQL 等大型数据库（Linux <code>io_uring</code>）。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="bottom-bar" class="bottom-bar">
+  <button id="btn-prev" class="btn" onclick="prevStep()">上一步</button>
+  <button id="btn-next" class="btn btn-primary" onclick="nextStep()">下一步</button>
+  <button class="btn" style="flex:0.6;" onclick="resetStep()">重置</button>
+</div>
+
+<script>
+const REAL_WORLD = {
+  block: "<strong>日常普通程序与本地小文件：</strong>比如 C 语言的 <code>scanf()</code> 等键盘输入、<code>fread()</code> 读几 KB 的配置文件。因为现在固态硬盘（SSD）极快，人根本感觉不到卡顿，且等的时候程序会休眠不占 CPU，代码写起来最简单。",
+  nonblock: "<strong>互联网高并发服务器（主力军）：</strong>比如微信聊天后台、淘宝网站、Nginx、Redis。实际使用时会搭配“大管家”（Linux 的 <code>epoll</code>），不用程序自己傻问，而是让大管家盯着几万个连接，谁好了就喊程序去搬数据。",
+  async: "<strong>极致吞吐数据库 & Windows 服务端：</strong>比如 Windows 平台的大型网游服务端（使用 IOCP 机制），以及现代大型数据库 MySQL、PostgreSQL（使用 Linux 新一代 <code>io_uring</code> 机制），真正实现读写全程零打扰。"
+};
+
+const DATA = {
+  block: [
+    {
+      title: "1. 发出请求：我要读硬盘数据",
+      pc: "你的程序向操作系统伸手：“我要读文件，现在就要！”",
+      tea: "你走到奶茶店点单：“老板，来一杯珍珠奶茶！”",
+      music: 25, status: "正常干活", statusColor: "#16a34a", frozen: false,
+      disk: "收到请求", diskProgress: 10,
+      arrow: { dir: "right", text: "我要数据！", color: "#ef4444" }
+    },
+    {
+      title: "2. 准备阶段：程序彻底卡死干等",
+      pc: "硬盘正在慢吞吞找数据。你的程序被系统“冻结”，音乐直接卡住。",
+      tea: "店员在煮珍珠，你死死站在柜台前干瞪眼，手机都不玩，啥也不干。",
+      music: 25, status: "⛔ 卡住死等", statusColor: "#ef4444", frozen: true,
+      disk: "找数据中... 50%", diskProgress: 50,
+      arrow: { dir: "wait", text: "死等中...", color: "#ef4444" }
+    },
+    {
+      title: "3. 搬运阶段：继续等数据拷过来",
+      pc: "硬盘找好了，正在把数据往你的程序内存里复制，程序依然不能动。",
+      tea: "奶茶做好了，店员正在封口装袋，你还在柜台前傻站着等递给你。",
+      music: 25, status: "⛔ 等搬运中", statusColor: "#ef4444", frozen: true,
+      disk: "准备完毕 100%", diskProgress: 100,
+      arrow: { dir: "left", text: "搬运数据中...", color: "#ef4444" }
+    },
+    {
+      title: "4. 拿到数据：终于恢复干活！",
+      pc: "数据全部到手，程序解除冻结，卡住的音乐终于继续播放了。",
+      tea: "终于拿到奶茶离开柜台，你这才重新开始刷手机听歌。",
+      music: 60, status: "✅ 恢复干活", statusColor: "#16a34a", frozen: false,
+      disk: "空闲", diskProgress: 100,
+      arrow: { dir: "done", text: "数据已到手！", color: "#16a34a" }
+    }
+  ],
+  nonblock: [
+    {
+      title: "1. 发出请求：秒回“还没好”",
+      pc: "程序问：“有数据吗？” 系统立刻回答：“没有！” 不让程序卡住。",
+      tea: "你点完单问：“好了吗？” 店员秒回：“刚下单，还没好，你先忙！”",
+      music: 20, status: "正常干活", statusColor: "#16a34a", frozen: false,
+      disk: "开始找数据 15%", diskProgress: 15,
+      arrow: { dir: "both", text: "有吗？→ 还没好！", color: "#0284c7" }
+    },
+    {
+      title: "2. 准备阶段：边放音乐，边跑去问",
+      pc: "程序该干嘛干嘛（音乐流畅播放），每隔一会儿就主动问一句：“好了没？”",
+      tea: "你坐回座位刷剧听歌，但每隔 1 分钟就跑去柜台问一句：“我的好了没？”",
+      music: 55, status: "🎵 边玩边问", statusColor: "#0284c7", frozen: false,
+      disk: "找数据中... 65%", diskProgress: 65,
+      arrow: { dir: "both", text: "好了没？→ 还没！", color: "#0284c7" }
+    },
+    {
+      title: "3. 问到好了：停下来搬运数据（仍阻塞）",
+      pc: "又问了一次，正好准备好了！程序必须暂停放音乐，自己把数据复制过来。",
+      tea: "第 5 次跑去问时刚好做好了！你停下手机，在柜台接过奶茶并插上吸管。",
+      music: 80, status: "📥 搬运数据", statusColor: "#d97706", frozen: false,
+      disk: "准备完毕 100%", diskProgress: 100,
+      arrow: { dir: "left", text: "好了！搬运数据", color: "#d97706" }
+    },
+    {
+      title: "4. 全部完成：音乐几乎没耽误！",
+      pc: "数据到手，继续愉快运行。整个准备期一点没浪费。",
+      tea: "拿着奶茶继续刷剧，一集剧都快看完了，一点时间没白等。",
+      music: 100, status: "✅ 全部完成", statusColor: "#16a34a", frozen: false,
+      disk: "空闲", diskProgress: 100,
+      arrow: { dir: "done", text: "圆满完成！", color: "#16a34a" }
+    }
+  ],
+  async: [
+    {
+      title: "1. 一步到位下单：指定位置后直接走",
+      pc: "程序说：“帮我读数据，直接放进我这个盒子，弄好再喊我！”",
+      tea: "你点外卖/留桌号：“做好了直接放我桌上，发微信叫我就行！”",
+      music: 20, status: "潇洒离开", statusColor: "#7c3aed", frozen: false,
+      disk: "后台处理 15%", diskProgress: 15,
+      arrow: { dir: "right", text: "放盒子里再喊我", color: "#7c3aed" }
+    },
+    {
+      title: "2. 准备阶段：完全不问，全速干活",
+      pc: "程序一次都不去问！全心全意流畅放音乐，硬盘在后台默默找数据。",
+      tea: "你一次都不去柜台问！安心坐在座位上打游戏、听歌，完全零打扰。",
+      music: 65, status: "🎵 全速干活", statusColor: "#16a34a", frozen: false,
+      disk: "后台找数据 70%", diskProgress: 70,
+      arrow: { dir: "none", text: "互不打扰，各自忙碌", color: "#94a3b8" }
+    },
+    {
+      title: "3. 自动送货上门：后台帮你装进盒子里",
+      pc: "硬盘找好后，系统自动把数据搬进程序的盒子里，依然没打扰程序。",
+      tea: "奶茶做好封口后，店员亲自端过来放在你的桌子上。",
+      music: 90, status: "🎵 依然流畅", statusColor: "#16a34a", frozen: false,
+      disk: "自动搬运中 100%", diskProgress: 100,
+      arrow: { dir: "left", text: "自动送进盒子里", color: "#7c3aed" }
+    },
+    {
+      title: "4. 主动发通知：直接用现成数据！",
+      pc: "数据全放好了，系统发个通知：“搞定！” 程序直接拿现成的用，一步到位！",
+      tea: "微信叮咚一响：“奶茶已放桌！” 你直接低头吸一口，全程零操心！",
+      music: 100, status: "✅ 一步到位", statusColor: "#16a34a", frozen: false,
+      disk: "空闲", diskProgress: 100,
+      arrow: { dir: "done", text: "🔔 通知：全搞定了！", color: "#7c3aed" }
+    }
+  ]
+};
+
+let currentMode = "block";
+let currentStep = 0;
+
+function switchMode(mode) {
+  currentMode = mode;
+  currentStep = 0;
+  document.body.className = "mode-" + mode;
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.mode === mode);
+  });
+
+  const isTable = mode === "table";
+  document.getElementById("anim-view").style.display = isTable ? "none" : "block";
+  document.getElementById("bottom-bar").style.display = isTable ? "none" : "flex";
+  document.getElementById("table-view").style.display = isTable ? "block" : "none";
+
+  if (!isTable) render();
+}
+
+function nextStep() {
+  if (currentStep < 3) { currentStep++; render(); }
+}
+function prevStep() {
+  if (currentStep > 0) { currentStep--; render(); }
+}
+function resetStep() {
+  currentStep = 0; render();
+}
+
+function render() {
+  const s = DATA[currentMode][currentStep];
+  document.getElementById("step-badge").textContent = `第 ${currentStep + 1} / 4 步`;
+  document.getElementById("exp-title").textContent = s.title;
+  document.getElementById("exp-pc").textContent = s.pc;
+  document.getElementById("exp-tea").textContent = s.tea;
+  document.getElementById("rw-desc").innerHTML = REAL_WORLD[currentMode];
+
+  document.getElementById("btn-prev").disabled = currentStep === 0;
+  const nextBtn = document.getElementById("btn-next");
+  nextBtn.disabled = currentStep === 3;
+  nextBtn.textContent = currentStep === 3 ? "已完成" : "下一步 →";
+
+  const svg = document.getElementById("scene");
+  const musicColor = s.frozen ? "#94a3b8" : "#16a34a";
+  const boxBorder = s.frozen ? "#ef4444" : "#3b82f6";
+
+  let arrowSvg = "";
+  if (s.arrow.dir === "right") {
+    arrowSvg = `
+      <line x1="142" y1="95" x2="214" y2="95" stroke="${s.arrow.color}" stroke-width="3" stroke-linecap="round"/>
+      <polygon points="218,95 208,89 208,101" fill="${s.arrow.color}"/>
+    `;
+  } else if (s.arrow.dir === "left") {
+    arrowSvg = `
+      <line x1="218" y1="115" x2="146" y2="115" stroke="${s.arrow.color}" stroke-width="3" stroke-linecap="round"/>
+      <polygon points="142,115 152,109 152,121" fill="${s.arrow.color}"/>
+    `;
+  } else if (s.arrow.dir === "both") {
+    arrowSvg = `
+      <line x1="142" y1="92" x2="214" y2="92" stroke="${s.arrow.color}" stroke-width="2.5"/>
+      <polygon points="218,92 210,87 210,97" fill="${s.arrow.color}"/>
+      <line x1="218" y1="116" x2="146" y2="116" stroke="${s.arrow.color}" stroke-width="2.5" stroke-dasharray="4 3"/>
+      <polygon points="142,116 150,111 150,121" fill="${s.arrow.color}"/>
+    `;
+  } else if (s.arrow.dir === "wait") {
+    arrowSvg = `<text x="180" y="108" text-anchor="middle" font-size="22" class="blink">⏳</text>`;
+  } else if (s.arrow.dir === "done") {
+    arrowSvg = `<text x="180" y="108" text-anchor="middle" font-size="22">🎉</text>`;
+  } else {
+    arrowSvg = `<line x1="145" y1="105" x2="215" y2="105" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 4"/>`;
+  }
+
+  svg.innerHTML = `
+    <!-- 左侧：你的程序 -->
+    <rect x="12" y="20" width="126" height="185" rx="12" fill="#f8fafc" stroke="${boxBorder}" stroke-width="2"/>
+    <text x="75" y="42" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">💻 你的程序</text>
+    <rect x="24" y="52" width="102" height="24" rx="6" fill="${s.statusColor}18"/>
+    <text x="75" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="${s.statusColor}">${s.status}</text>
+
+    <!-- 音乐进度条 -->
+    <text x="24" y="102" font-size="11" font-weight="700" fill="#475569">🎵 播放音乐</text>
+    <rect x="24" y="109" width="102" height="12" rx="6" fill="#e2e8f0"/>
+    <rect x="24" y="109" width="${s.music * 1.02}" height="12" rx="6" fill="${musicColor}"/>
+    <text x="75" y="135" text-anchor="middle" font-size="11" font-weight="700" fill="${musicColor}">
+      ${s.frozen ? "卡住了 (" + s.music + "%)" : "流畅运行 (" + s.music + "%)"}
+    </text>
+
+    <!-- 数据接收盒 -->
+    <rect x="24" y="148" width="102" height="44" rx="8" fill="#fff" stroke="#cbd5e1" stroke-dasharray="3 2"/>
+    <text x="75" y="166" text-anchor="middle" font-size="10.5" fill="#64748b">📦 数据盒子</text>
+    <text x="75" y="182" text-anchor="middle" font-size="11" font-weight="700" fill="${currentStep === 3 ? '#16a34a' : '#94a3b8'}">
+      ${currentStep === 3 ? "✅ 已装满数据" : "空空如也"}
+    </text>
+
+    <!-- 中间交互区 -->
+    ${arrowSvg}
+    <rect x="132" y="132" width="96" height="26" rx="6" fill="#f1f5f9"/>
+    <text x="180" y="149" text-anchor="middle" font-size="10.5" font-weight="700" fill="${s.arrow.color}">${s.arrow.text}</text>
+
+    <!-- 右侧：硬盘 / 系统 -->
+    <rect x="222" y="20" width="126" height="185" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="285" y="42" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">💽 硬盘 / 系统</text>
+    <text x="285" y="75" text-anchor="middle" font-size="28">🗄️</text>
+    <text x="285" y="106" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">${s.disk}</text>
+
+    <rect x="234" y="120" width="102" height="12" rx="6" fill="#e2e8f0"/>
+    <rect x="234" y="120" width="${s.diskProgress * 1.02}" height="12" rx="6" fill="#f59e0b"/>
+    <text x="285" y="152" text-anchor="middle" font-size="10.5" fill="#64748b">
+      ${currentMode === 'async' ? '自动搬运 + 主动通知' : '等程序自己来取'}
+    </text>
+  `;
+}
+
+render();
+</script>
+</body>
+</html>

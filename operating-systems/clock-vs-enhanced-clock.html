@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>原始CLOCK与改进型CLOCK同屏对比交互动画</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.96); opacity: 0.85; }
+            70% { transform: scale(1.14); opacity: 0; }
+            100% { transform: scale(1.14); opacity: 0; }
+        }
+        .pulse-node {
+            transform-origin: center;
+            transform-box: fill-box;
+            animation: pulseRing 1.5s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 14px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">原始 CLOCK vs 改进型 CLOCK</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="top-badge" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 mono">
+                        同屏对比
+                    </span>
+                    <span id="step-indicator" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        0 / 7
+                    </span>
+                </div>
+            </div>
+
+            <!-- 3 模式胶囊 Tab 切换 -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-compare" onclick="switchMode('compare')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all bg-white text-purple-700 shadow-sm truncate px-1">
+                    1. 同屏对比淘汰差异
+                </button>
+                <button id="tab-simple" onclick="switchMode('simple')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. 原始CLOCK (仅看A)
+                </button>
+                <button id="tab-improved" onclick="switchMode('improved')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. 改进CLOCK (A,M双位)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main class="max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col gap-2.5">
+
+        <!-- ==================== Tab 1：同屏双表盘对比 ==================== -->
+        <div id="view-compare" class="flex flex-col gap-2.5">
+            
+            <!-- 统一前提提示卡 -->
+            <div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px]">
+                <span class="font-bold text-slate-700">初始4框相同：<span class="mono text-slate-600">页1(1,1) 页2(1,0) 页3(1,1) 页4(1,1)</span></span>
+                <span class="font-bold text-blue-600 shrink-0">调入页5</span>
+            </div>
+
+            <!-- 双表盘并排展示卡片 -->
+            <div class="grid grid-cols-2 gap-2">
+                
+                <!-- 左侧：原始 CLOCK 表盘 -->
+                <section id="cmp-left-card" class="card-base p-2 flex flex-col items-center">
+                    <div class="w-full flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold text-blue-700">原始 CLOCK</span>
+                        <span id="cmp-left-tag" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">只看 A 位</span>
+                    </div>
+                    <svg id="svg-cmp-left" viewBox="0 0 210 210" class="w-full max-w-[185px] h-auto overflow-visible"></svg>
+                    <div id="cmp-left-foot" class="w-full mt-1.5 pt-1.5 border-t border-slate-100 text-center text-[10px] font-bold text-slate-600">
+                        第1轮扫描：遇到A=1置0
+                    </div>
+                </section>
+
+                <!-- 右侧：改进型 CLOCK 表盘 -->
+                <section id="cmp-right-card" class="card-base p-2 flex flex-col items-center">
+                    <div class="w-full flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold text-purple-700">改进型 CLOCK</span>
+                        <span id="cmp-right-tag" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700">看 (A, M)</span>
+                    </div>
+                    <svg id="svg-cmp-right" viewBox="0 0 210 210" class="w-full max-w-[185px] h-auto overflow-visible"></svg>
+                    <div id="cmp-right-foot" class="w-full mt-1.5 pt-1.5 border-t border-slate-100 text-center text-[10px] font-bold text-slate-600">
+                        第1轮找(0,0)：不改A
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- 最终差异总结横幅（最后一步高亮显现） -->
+            <div id="cmp-diff-banner" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-[11px] leading-snug text-amber-950">
+                <div class="font-bold text-rose-700">● 原始 CLOCK 淘汰了【页1 (A=0, M=1)】脏页 → 必须写回硬盘（2次I/O）</div>
+                <div class="font-bold text-emerald-700 mt-1">● 改进型 CLOCK 淘汰了【页2 (A=0, M=0)】干净页 → 直接覆盖（省1次I/O）</div>
+            </div>
+
+        </div>
+
+        <!-- ==================== Tab 2 & Tab 3 共用大图模式 ==================== -->
+        <div id="view-single" class="hidden flex-col gap-2.5">
+            
+            <!-- 顶部状态指标条 -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="card-base p-2">
+                    <div class="text-[10px] text-slate-400 font-semibold">当前轮次与目标</div>
+                    <div id="sg-metric-1" class="mono text-xs font-bold text-blue-700 mt-0.5">第1轮找 A=0</div>
+                </div>
+                <div class="card-base p-2">
+                    <div class="text-[10px] text-slate-400 font-semibold">指针当前指向</div>
+                    <div id="sg-metric-2" class="mono text-xs font-bold text-slate-800 mt-0.5">页1</div>
+                </div>
+                <div class="card-base p-2">
+                    <div class="text-[10px] text-slate-400 font-semibold">指针执行动作</div>
+                    <div id="sg-metric-3" class="mono text-xs font-bold text-amber-600 mt-0.5">准备扫描</div>
+                </div>
+            </div>
+
+            <!-- 大尺寸环形表盘卡片 -->
+            <section class="card-base p-3 flex flex-col items-center">
+                <div class="w-full flex items-center justify-between mb-1">
+                    <span id="sg-title" class="text-xs font-bold text-slate-800">原始 CLOCK 算法（二次机会算法）</span>
+                    <span id="sg-rule-pill" class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">最多转2轮</span>
+                </div>
+                <svg id="svg-single" viewBox="0 0 320 245" class="w-full max-w-[320px] h-auto overflow-visible"></svg>
+            </section>
+
+        </div>
+
+        <!-- ==================== 底部精简速记对照表 ==================== -->
+        <section class="card-base p-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-900">408 考场速记对照表</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">核心区别</span>
+            </div>
+            <div class="overflow-hidden rounded-xl border border-slate-200 text-[10.5px]">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                        <tr>
+                            <th class="py-1.5 px-2 w-16">对比项</th>
+                            <th class="py-1.5 px-2 text-blue-700">原始 CLOCK</th>
+                            <th class="py-1.5 px-2 text-purple-700">改进型 CLOCK</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-slate-700">
+                        <tr>
+                            <td class="py-1.5 px-2 font-bold text-slate-500">标志位</td>
+                            <td class="py-1.5 px-2 font-bold">仅 1 位：访问位 A</td>
+                            <td class="py-1.5 px-2 font-bold">2 位：访问位 A + 修改位 M</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1.5 px-2 font-bold text-slate-500">扫描轮数</td>
+                            <td class="py-1.5 px-2">最多 <b>2 轮</b>（扫一圈清0即选）</td>
+                            <td class="py-1.5 px-2">最多 <b>4 轮</b>（按优先级逐轮找）</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1.5 px-2 font-bold text-slate-500">淘汰目标</td>
+                            <td class="py-1.5 px-2">只找 <b>A=0</b>（不管是否改过）</td>
+                            <td class="py-1.5 px-2">优先 <b>(0,0)</b> 干净页，次选 <b>(0,1)</b></td>
+                        </tr>
+                        <tr>
+                            <td class="py-1.5 px-2 font-bold text-slate-500">磁盘I/O</td>
+                            <td class="py-1.5 px-2 text-rose-600 font-semibold">可能淘汰脏页，需写回硬盘</td>
+                            <td class="py-1.5 px-2 text-emerald-600 font-semibold">优先踢干净页，省写回I/O</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1.5 px-2 font-bold text-slate-500">题干识别</td>
+                            <td class="py-1.5 px-2">“访问位/引用位”、“二次机会”</td>
+                            <td class="py-1.5 px-2">给出“(A,M)状态”或“改进型”</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 底部固定单手操作控制栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-purple-700 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简步骤解说文字 (<= 25字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-purple-700 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    初始相同：四页A全为1，指针均指向页1，准备调入页5
+                </p>
+            </div>
+
+            <!-- 4 键控制栏 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button id="btn-reset" onclick="resetDemo()" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="py-2 rounded-xl bg-purple-700 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+                <button id="btn-auto" onclick="toggleAutoPlay()" class="py-2 rounded-xl border border-purple-200 bg-purple-50 text-purple-700 text-xs font-bold active:scale-95 transition">
+                    自动播放
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ==================== 1. 同屏对比数据 (8步: 0 ~ 7) ====================
+        const COMPARE_STEPS = [
+            {
+                caption: "初始相同：四页A全为1，指针均指向页1，准备调入页5",
+                left:  { ptr: 0, round: "初始状态", foot: "指针在页1，只看访问位A", status: "scan", nodes: [{id:"页1",a:1,m:1},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}] },
+                right: { ptr: 0, round: "初始状态", foot: "指针在页1，兼顾(A, M)两位", status: "scan", nodes: [{id:"页1",a:1,m:1},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}] }
+            },
+            {
+                caption: "第1轮扫页1：原始CLOCK将A清0；改进型第1轮不改A！",
+                left:  { ptr: 0, round: "第1轮找A=0", foot: "页1的A=1→清为0，给二次机会", status: "clear", nodes: [{id:"页1",a:0,m:1,hl:"amber"},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}] },
+                right: { ptr: 0, round: "第1轮找(0,0)", foot: "页1(1,1)≠(0,0)，保持A=1跳过", status: "scan", nodes: [{id:"页1",a:1,m:1,hl:"blue"},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}] }
+            },
+            {
+                caption: "第1轮扫完一圈：原始全清0；改进型未找到(0,0)仍全1",
+                left:  { ptr: 3, round: "第1轮结束", foot: "页2、3、4全部A=1→清为0", status: "clear", nodes: [{id:"页1",a:0,m:1},{id:"页2",a:0,m:0,hl:"amber"},{id:"页3",a:0,m:1,hl:"amber"},{id:"页4",a:0,m:1,hl:"amber"}] },
+                right: { ptr: 3, round: "第1轮结束", foot: "全为A=1未找到(0,0)，A仍为1", status: "scan", nodes: [{id:"页1",a:1,m:1},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1,hl:"blue"}] }
+            },
+            {
+                caption: "关键分歧！第2轮回页1：原始直接选中页1；改进型只清A",
+                left:  { ptr: 0, round: "第2轮命中!", foot: "页1的A=0直接选中淘汰(不管M=1)", status: "victim", nodes: [{id:"页1",a:0,m:1,hl:"rose"},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}] },
+                right: { ptr: 0, round: "第2轮找(0,1)", foot: "页1(1,1)≠(0,1)，将A置0变(0,1)", status: "clear", nodes: [{id:"页1",a:0,m:1,hl:"amber"},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}] }
+            },
+            {
+                caption: "原始已淘汰脏页1；改进型第2轮继续扫完一圈将A全置0",
+                left:  { ptr: 1, round: "淘汰页1(脏)", foot: "换入页5，但页1(M=1)被迫写回硬盘", status: "done_bad", nodes: [{id:"页5",a:1,m:0,hl:"emerald"},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}] },
+                right: { ptr: 3, round: "第2轮结束", foot: "扫完一圈未见(0,1)，全员A已置0", status: "clear", nodes: [{id:"页1",a:0,m:1},{id:"页2",a:0,m:0,hl:"amber"},{id:"页3",a:0,m:1,hl:"amber"},{id:"页4",a:0,m:1,hl:"amber"}] }
+            },
+            {
+                caption: "改进型进入第3轮再找(0,0)：跳过脏页1(0,1)保护它！",
+                left:  { ptr: 1, round: "已完成(2次IO)", foot: "多花1次磁盘写回 I/O 代价", status: "done_bad", nodes: [{id:"页5",a:1,m:0},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}] },
+                right: { ptr: 0, round: "第3轮找(0,0)", foot: "页1(0,1)是脏页，跳过不淘汰！", status: "scan", nodes: [{id:"页1",a:0,m:1,hl:"blue"},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}] }
+            },
+            {
+                caption: "改进型第3轮走到页2(0,0)：完美命中干净页！",
+                left:  { ptr: 1, round: "已完成(2次IO)", foot: "多花1次磁盘写回 I/O 代价", status: "done_bad", nodes: [{id:"页5",a:1,m:0},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}] },
+                right: { ptr: 1, round: "第3轮命中!", foot: "页2(0,0)未访问且未修改，选中淘汰!", status: "victim", nodes: [{id:"页1",a:0,m:1},{id:"页2",a:0,m:0,hl:"rose"},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}] }
+            },
+            {
+                caption: "对比结论：改进型淘汰干净页2，直接覆盖省去写回I/O！",
+                left:  { ptr: 1, round: "踢脏页1(亏)", foot: "淘汰页1(M=1) → 需写回硬盘", status: "done_bad", nodes: [{id:"页5",a:1,m:0},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}] },
+                right: { ptr: 2, round: "踢净页2(优)", foot: "淘汰页2(M=0) → 省写回I/O!", status: "done_good", nodes: [{id:"页1",a:0,m:1},{id:"页5",a:1,m:0,hl:"emerald"},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}] }
+            }
+        ];
+
+        // ==================== 2. 原始 CLOCK 详解数据 (6步: 0 ~ 5) ====================
+        const SIMPLE_STEPS = [
+            {
+                caption: "原始CLOCK只看访问位A：当前四页A全为1，指针指向页1",
+                m1: "第1轮找 A=0", m2: "页1 (A=1)", m3: "准备扫描", ptr: 0, center: "第1轮找A=0",
+                nodes: [{id:"页1",a:1,m:1,hl:"blue"},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}]
+            },
+            {
+                caption: "检查页1(A=1)：给二次机会，将A置为0，指针顺时针下移",
+                m1: "第1轮找 A=0", m2: "页1 → 页2", m3: "A: 1→0 跳过", ptr: 0, center: "遇到1改0跳过",
+                nodes: [{id:"页1",a:0,m:1,hl:"amber"},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}]
+            },
+            {
+                caption: "检查页2(A=1)、页3(A=1)：同样把它们的A依次清为0",
+                m1: "第1轮找 A=0", m2: "页2 → 页3", m3: "A: 1→0 跳过", ptr: 2, center: "遇到1改0跳过",
+                nodes: [{id:"页1",a:0,m:1},{id:"页2",a:0,m:0,hl:"amber"},{id:"页3",a:0,m:1,hl:"amber"},{id:"页4",a:1,m:1}]
+            },
+            {
+                caption: "检查页4(A=1)：也将A置为0，第1轮扫描结束，指针回到页1",
+                m1: "第1轮结束", m2: "页4 → 页1", m3: "全员A已清0", ptr: 3, center: "第1轮扫完一圈",
+                nodes: [{id:"页1",a:0,m:1},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1,hl:"amber"}]
+            },
+            {
+                caption: "第2轮回到页1：发现A=0，直接选中淘汰页1（无视M=1）",
+                m1: "第2轮找 A=0", m2: "页1 (A=0)", m3: "命中淘汰页1!", ptr: 0, center: "遇到0直接淘汰",
+                nodes: [{id:"页1",a:0,m:1,hl:"rose"},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}]
+            },
+            {
+                caption: "淘汰页1并装入新页5(A=1)，指针顺时针停留在页2",
+                m1: "置换完成", m2: "指针→页2", m3: "装入页5(A=1)", ptr: 1, center: "最多转2轮完成",
+                nodes: [{id:"页5",a:1,m:0,hl:"emerald"},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}]
+            }
+        ];
+
+        // ==================== 3. 改进型 CLOCK 详解数据 (8步: 0 ~ 7) ====================
+        const IMPROVED_STEPS = [
+            {
+                caption: "改进型CLOCK看(A,M)双位：初始指针指向页1，准备调入页5",
+                m1: "第1轮找(0,0)", m2: "页1 (1,1)", m3: "准备扫描", ptr: 0, center: "第1轮找(0,0)",
+                nodes: [{id:"页1",a:1,m:1,hl:"blue"},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}]
+            },
+            {
+                caption: "【第1轮找(0,0)】扫过页1~页4均不是(0,0)，第1轮绝不修改A！",
+                m1: "第1轮找(0,0)", m2: "页1~页4", m3: "不改A直接跳过", ptr: 3, center: "第1轮不改A",
+                nodes: [{id:"页1",a:1,m:1,hl:"blue"},{id:"页2",a:1,m:0,hl:"blue"},{id:"页3",a:1,m:1,hl:"blue"},{id:"页4",a:1,m:1,hl:"blue"}]
+            },
+            {
+                caption: "【第2轮找(0,1)】检查页1(1,1)≠(0,1)，将跳过页的A置为0",
+                m1: "第2轮找(0,1)", m2: "页1 (1,1)", m3: "A: 1→0 跳过", ptr: 0, center: "第2轮找(0,1)",
+                nodes: [{id:"页1",a:0,m:1,hl:"amber"},{id:"页2",a:1,m:0},{id:"页3",a:1,m:1},{id:"页4",a:1,m:1}]
+            },
+            {
+                caption: "【第2轮继续】扫过页2、3、4均非(0,1)，全员A置0，回到页1",
+                m1: "第2轮结束", m2: "页2~页4", m3: "全员A已置0", ptr: 3, center: "跳过页A全置0",
+                nodes: [{id:"页1",a:0,m:1},{id:"页2",a:0,m:0,hl:"amber"},{id:"页3",a:0,m:1,hl:"amber"},{id:"页4",a:0,m:1,hl:"amber"}]
+            },
+            {
+                caption: "【第3轮再找(0,0)】检查页1(0,1)：M=1修改过，跳过不淘汰！",
+                m1: "第3轮找(0,0)", m2: "页1 (0,1)", m3: "脏页跳过", ptr: 0, center: "第3轮找(0,0)",
+                nodes: [{id:"页1",a:0,m:1,hl:"blue"},{id:"页2",a:0,m:0},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}]
+            },
+            {
+                caption: "【第3轮命中!】扫描到页2(0,0)：未访问且未修改，选中淘汰！",
+                m1: "第3轮找(0,0)", m2: "页2 (0,0)", m3: "命中干净页2!", ptr: 1, center: "命中(0,0)淘汰!",
+                nodes: [{id:"页1",a:0,m:1},{id:"页2",a:0,m:0,hl:"rose"},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}]
+            },
+            {
+                caption: "淘汰干净页2并装入页5(1,0)，指针顺时针停在页3（省写回I/O）",
+                m1: "置换完成", m2: "指针→页3", m3: "省1次写回I/O", ptr: 2, center: "省写回磁盘I/O",
+                nodes: [{id:"页1",a:0,m:1},{id:"页5",a:1,m:0,hl:"emerald"},{id:"页3",a:0,m:1},{id:"页4",a:0,m:1}]
+            }
+        ];
+
+        let currentMode = 'compare';
+        let currentStep = 0;
+        let autoTimer = null;
+
+        function getStepsList() {
+            if (currentMode === 'compare') return COMPARE_STEPS;
+            if (currentMode === 'simple') return SIMPLE_STEPS;
+            return IMPROVED_STEPS;
+        }
+
+        function stopAutoPlay() {
+            if (autoTimer) {
+                clearInterval(autoTimer);
+                autoTimer = null;
+            }
+            const btn = document.getElementById('btn-auto');
+            if (btn) btn.textContent = "自动播放";
+        }
+
+        function toggleAutoPlay() {
+            if (autoTimer) {
+                stopAutoPlay();
+                return;
+            }
+            document.getElementById('btn-auto').textContent = "暂停";
+            autoTimer = setInterval(() => {
+                const maxStep = getStepsList().length - 1;
+                if (currentStep < maxStep) {
+                    currentStep++;
+                    render();
+                } else {
+                    stopAutoPlay();
+                }
+            }, 1450);
+        }
+
+        function switchMode(mode) {
+            stopAutoPlay();
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                compare:  { id: 'tab-compare',  activeText: 'text-purple-700', badge: '同屏对比' },
+                simple:   { id: 'tab-simple',   activeText: 'text-blue-600',   badge: '原始CLOCK' },
+                improved: { id: 'tab-improved', activeText: 'text-purple-700', badge: '改进型CLOCK' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].activeText} shadow-sm truncate px-1`;
+                } else {
+                    btn.className = 'py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                }
+            });
+
+            document.getElementById('top-badge').textContent = tabs[mode].badge;
+
+            const isCompare = (mode === 'compare');
+            document.getElementById('view-compare').classList.toggle('hidden', !isCompare);
+            document.getElementById('view-compare').classList.toggle('flex', isCompare);
+            document.getElementById('view-single').classList.toggle('hidden', isCompare);
+            document.getElementById('view-single').classList.toggle('flex', !isCompare);
+
+            render();
+        }
+
+        // 通用环形 SVG 表盘绘制引擎（支持紧凑双盘 & 大尺寸单盘）
+        function drawClockSvg(svgId, config) {
+            const svg = document.getElementById(svgId);
+            const isCompact = config.compact;
+            const cx = isCompact ? 105 : 160;
+            const cy = isCompact ? 105 : 122;
+            const radius = isCompact ? 62 : 76;
+            const centerR = isCompact ? 24 : 28;
+            const boxW = isCompact ? 54 : 74;
+            const boxH = isCompact ? 34 : 44;
+
+            const positions = [
+                { x: cx, y: cy - radius }, // 0: 上
+                { x: cx + radius, y: cy }, // 1: 右
+                { x: cx, y: cy + radius }, // 2: 下
+                { x: cx - radius, y: cy }  // 3: 左
+            ];
+
+            const markerId = `${svgId}-arrow`;
+            const ptrColor = config.ptrColor || "#7C3AED";
+
+            let html = `
+                <defs>
+                    <marker id="${markerId}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="${ptrColor}" />
+                    </marker>
+                </defs>
+                <!-- 外环轨道 -->
+                <circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="#E2E8F0" stroke-width="2" stroke-dasharray="5,4" />
+                <!-- 中心圆盘 -->
+                <circle cx="${cx}" cy="${cy}" r="${centerR}" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5" />
+            `;
+
+            if (isCompact) {
+                html += `
+                    <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">指针</text>
+                    <text x="${cx}" y="${cy + 9}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${ptrColor}">${config.centerText}</text>
+                `;
+            } else {
+                html += `
+                    <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">扫描指针</text>
+                    <text x="${cx}" y="${cy + 10}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${ptrColor}">${config.centerText}</text>
+                `;
+            }
+
+            // 计算指针线段端点
+            const target = positions[config.ptr];
+            const dx = target.x - cx;
+            const dy = target.y - cy;
+            const dist = Math.hypot(dx, dy);
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const x1 = cx + ux * (centerR + 2);
+            const y1 = cy + uy * (centerR + 2);
+            const x2 = cx + ux * (dist - (isCompact ? 22 : 28));
+            const y2 = cy + uy * (dist - (isCompact ? 22 : 28));
+
+            html += `
+                <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ptrColor}" stroke-width="2.5" stroke-linecap="round" marker-end="url(#${markerId})" />
+            `;
+
+            // 绘制 4 个页面节点
+            const palette = {
+                blue:    { stroke: "#2563EB", fill: "#EFF6FF", title: "#1D4ED8" },
+                amber:   { stroke: "#D97706", fill: "#FFFBEB", title: "#B45309" },
+                rose:    { stroke: "#E11D48", fill: "#FFF1F2", title: "#BE123C" },
+                emerald: { stroke: "#059669", fill: "#ECFDF5", title: "#047857" },
+                default: { stroke: "#CBD5E1", fill: "#FFFFFF", title: "#334155" }
+            };
+
+            config.nodes.forEach((node, idx) => {
+                const pos = positions[idx];
+                const isPtr = (config.ptr === idx);
+                const styleKey = node.hl || (isPtr ? "blue" : "default");
+                const st = palette[styleKey] || palette.default;
+
+                if (node.hl === "rose" || node.hl === "emerald" || isPtr) {
+                    html += `
+                        <rect x="${pos.x - boxW/2 - 2}" y="${pos.y - boxH/2 - 2}" width="${boxW + 4}" height="${boxH + 4}" rx="10" fill="none" stroke="${st.stroke}" stroke-width="1.8" class="pulse-node" />
+                    `;
+                }
+
+                const subText = config.onlyA ? `A = ${node.a}` : `(${node.a}, ${node.m})`;
+                const titleSize = isCompact ? "9.5" : "11";
+                const subSize = isCompact ? "9" : "10.5";
+
+                html += `
+                    <rect x="${pos.x - boxW/2}" y="${pos.y - boxH/2}" width="${boxW}" height="${boxH}" rx="8" fill="${st.fill}" stroke="${st.stroke}" stroke-width="1.8" />
+                    <text x="${pos.x}" y="${pos.y - (isCompact ? 3 : 4)}" text-anchor="middle" font-size="${titleSize}" font-weight="700" fill="${st.title}">${node.id}</text>
+                    <text x="${pos.x}" y="${pos.y + (isCompact ? 9 : 11)}" text-anchor="middle" font-size="${subSize}" font-weight="700" fill="#0F172A" class="mono">${subText}</text>
+                `;
+            });
+
+            svg.innerHTML = html;
+        }
+
+        function render() {
+            const steps = getStepsList();
+            const maxStep = steps.length - 1;
+            const st = steps[currentStep];
+
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = st.caption;
+            document.getElementById('progress-bar').style.width = `${(currentStep / maxStep) * 100}%`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            document.getElementById('btn-next').textContent = (currentStep === maxStep) ? "重播" : "下一步";
+
+            if (currentMode === 'compare') {
+                renderCompare(st, maxStep);
+            } else {
+                renderSingle(st);
+            }
+        }
+
+        function renderCompare(st, maxStep) {
+            const leftCard = document.getElementById('cmp-left-card');
+            const rightCard = document.getElementById('cmp-right-card');
+            const leftFoot = document.getElementById('cmp-left-foot');
+            const rightFoot = document.getElementById('cmp-right-foot');
+            const banner = document.getElementById('cmp-diff-banner');
+
+            leftFoot.textContent = st.left.foot;
+            rightFoot.textContent = st.right.foot;
+
+            leftCard.className = st.left.status === 'victim' || st.left.status === 'done_bad'
+                ? "card-base p-2 flex flex-col items-center border-rose-300 bg-rose-50/20"
+                : "card-base p-2 flex flex-col items-center";
+
+            rightCard.className = st.right.status === 'victim' || st.right.status === 'done_good'
+                ? "card-base p-2 flex flex-col items-center border-emerald-400 bg-emerald-50/20"
+                : "card-base p-2 flex flex-col items-center";
+
+            leftFoot.className = st.left.status === 'done_bad'
+                ? "w-full mt-1.5 pt-1.5 border-t border-rose-200 text-center text-[10px] font-bold text-rose-600"
+                : "w-full mt-1.5 pt-1.5 border-t border-slate-100 text-center text-[10px] font-bold text-slate-600";
+
+            rightFoot.className = st.right.status === 'done_good'
+                ? "w-full mt-1.5 pt-1.5 border-t border-emerald-200 text-center text-[10px] font-bold text-emerald-700"
+                : "w-full mt-1.5 pt-1.5 border-t border-slate-100 text-center text-[10px] font-bold text-slate-600";
+
+            banner.classList.toggle('hidden', currentStep !== maxStep);
+
+            drawClockSvg('svg-cmp-left', {
+                compact: true,
+                onlyA: true,
+                ptrColor: "#2563EB",
+                ptr: st.left.ptr,
+                centerText: st.left.round,
+                nodes: st.left.nodes
+            });
+
+            drawClockSvg('svg-cmp-right', {
+                compact: true,
+                onlyA: false,
+                ptrColor: "#7C3AED",
+                ptr: st.right.ptr,
+                centerText: st.right.round,
+                nodes: st.right.nodes
+            });
+        }
+
+        function renderSingle(st) {
+            const isSimple = (currentMode === 'simple');
+            document.getElementById('sg-title').textContent = isSimple
+                ? "原始 CLOCK 算法（仅看 1 个访问位 A）"
+                : "改进型 CLOCK 算法（兼顾访问位 A 与修改位 M）";
+            document.getElementById('sg-rule-pill').textContent = isSimple ? "最多转2轮" : "最多转4轮";
+            document.getElementById('sg-rule-pill').className = isSimple
+                ? "text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700"
+                : "text-[10px] font-bold px-2 py-0.5 rounded bg-purple-50 text-purple-700";
+
+            document.getElementById('sg-metric-1').textContent = st.m1;
+            document.getElementById('sg-metric-2').textContent = st.m2;
+            document.getElementById('sg-metric-3').textContent = st.m3;
+
+            drawClockSvg('svg-single', {
+                compact: false,
+                onlyA: isSimple,
+                ptrColor: isSimple ? "#2563EB" : "#7C3AED",
+                ptr: st.ptr,
+                centerText: st.center,
+                nodes: st.nodes
+            });
+        }
+
+        function nextStep() {
+            stopAutoPlay();
+            const maxStep = getStepsList().length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                render();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            stopAutoPlay();
+            if (currentStep > 0) {
+                currentStep--;
+                render();
+            }
+        }
+
+        function resetDemo() {
+            stopAutoPlay();
+            currentStep = 0;
+            render();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => render());
+    </script>
+</body>
+</html>

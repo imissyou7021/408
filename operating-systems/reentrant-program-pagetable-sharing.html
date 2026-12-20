@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>可重入程序页表共享映射原理 - 408 存储管理</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #F8FAFC;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --pa: #2563EB; --pa-bg: #EFF6FF;
+    --pb: #16A34A; --pb-bg: #F0FDF4;
+    --err: #DC2626; --err-bg: #FEF2F2;
+    --accent: #0F172A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    padding: 12px 12px 84px 12px;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .title { font-size: 16px; font-weight: 800; }
+  .subtitle { font-size: 11px; color: var(--muted); }
+  .badge {
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .tab {
+    padding: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .box-hd {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .pt-card {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    font-size: 11.5px;
+  }
+  .pt-card.on-a { border-color: var(--pa); background: #F8FAFF; }
+  .pt-card.on-b { border-color: var(--pb); background: #F6FEF9; }
+  .pt-hd { display: flex; justify-content: space-between; font-weight: 800; margin-bottom: 4px; }
+  .pt-row { display: flex; justify-content: space-between; padding: 2px 0; font-family: ui-monospace, monospace; }
+
+  .arrow-bar {
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #0F172A;
+    padding: 4px 0 8px 0;
+  }
+
+  .phys-card {
+    background: #fff;
+    border: 2px solid #0F172A;
+    border-radius: 10px;
+    padding: 8px;
+    margin-bottom: 8px;
+  }
+  .phys-card.dup { border-color: var(--err); background: var(--err-bg); }
+  .phys-hd {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 800;
+    margin-bottom: 5px;
+  }
+  .pill-ok { background: #DCFCE7; color: #15803D; padding: 1px 6px; border-radius: 4px; }
+  .pill-no { background: #FEE2E2; color: #B91C1C; padding: 1px 6px; border-radius: 4px; }
+  .code-line {
+    font-family: ui-monospace, monospace;
+    font-size: 11.5px;
+    padding: 4px 6px;
+    border-radius: 5px;
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    border-left: 3px solid transparent;
+  }
+  .act-a { background: var(--pa-bg); color: var(--pa); font-weight: 800; border-left-color: var(--pa); }
+  .act-b { background: var(--pb-bg); color: var(--pb); font-weight: 800; border-left-color: var(--pb); }
+  .pc-tag { font-size: 10px; color: #fff; padding: 1px 5px; border-radius: 4px; }
+
+  .tip-box {
+    background: #fff;
+    border-left: 3.5px solid var(--accent);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .tip-title { font-size: 13px; font-weight: 800; margin-bottom: 4px; }
+  .tip-body { font-size: 13px; color: #1E293B; }
+
+  .bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(255,255,255,0.96);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex; justify-content: center;
+  }
+  .bar-in {
+    width: 100%; max-width: 520px;
+    display: grid; grid-template-columns: 1fr 1.2fr 1fr 0.8fr; gap: 8px;
+  }
+  .btn {
+    border: 1px solid var(--border); background: #fff; color: var(--text);
+    font-size: 13px; font-weight: 700; padding: 10px 6px; border-radius: 10px; cursor: pointer;
+  }
+  .btn:disabled { opacity: 0.4; }
+  .btn-main { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="title">可重入程序页表共享映射原理</div>
+    <div class="subtitle">不复制代码 · 页表映射指向同一物理页框</div>
+  </div>
+  <div class="badge" id="stepNum">1 / 5</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" id="t0" onclick="setTab(0)">✔ 真相：页表指向同一页框</button>
+  <button class="tab" id="t1" onclick="setTab(1)">✘ 误区：复制代码进各自进程</button>
+</div>
+
+<div class="box">
+  <div class="box-hd"><span>虚拟地址空间（页表） → 物理内存（页框）</span><span id="memStat">省内存</span></div>
+
+  <div class="grid2">
+    <div class="pt-card" id="ptA">
+      <div class="pt-hd"><span style="color:var(--pa);">进程 A 页表</span><span id="pcA">PC: 待命</span></div>
+      <div class="pt-row"><span>代码页 0</span><span id="mapACode">→ 页框 #5</span></div>
+      <div class="pt-row"><span>栈页 1</span><span>→ 页框 #12</span></div>
+    </div>
+    <div class="pt-card" id="ptB">
+      <div class="pt-hd"><span style="color:var(--pb);">进程 B 页表</span><span id="pcB">PC: 待命</span></div>
+      <div class="pt-row"><span>代码页 0</span><span id="mapBCode">→ 页框 #5</span></div>
+      <div class="pt-row"><span>栈页 1</span><span>→ 页框 #19</span></div>
+    </div>
+  </div>
+
+  <div class="arrow-bar" id="arrowTxt">⬇ 两个页表同时指向【同一个物理页框 #5】 ⬇</div>
+
+  <div id="physArea"></div>
+
+  <div class="grid2" style="margin-bottom:0;">
+    <div class="pt-card" id="stkA">
+      <div class="pt-hd"><span style="color:var(--pa);">物理页框 #12 (A私有栈)</span></div>
+      <div class="pt-row"><span>A 的数据 t：</span><span id="valA">-</span></div>
+    </div>
+    <div class="pt-card" id="stkB">
+      <div class="pt-hd"><span style="color:var(--pb);">物理页框 #19 (B私有栈)</span></div>
+      <div class="pt-row"><span>B 的数据 t：</span><span id="valB">-</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="box" style="margin-bottom:0;">
+  <div class="tip-box">
+    <div class="tip-title" id="tipTitle"></div>
+    <div class="tip-body" id="tipBody"></div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <button class="btn" id="prev" onclick="go(-1)">◀ 上一步</button>
+    <button class="btn btn-main" id="play" onclick="toggle()">▶ 自动播放</button>
+    <button class="btn" id="next" onclick="go(1)">下一步 ▶</button>
+    <button class="btn" onclick="reset()">重置</button>
+  </div>
+</div>
+
+<script>
+const lines = [
+  '1. int t = x * 2;  // 读指令，写各自私有栈',
+  '2. t = t + 5;      // 读指令，改各自私有栈',
+  '3. return t;       // 返回各自结果'
+];
+
+const data = [
+  [
+    { title: '1. 内存只存 1 份代码（物理页框 #5）', body: '只读代码静静躺在物理页框 #5 里，不往任何进程里复制。A 和 B 的页表都把代码页映射到 #5。', on:'', pcA:'PC: 第1行', pcB:'PC: 第1行', a:-1, b:-1, vA:'-', vB:'-' },
+    { title: '2. A 顺着页表去读页框 #5，改自己 #12 栈', body: 'CPU 运行 A 时，根据 A 的页表去物理页框 #5 读第 1 行指令，算出的 t=20 写进 A 自己的物理页框 #12。', on:'a', pcA:'PC: 第1行', pcB:'PC: 第1行', a:0, b:-1, vA:'20 (A栈)', vB:'-' },
+    { title: '3. A 被中断，PCB 记下 PC=第2行', body: 'A 还没跑完被切走，操作系统在 A 的 PCB 里记下“A 下次该读页框 #5 的第 2 行”，#12 栈里的 20 原封不动。', on:'', pcA:'挂起(第2行)', pcB:'PC: 第1行', a:1, b:-1, vA:'20 (安全)', vB:'-' },
+    { title: '4. B 顺着页表也去读同一个页框 #5', body: 'B 上 CPU，顺着 B 的页表同样去物理页框 #5 读第 1~3 行指令，算出的结果 105 写进 B 自己的物理页框 #19。', on:'b', pcA:'挂起(第2行)', pcB:'PC: 第3行', a:1, b:2, vA:'20 (安全)', vB:'105 (B栈)' },
+    { title: '5. 切回 A 继续读第 2~3 行，各自圆满', body: '切回 A 后，CPU 按 PC=第2行继续去页框 #5 读指令，把 #12 栈里的 20 改成 25。一份代码，两人安全共用！', on:'a', pcA:'完成(25)', pcB:'完成(105)', a:2, b:-1, vA:'25 (完成)', vB:'105 (完成)' }
+  ],
+  [
+    { title: '误区：如果把代码复制进各自进程', body: '如果给 A 复制一份放页框 #5，又给 B 复制一份放页框 #8，那物理内存里就存了 2 份一模一样的代码。', on:'', pcA:'读 #5', pcB:'读 #8', a:-1, b:-1, vA:'-', vB:'-' },
+    { title: '结果：物理页框白白浪费一半', body: '如果有 100 个进程同时用这个库，内存就会出现 100 份重复只读代码，违背了页面共享省内存的初衷。', on:'a', pcA:'读 #5', pcB:'读 #8', a:0, b:0, vA:'20', vB:'100' },
+    { title: '结论：共享是“映射同一个页框”', body: '记住 408 考点：代码不复制，靠不同进程的页表项指向【同一个物理页框】实现共享，靠各自 PCB 里的 PC 区分执行进度。', on:'', pcA:'完成', pcB:'完成', a:-1, b:-1, vA:'25', vB:'105' }
+  ]
+];
+
+let tab = 0, idx = 0, timer = null;
+
+function setTab(t) {
+  stop(); tab = t; idx = 0;
+  document.getElementById('t0').classList.toggle('active', t === 0);
+  document.getElementById('t1').classList.toggle('active', t === 1);
+  render();
+}
+
+function render() {
+  const list = data[tab], s = list[idx];
+  document.getElementById('stepNum').textContent = `${idx + 1} / ${list.length}`;
+  document.getElementById('memStat').textContent = tab === 0 ? '仅占 1 份代码页框' : '占 2 份冗余页框';
+  document.getElementById('memStat').style.color = tab === 0 ? '#16A34A' : '#DC2626';
+
+  document.getElementById('mapACode').textContent = '→ 页框 #5';
+  document.getElementById('mapBCode').textContent = tab === 0 ? '→ 页框 #5 (共享!)' : '→ 页框 #8 (复制!)';
+  document.getElementById('arrowTxt').textContent = tab === 0
+    ? '⬇ 两个页表同时指向【同一个物理页框 #5】 ⬇'
+    : '⬇ 错误做法：把代码拷贝成了两份（#5 和 #8） ⬇';
+  document.getElementById('arrowTxt').style.color = tab === 0 ? '#0F172A' : '#DC2626';
+
+  document.getElementById('ptA').className = 'pt-card' + (s.on==='a' ? ' on-a' : '');
+  document.getElementById('ptB').className = 'pt-card' + (s.on==='b' ? ' on-b' : '');
+  document.getElementById('stkA').className = 'pt-card' + (s.on==='a' ? ' on-a' : '');
+  document.getElementById('stkB').className = 'pt-card' + (s.on==='b' ? ' on-b' : '');
+  document.getElementById('pcA').textContent = s.pcA;
+  document.getElementById('pcB').textContent = s.pcB;
+  document.getElementById('valA').textContent = s.vA;
+  document.getElementById('valB').textContent = s.vB;
+
+  const pa = document.getElementById('physArea');
+  if (tab === 0) {
+    const codeHtml = lines.map((txt, i) => {
+      let cls = 'code-line', tag = '';
+      if (i === s.a) { cls += ' act-a'; tag += '<span class="pc-tag" style="background:#2563EB;">PC_A</span> '; }
+      if (i === s.b) { if (i !== s.a) cls += ' act-b'; tag += '<span class="pc-tag" style="background:#16A34A;">PC_B</span>'; }
+      return `<div class="${cls}"><span>${txt}</span><span>${tag}</span></div>`;
+    }).join('');
+    pa.innerHTML = `<div class="phys-card"><div class="phys-hd"><span>物理页框 #5（全系统仅此 1 份）</span><span class="pill-ok">只读共享</span></div>${codeHtml}</div>`;
+  } else {
+    pa.innerHTML = `
+      <div class="phys-card dup"><div class="phys-hd"><span>物理页框 #5（给 A 的拷贝）</span><span class="pill-no">占内存</span></div><div class="code-line"><span>int t = x * 2; t = t + 5; return t;</span></div></div>
+      <div class="phys-card dup"><div class="phys-hd"><span>物理页框 #8（给 B 的重复拷贝）</span><span class="pill-no">重复浪费</span></div><div class="code-line"><span>int t = x * 2; t = t + 5; return t;</span></div></div>
+    `;
+  }
+
+  document.getElementById('tipTitle').textContent = s.title;
+  document.getElementById('tipBody').textContent = s.body;
+  document.getElementById('prev').disabled = idx === 0;
+  document.getElementById('next').disabled = idx === list.length - 1;
+}
+
+function go(d) {
+  const n = idx + d;
+  if (n >= 0 && n < data[tab].length) { idx = n; render(); } else stop();
+}
+function reset() { stop(); idx = 0; render(); }
+function toggle() {
+  if (timer) stop();
+  else {
+    if (idx === data[tab].length - 1) idx = 0;
+    render();
+    document.getElementById('play').textContent = '⏸ 暂停';
+    timer = setInterval(() => go(1), 2000);
+  }
+}
+function stop() { if (timer) { clearInterval(timer); timer = null; } document.getElementById('play').textContent = '▶ 自动播放'; }
+
+render();
+</script>
+</body>
+</html>

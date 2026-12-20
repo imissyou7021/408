@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>C程序从编写到运行 - 专业名词标注演示</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* SVG 动态虚线流动动画 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.7s linear infinite;
+        }
+        /* 多色脉冲呼吸灯高亮 */
+        @keyframes pulseBlue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0); }
+        }
+        @keyframes pulsePurple {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(124, 58, 237, 0); }
+        }
+        @keyframes pulseAmber {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0); }
+        }
+        @keyframes pulseEmerald {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(5, 150, 105, 0); }
+        }
+        .hl-blue {
+            border-color: #2563EB !important;
+            background-color: #EFF6FF !important;
+            animation: pulseBlue 1.8s infinite;
+        }
+        .hl-purple {
+            border-color: #7C3AED !important;
+            background-color: #F5F3FF !important;
+            animation: pulsePurple 1.8s infinite;
+        }
+        .hl-amber {
+            border-color: #D97706 !important;
+            background-color: #FFFBEB !important;
+            animation: pulseAmber 1.8s infinite;
+        }
+        .hl-emerald {
+            border-color: #059669 !important;
+            background-color: #ECFDF5 !important;
+            animation: pulseEmerald 1.8s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 12px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .term-tag {
+            display: inline-flex;
+            align-items: center;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 5px;
+            line-height: 1.4;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏 -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">C程序运行与专业名词图解</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="loc-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                        外存 · 硬盘
+                    </span>
+                    <span id="step-indicator" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 mono">
+                        0 / 4
+                    </span>
+                </div>
+            </div>
+
+            <!-- 胶囊 Tab 切换 -->
+            <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-evolve" onclick="switchMode('evolve')" class="py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm">
+                    1. 代码蜕变与专业名词
+                </button>
+                <button id="tab-load" onclick="switchMode('load')" class="py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800">
+                    2. 三种装入(重定位)时机
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主画布区域 -->
+    <main id="canvas-container" class="relative max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col justify-center">
+        
+        <!-- SVG 动态连线层 -->
+        <svg id="connector-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                </marker>
+                <marker id="arrow-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                </marker>
+                <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                </marker>
+                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                </marker>
+            </defs>
+            <g id="svg-paths-layer"></g>
+        </svg>
+
+        <!-- ==================== Tab 1：代码蜕变与专业名词 (Step 0 ~ 4) ==================== -->
+        <div id="view-evolve" class="flex flex-col gap-2">
+            
+            <!-- Step 0: 源程序 main.c & math.c -->
+            <section id="ev-card-0" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white mono text-[10px] font-bold">main.c / math.c</span>
+                        <span class="term-tag bg-slate-100 text-slate-700 border border-slate-300">源程序 Source Code</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-slate-400">存放在硬盘</span>
+                </div>
+                <div class="grid grid-cols-12 gap-2 items-center">
+                    <div class="col-span-7 mono text-[10.5px] leading-relaxed bg-slate-50 p-2 rounded-lg border border-slate-200/80 text-slate-700">
+                        <div class="text-slate-400 text-[9px]">// main.c</div>
+                        <div><span class="text-purple-600 font-bold">extern int</span> <span class="text-rose-600 font-bold">add</span>();</div>
+                        <div><span class="text-blue-600 font-bold">int</span> <span class="text-blue-700 font-bold">x = 10</span>;</div>
+                        <div><span class="text-blue-700 font-bold">x</span> = <span class="text-rose-600 font-bold">add</span>(<span class="text-blue-700 font-bold">x</span>, 5);</div>
+                        <div class="border-t border-slate-200 mt-1 pt-1 text-slate-500 text-[9.5px]">// math.c: int add(a,b)</div>
+                    </div>
+                    <div class="col-span-5 flex flex-col gap-1.5 text-[10px]">
+                        <div class="p-1.5 rounded-lg bg-slate-50 border border-slate-200">
+                            <div class="font-bold text-slate-800">【符号名】</div>
+                            <div class="text-slate-500 leading-tight mt-0.5">全是 <b class="mono text-slate-700">x, add</b> 字母名，无任何数字地址</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 动作箭头标签 1：编译 (Compile) -->
+            <div id="ev-arrow-1" class="hidden items-center justify-center py-0.5">
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold shadow-sm">
+                    ↓ 【编译 Compile】编译器翻译成机器码
+                </span>
+            </div>
+
+            <!-- Step 1: 目标模块 main.o & math.o -->
+            <section id="ev-card-1" class="hidden card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-blue-600 text-white mono text-[10px] font-bold">main.o / math.o</span>
+                        <span class="term-tag bg-blue-50 text-blue-700 border border-blue-300">目标模块 Object Module</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-blue-600">存放在硬盘</span>
+                </div>
+                <div class="grid grid-cols-12 gap-2 items-center">
+                    <div class="col-span-7 mono text-[10.5px] space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-200/80">
+                        <div><b>0x0000:</b> CALL <span class="bg-rose-100 text-rose-700 px-1 rounded font-bold">add(?)</span></div>
+                        <div><b>0x0004:</b> MOV <span class="text-blue-700 font-bold">[0x0060]</span>, EAX</div>
+                        <div class="border-t border-slate-200 pt-1 text-slate-500 text-[9.5px]">math.o 也从 <b>0x0000</b> 起编</div>
+                    </div>
+                    <div class="col-span-5 flex flex-col gap-1 text-[10px]">
+                        <div class="p-1.5 rounded-lg bg-blue-50/70 border border-blue-200">
+                            <div class="font-bold text-blue-900">【相对/逻辑地址】</div>
+                            <div class="text-blue-700 leading-tight mt-0.5">各自从 <b class="mono">0x0000</b> 独立编址</div>
+                        </div>
+                        <div class="p-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-center">
+                            【外部符号未解析】add=?
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 动作箭头标签 2：链接 (Link) -->
+            <div id="ev-arrow-2" class="hidden items-center justify-center py-0.5">
+                <span class="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-[10px] font-bold shadow-sm">
+                    ↓ 【链接 Link】链接器合并多文件并解析符号
+                </span>
+            </div>
+
+            <!-- Step 2: 装入模块 app.exe -->
+            <section id="ev-card-2" class="hidden card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-purple-700 text-white mono text-[10px] font-bold">app.exe</span>
+                        <span class="term-tag bg-purple-50 text-purple-700 border border-purple-300">装入模块 Load Module</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-purple-600">完整可执行文件</span>
+                </div>
+                <div class="grid grid-cols-12 gap-2 items-center">
+                    <div class="col-span-7 mono text-[10.5px] space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-200/80">
+                        <div class="text-purple-700"><b>0x0000:</b> add() 函数体</div>
+                        <div><b>0x0020:</b> CALL <span class="bg-emerald-100 text-emerald-800 px-1 rounded font-bold">0x0000</span></div>
+                        <div><b>0x0024:</b> MOV <span class="text-purple-700 font-bold">[0x0080]</span>, EAX</div>
+                    </div>
+                    <div class="col-span-5 flex flex-col gap-1 text-[10px]">
+                        <div class="p-1.5 rounded-lg bg-purple-50/70 border border-purple-200">
+                            <div class="font-bold text-purple-900">【符号解析】</div>
+                            <div class="text-purple-700 leading-tight mt-0.5">填好 <b class="mono">add=0x0000</b></div>
+                        </div>
+                        <div class="p-1 rounded-lg bg-purple-50/70 border border-purple-200 text-purple-900 font-bold text-center">
+                            【统一逻辑地址空间】
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 动作箭头标签 3：装入 / 载入 (Load) -->
+            <div id="ev-arrow-3" class="hidden items-center justify-center py-0.5">
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold shadow-sm">
+                    ↓ 【装入 / 载入 Load】OS 装入程序搬入主存并重定位
+                </span>
+            </div>
+
+            <!-- Step 4 专属: CPU 寄存器面板 -->
+            <section id="ev-cpu-box" class="hidden card-base p-2 items-center justify-between gap-2">
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-600 animate-ping"></span>
+                        <span class="text-xs font-bold text-slate-900">CPU 控制器 & 寄存器</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-emerald-700 mt-0.5">【取指执行】按物理地址读写</span>
+                </div>
+                <div class="flex items-center gap-1.5 mono text-[10.5px]">
+                    <div class="px-2 py-1 rounded bg-emerald-50 border border-emerald-300 font-bold text-emerald-800">
+                        PC: 0x2020
+                    </div>
+                    <div class="px-2 py-1 rounded bg-amber-50 border border-amber-300 font-bold text-amber-800">
+                        EAX: 10+5=15
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 3 & 4: 物理内存 (主存 RAM) -->
+            <section id="ev-ram-box" class="hidden card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-amber-600 text-white mono text-[10px] font-bold">RAM</span>
+                        <span class="term-tag bg-amber-50 text-amber-800 border border-amber-300">物理内存 (主存)</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                        +创建进程 PCB
+                    </span>
+                </div>
+                <div class="grid grid-cols-12 gap-2 items-center">
+                    <div class="col-span-7 mono text-[10.5px] space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-200/80">
+                        <div class="text-slate-600"><b>0x2000:</b> add() 函数体</div>
+                        <div id="ev-ram-inst" class="px-1 py-0.5 rounded text-slate-800">
+                            <b>0x2020:</b> CALL 0x2000
+                        </div>
+                        <div class="px-1 text-slate-800">
+                            <b>0x2024:</b> MOV <span class="text-amber-700 font-bold">[0x2080]</span>, EAX
+                        </div>
+                        <div id="ev-ram-data" class="flex justify-between items-center px-1.5 py-1 rounded border border-slate-200 bg-white">
+                            <span><b>0x2080:</b> x</span>
+                            <span id="ev-x-val" class="font-bold text-blue-700">x = 10</span>
+                        </div>
+                    </div>
+                    <div class="col-span-5 flex flex-col gap-1 text-[10px]">
+                        <div class="p-1.5 rounded-lg bg-amber-50/80 border border-amber-200">
+                            <div class="font-bold text-amber-900">【地址重定位】</div>
+                            <div class="text-amber-800 leading-tight mt-0.5">逻辑地址 + 基址 <b class="mono">0x2000</b></div>
+                        </div>
+                        <div class="p-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200">
+                            <div class="font-bold text-emerald-900">【物理地址】</div>
+                            <div class="text-emerald-700 leading-tight mt-0.5">内存条真实硬件地址 (<b class="mono">0x2080</b>)</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ==================== Tab 2：三种装入(重定位)时机 (Step 0 ~ 3) ==================== -->
+        <div id="view-load" class="hidden flex-col gap-2.5">
+            
+            <!-- 顶部基准卡片 -->
+            <section id="ld-base-card" class="card-base p-2.5 flex items-center justify-between">
+                <div>
+                    <div class="text-xs font-bold text-slate-800">装入模块指令: <span class="mono text-purple-700">MOV [0x0080], EAX</span></div>
+                    <div class="text-[10px] text-slate-500 mt-0.5">逻辑地址 <b class="mono text-slate-700">0x0080</b> + 物理基址 <b class="mono text-amber-700">0x2000</b></div>
+                </div>
+                <div class="px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 mono text-[11px] font-bold text-slate-800 text-center">
+                    <div class="text-[9px] text-slate-400">目标物理地址</div>
+                    <div>0x2080</div>
+                </div>
+            </section>
+
+            <!-- 1. 绝对装入 -->
+            <section id="ld-card-1" class="card-base p-2.5 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-800">1. 绝对装入</span>
+                        <span class="term-tag bg-blue-50 text-blue-700 border border-blue-200">编译时确定物理地址</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-rose-600">不可移动</span>
+                </div>
+                <div class="mono text-[11px] bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100 flex items-center justify-between">
+                    <span class="text-slate-500">编译器直接写死:</span>
+                    <span id="ld-txt-1" class="font-bold text-slate-400">等待演示...</span>
+                </div>
+            </section>
+
+            <!-- 2. 静态重定位 -->
+            <section id="ld-card-2" class="card-base p-2.5 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-800">2. 静态重定位</span>
+                        <span class="term-tag bg-amber-50 text-amber-700 border border-amber-200">装入内存时一次性改</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-amber-600">运行中不可移</span>
+                </div>
+                <div class="mono text-[11px] bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100 flex items-center justify-between">
+                    <span class="text-slate-500">装入程序改写内存:</span>
+                    <span id="ld-txt-2" class="font-bold text-slate-400">等待演示...</span>
+                </div>
+            </section>
+
+            <!-- 3. 动态重定位 -->
+            <section id="ld-card-3" class="card-base p-2.5 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-slate-800">3. 动态重定位</span>
+                        <span class="term-tag bg-emerald-50 text-emerald-700 border border-emerald-200">执行时硬件寄存器算</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-emerald-600">支持移动(现代OS)</span>
+                </div>
+                <div class="mono text-[11px] bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100 flex items-center justify-between">
+                    <span class="text-slate-500">CPU重定位寄存器:</span>
+                    <span id="ld-txt-3" class="font-bold text-slate-400">等待演示...</span>
+                </div>
+            </section>
+
+        </div>
+
+    </main>
+
+    <!-- 底部固定操作栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3.5 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简步骤解说文字 (严格 <= 22字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-600 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    编写源程序：只有符号名 x 和 add，无任何地址
+                </p>
+            </div>
+
+            <!-- 控制按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button id="btn-reset" onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 双模式步骤配置（每条解说严格控制在22字以内）
+        const MODES = {
+            evolve: {
+                steps: [
+                    { caption: "编写源程序：只有符号名 x 和 add，无任何地址", loc: "外存 · 硬盘", dot: "bg-slate-600", btn: "bg-blue-600" },
+                    { caption: "编译成目标模块：各自从0编相对地址，add未解析", loc: "外存 · 硬盘", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "链接成装入模块：合并多文件，解析符号统一逻辑地址", loc: "外存 · 硬盘", dot: "bg-purple-600", btn: "bg-purple-600" },
+                    { caption: "装入主存：地址重定位(+0x2000)转为物理地址并建PCB", loc: "主存 · RAM", dot: "bg-amber-600", btn: "bg-amber-600" },
+                    { caption: "CPU取指执行：按物理地址0x2080将结果15写回x", loc: "CPU + 主存", dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            },
+            load: {
+                steps: [
+                    { caption: "逻辑地址0x0080，准备装入物理基址0x2000", loc: "重定位对比", dot: "bg-slate-500", btn: "bg-blue-600" },
+                    { caption: "绝对装入：编译时直接写死物理地址0x2080", loc: "编译阶段", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "静态重定位：装入瞬间一次性把内存改写为0x2080", loc: "装入瞬间", dot: "bg-amber-600", btn: "bg-amber-600" },
+                    { caption: "动态重定位：运行瞬间重定位寄存器2000+80实时算", loc: "执行瞬间", dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            }
+        };
+
+        let currentMode = 'evolve';
+        let currentStep = 0;
+
+        // 获取元素锚点相对容器坐标
+        function getAnchor(elId, anchor = 'center') {
+            const container = document.getElementById('canvas-container').getBoundingClientRect();
+            const el = document.getElementById(elId);
+            if (!el || el.offsetParent === null) return { x: 0, y: 0 };
+            const rect = el.getBoundingClientRect();
+            const x = rect.left - container.left;
+            const y = rect.top - container.top;
+            const w = rect.width;
+            const h = rect.height;
+
+            if (anchor === 'top') return { x: x + w / 2, y: y };
+            if (anchor === 'bottom') return { x: x + w / 2, y: y + h };
+            if (anchor === 'left') return { x: x, y: y + h / 2 };
+            if (anchor === 'right') return { x: x + w, y: y + h / 2 };
+            return { x: x + w / 2, y: y + h / 2 };
+        }
+
+        // 添加动态 SVG 虚线流动箭头
+        function addSvgPath(d, color) {
+            const layer = document.getElementById('svg-paths-layer');
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const colorMap = {
+                blue: '#2563EB',
+                purple: '#7C3AED',
+                amber: '#D97706',
+                emerald: '#059669'
+            };
+            path.setAttribute('d', d);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', colorMap[color] || '#2563EB');
+            path.setAttribute('stroke-width', '2.5');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('marker-end', `url(#arrow-${color})`);
+            path.classList.add('animate-flow');
+            layer.appendChild(path);
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                evolve: { id: 'tab-evolve', activeText: 'text-blue-600' },
+                load: { id: 'tab-load', activeText: 'text-amber-600' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                const view = document.getElementById(`view-${k}`);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].activeText} shadow-sm`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            renderStep();
+        }
+
+        function renderStep() {
+            document.getElementById('svg-paths-layer').innerHTML = '';
+            document.querySelectorAll('.hl-blue, .hl-purple, .hl-amber, .hl-emerald').forEach(el => {
+                el.classList.remove('hl-blue', 'hl-purple', 'hl-amber', 'hl-emerald');
+            });
+
+            const cfg = MODES[currentMode];
+            const maxStep = cfg.steps.length - 1;
+            const sData = cfg.steps[currentStep];
+
+            document.getElementById('loc-badge').textContent = sData.loc;
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = sData.caption;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${sData.dot}`;
+            document.getElementById('progress-bar').style.width = `${(currentStep / maxStep) * 100}%`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${sData.btn}`;
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            if (currentMode === 'evolve') renderEvolve();
+            else renderLoad();
+        }
+
+        // ==================== Tab 1：代码蜕变与专业名词渲染 ====================
+        function renderEvolve() {
+            const c0 = document.getElementById('ev-card-0');
+            const c1 = document.getElementById('ev-card-1');
+            const c2 = document.getElementById('ev-card-2');
+            const cpuBox = document.getElementById('ev-cpu-box');
+            const ramBox = document.getElementById('ev-ram-box');
+
+            const arr1 = document.getElementById('ev-arrow-1');
+            const arr2 = document.getElementById('ev-arrow-2');
+            const arr3 = document.getElementById('ev-arrow-3');
+
+            const ramInst = document.getElementById('ev-ram-inst');
+            const ramData = document.getElementById('ev-ram-data');
+            const xVal = document.getElementById('ev-x-val');
+
+            // 隐藏所有阶段元素
+            [c0, c1, c2, ramBox].forEach(el => el.classList.add('hidden'));
+            [cpuBox, arr1, arr2, arr3].forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            });
+
+            ramInst.className = "px-1 py-0.5 rounded text-slate-800";
+            ramData.className = "flex justify-between items-center px-1.5 py-1 rounded border border-slate-200 bg-white";
+            xVal.textContent = "x = 10";
+            xVal.className = "font-bold text-blue-700";
+
+            if (currentStep === 0) {
+                // Step 0: 源程序
+                c0.classList.remove('hidden');
+                c0.classList.add('hl-blue');
+            } else if (currentStep === 1) {
+                // Step 1: 编译 -> 目标模块
+                c0.classList.remove('hidden');
+                arr1.classList.remove('hidden');
+                arr1.classList.add('flex');
+                c1.classList.remove('hidden');
+                c1.classList.add('hl-blue');
+            } else if (currentStep === 2) {
+                // Step 2: 链接 -> 装入模块
+                c1.classList.remove('hidden');
+                arr2.classList.remove('hidden');
+                arr2.classList.add('flex');
+                c2.classList.remove('hidden');
+                c2.classList.add('hl-purple');
+            } else if (currentStep === 3) {
+                // Step 3: 装入/载入 -> 物理内存 (地址重定位)
+                c2.classList.remove('hidden');
+                arr3.classList.remove('hidden');
+                arr3.classList.add('flex');
+                ramBox.classList.remove('hidden');
+                ramBox.classList.add('hl-amber');
+            } else if (currentStep === 4) {
+                // Step 4: CPU 取指执行
+                cpuBox.classList.remove('hidden');
+                cpuBox.classList.add('flex', 'hl-emerald');
+                ramBox.classList.remove('hidden');
+                ramBox.classList.add('hl-emerald');
+
+                ramInst.className = "px-1 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold";
+                ramData.className = "flex justify-between items-center px-1.5 py-1 rounded border-2 border-emerald-500 bg-emerald-50";
+                xVal.textContent = "10 → 15 ✓";
+                xVal.className = "font-bold text-emerald-700";
+
+                const p1 = getAnchor('ev-cpu-box', 'bottom');
+                const p2 = getAnchor('ev-ram-box', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'emerald');
+            }
+        }
+
+        // ==================== Tab 2：三种装入(重定位)时机渲染 ====================
+        function renderLoad() {
+            const t1 = document.getElementById('ld-txt-1');
+            const t2 = document.getElementById('ld-txt-2');
+            const t3 = document.getElementById('ld-txt-3');
+
+            t1.textContent = currentStep >= 1 ? "MOV [0x2080], EAX (写死)" : "等待演示...";
+            t1.className = currentStep >= 1 ? "font-bold text-blue-700" : "font-bold text-slate-400";
+
+            t2.textContent = currentStep >= 2 ? "内存改为 MOV [0x2080]" : "等待演示...";
+            t2.className = currentStep >= 2 ? "font-bold text-amber-700" : "font-bold text-slate-400";
+
+            t3.textContent = currentStep >= 3 ? "内存存[0x0080] + 寄存器0x2000" : "等待演示...";
+            t3.className = currentStep >= 3 ? "font-bold text-emerald-700" : "font-bold text-slate-400";
+
+            if (currentStep === 0) {
+                document.getElementById('ld-base-card').classList.add('hl-blue');
+            } else if (currentStep === 1) {
+                document.getElementById('ld-base-card').classList.add('hl-blue');
+                document.getElementById('ld-card-1').classList.add('hl-blue');
+                const p1 = getAnchor('ld-base-card', 'bottom');
+                const p2 = getAnchor('ld-card-1', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'blue');
+            } else if (currentStep === 2) {
+                document.getElementById('ld-base-card').classList.add('hl-amber');
+                document.getElementById('ld-card-2').classList.add('hl-amber');
+                const p1 = getAnchor('ld-base-card', 'left');
+                const p2 = getAnchor('ld-card-2', 'left');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x - 16} ${p1.y + 30}, ${p2.x - 16} ${p2.y - 30}, ${p2.x} ${p2.y}`, 'amber');
+            } else if (currentStep === 3) {
+                document.getElementById('ld-base-card').classList.add('hl-emerald');
+                document.getElementById('ld-card-3').classList.add('hl-emerald');
+                const p1 = getAnchor('ld-base-card', 'right');
+                const p2 = getAnchor('ld-card-3', 'right');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x + 16} ${p1.y + 45}, ${p2.x + 16} ${p2.y - 45}, ${p2.x} ${p2.y}`, 'emerald');
+            }
+        }
+
+        function nextStep() {
+            const maxStep = MODES[currentMode].steps.length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                renderStep();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+            }
+        }
+
+        function resetDemo() {
+            currentStep = 0;
+            renderStep();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => renderStep());
+        window.addEventListener('resize', () => renderStep());
+    </script>
+</body>
+</html>

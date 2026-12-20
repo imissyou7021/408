@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>概率论怪词怎么来的：分位点 · 置信区间 · 弃真存伪全图解</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background-color: #ffffff;
+    color: #0f172a;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100vh;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 14px 14px;
+    gap: 8px;
+  }
+  /* 顶部标题栏 */
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .title-bar {
+    width: 6px;
+    height: 16px;
+    border-radius: 99px;
+    background: #2563eb;
+    flex-shrink: 0;
+  }
+  h1 {
+    font-size: 13.5px;
+    font-weight: 900;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    flex-shrink: 0;
+  }
+  /* 顶部 3 个胶囊 Tab */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 99px;
+    border: 1px solid #e2e8f0;
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    padding: 6px 2px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .tab-btn.active {
+    background: #ffffff;
+    color: #2563eb;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+  /* 视图容器 */
+  .view-section {
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+    justify-content: space-between;
+  }
+  .view-section.active {
+    display: flex;
+  }
+  .card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 9px 10px;
+  }
+  /* 子胶囊按钮 */
+  .sub-pills {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+  }
+  .sub-btn {
+    border: none;
+    background: transparent;
+    padding: 5px 2px;
+    border-radius: 10px;
+    font-size: 9.5px;
+    font-weight: 900;
+    color: #475569;
+    cursor: pointer;
+    line-height: 1.25;
+  }
+  .sub-btn.active {
+    background: #ffffff;
+    color: #2563eb;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+  .sub-btn small {
+    display: block;
+    font-size: 8px;
+    font-weight: 700;
+    opacity: 0.85;
+  }
+  /* 痛点 -> 诞生 紧凑条 */
+  .origin-strip {
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 6px 9px;
+    font-size: 10.5px;
+    line-height: 1.38;
+  }
+  .origin-row {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .origin-row + .origin-row {
+    margin-top: 3px;
+    padding-top: 3px;
+    border-top: 1px dashed #cbd5e1;
+  }
+  .tag-pain {
+    background: #ffe4e6;
+    color: #be123c;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .tag-born {
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .pill-tag {
+    font-size: 9.5px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 99px;
+  }
+  .pill-blue { background: #dbeafe; color: #1e40af; }
+  .pill-amber { background: #fef3c7; color: #92400e; }
+  .pill-rose { background: #ffe4e6; color: #9f1239; }
+  .pill-green { background: #d1fae5; color: #065f46; }
+  .pill-purple { background: #f3e8ff; color: #6b21a8; }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: #2563eb;
+    height: 6px;
+    cursor: pointer;
+  }
+  .action-btn {
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 99px;
+    cursor: pointer;
+  }
+  .action-btn.outline {
+    background: #ffffff;
+    color: #2563eb;
+  }
+  .action-btn:active {
+    transform: scale(0.95);
+  }
+  /* 金句条 */
+  .one-liner {
+    background: #fffbeb;
+    border: 1.5px solid #fde68a;
+    border-radius: 11px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 900;
+    color: #92400e;
+    text-align: center;
+  }
+  /* 底部固定控制栏 */
+  .explain-box {
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 8px 10px;
+    margin-bottom: 7px;
+  }
+  .explain-title {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #1d4ed8;
+    margin-bottom: 2px;
+  }
+  .explain-desc {
+    font-size: 11px;
+    font-weight: 700;
+    color: #334155;
+    line-height: 1.38;
+  }
+  .nav-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 2fr;
+    gap: 8px;
+  }
+  .nav-btn {
+    border: 1px solid #e2e8f0;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 10px 6px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .nav-btn.next {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+  }
+  .nav-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  /* 极简自测 */
+  .quiz-opts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .q-opt {
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 6px 6px;
+    border-radius: 9px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .q-opt.correct { background: #059669; color: #ffffff; border-color: #059669; }
+  .q-opt.wrong { background: #e11d48; color: #ffffff; border-color: #e11d48; }
+  .q-opt.dim { background: #f1f5f9; color: #94a3b8; }
+
+  @keyframes popIn {
+    0% { opacity: 0; transform: scaleX(0.6); }
+    100% { opacity: 1; transform: scaleX(1); }
+  }
+  .net-anim {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: popIn 0.25s ease-out forwards;
+  }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 顶部标题与胶囊 Tab -->
+  <header>
+    <div class="header-top">
+      <div class="title-wrap">
+        <span class="title-bar"></span>
+        <h1>概率论怪词怎么来的：分位点 · 置信区间 · 弃真存伪</h1>
+      </div>
+      <span id="top-badge" class="badge mono">1 / 3</span>
+    </div>
+    <div class="tabs">
+      <button id="tab-1" class="tab-btn active" onclick="switchTab(1)">1. 分位点与三大分布</button>
+      <button id="tab-2" class="tab-btn" onclick="switchTab(2)">2. 置信区间(细针vs网)</button>
+      <button id="tab-3" class="tab-btn" onclick="switchTab(3)">3. 弃真存伪(质检判案)</button>
+    </div>
+  </header>
+
+  <!-- ==================== TAB 1: 分位点与三大分布怎么来的 ==================== -->
+  <section id="view-1" class="view-section active">
+    <div class="sub-pills">
+      <button id="t1-s0" class="sub-btn active" onclick="setT1Sub(0)">① 上侧α分位点<small>切尾巴警报线</small></button>
+      <button id="t1-s1" class="sub-btn" onclick="setT1Sub(1)">② 卡方 χ²<small>平方求和防抵消</small></button>
+      <button id="t1-s2" class="sub-btn" onclick="setT1Sub(2)">③ t 分布<small>未知σ²拿S²顶替</small></button>
+      <button id="t1-s3" class="sub-btn" onclick="setT1Sub(3)">④ F 分布<small>两台机器比波动</small></button>
+    </div>
+
+    <!-- 痛点 -> 诞生 卡片 -->
+    <div id="t1-origin" class="origin-strip"></div>
+
+    <!-- 交互动画舞台 -->
+    <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+      <div class="row-between">
+        <span id="t1-chart-title" style="font-size:11px; font-weight:900;">谁的右尾巴面积等于 α，谁就是上侧 α 分位点</span>
+        <span id="t1-chart-pill" class="pill-tag pill-rose mono">α=0.05 → u=1.645</span>
+      </div>
+
+      <!-- 动态交互控制条 -->
+      <div id="t1-ctrl-bar" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:5px 9px;"></div>
+
+      <div style="width:100%; height:142px;">
+        <svg id="svg-t1" viewBox="0 0 360 142" style="width:100%; height:100%; overflow:visible;">
+          <g id="layer-t1"></g>
+        </svg>
+      </div>
+
+      <div id="t1-oneliner" class="one-liner mono"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: 置信区间怎么来的（细针 vs 撒网） ==================== -->
+  <section id="view-2" class="view-section">
+    <!-- 痛点 -> 诞生 卡片 -->
+    <div class="origin-strip">
+      <div class="origin-row">
+        <span class="tag-pain">痛点</span>
+        <span>点估计（如样本均值 <span class="mono" style="font-weight:800;">175cm</span>）像<strong>拿一根细针扎靶心</strong>，几乎必偏，扎不中真实均值 <span class="mono" style="font-weight:800;">μ</span>。</span>
+      </div>
+      <div class="origin-row">
+        <span class="tag-born">诞生</span>
+        <span>把细针放宽成<strong>一张网（置信区间）</strong>，算出网能套住真值 <span class="mono" style="font-weight:800;">μ</span> 的成功率（如 <span class="mono" style="font-weight:800;">95%</span> 置信度）。</span>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+      <div class="row-between">
+        <span id="t2-title" style="font-size:11px; font-weight:900;">🎣 细针(必偏) vs 撒15张网(95%套住鱼)</span>
+        <div style="display:flex; gap:5px;">
+          <button id="t2-mode-btn" class="action-btn outline" onclick="toggleNetMode()">看细针必偏</button>
+          <button id="t2-recast-btn" class="action-btn" onclick="recastNets()">↻ 重新撒网</button>
+        </div>
+      </div>
+
+      <div style="width:100%; height:172px;">
+        <svg id="svg-t2" viewBox="0 0 360 172" style="width:100%; height:100%; overflow:visible;">
+          <g id="layer-t2"></g>
+        </svg>
+      </div>
+
+      <div class="one-liner">
+        防坑铁律：真值 <span class="mono" style="color:#2563eb;">μ</span> 是不动的鱼，区间才是撒出去的网！
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: 弃真存伪怎么来的（药厂质检判案） ==================== -->
+  <section id="view-3" class="view-section">
+    <!-- 场景痛点卡片 -->
+    <div class="origin-strip">
+      <div class="origin-row">
+        <span class="tag-pain">场景</span>
+        <span>药厂声称有效成分 <span class="mono" style="font-weight:800;">100mg</span>（默认好人 <span class="mono">H₀</span>），质检抽检只有 <span class="mono" style="font-weight:800;">96mg</span>，是手气差还是造假？</span>
+      </div>
+      <div class="origin-row">
+        <span class="tag-born">判案</span>
+        <span>划定“定罪门槛”，只要靠抽样判案，就必然面临<strong>冤枉好人（弃真 α）</strong>和<strong>放走坏人（存伪 β）</strong>！</span>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+      <div class="row-between">
+        <span style="font-size:10.5px; font-weight:900;">🎚️ 左右拖动“定罪门槛线”：</span>
+        <span id="t3-tradeoff-pill" class="pill-tag pill-amber mono">α=5% | β=18%</span>
+      </div>
+
+      <input id="crit-slider" type="range" min="150" max="230" step="5" value="190" oninput="onCritSlide(this.value)">
+
+      <div style="width:100%; height:112px;">
+        <svg id="svg-t3" viewBox="0 0 360 112" style="width:100%; height:100%; overflow:visible;">
+          <g id="layer-t3"></g>
+        </svg>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:10px; text-align:center;">
+        <div style="background:#fff1f2; border:1.5px solid #fecdd3; border-radius:9px; padding:5px;">
+          <div style="font-weight:900; color:#e11d48;">🚨 弃真 (α) = 冤枉好人</div>
+          <div style="color:#475569; font-size:9px; margin-top:1px;">药合格(H₀真)却判造假</div>
+        </div>
+        <div style="background:#fef3c7; border:1.5px solid #fde68a; border-radius:9px; padding:5px;">
+          <div style="font-weight:900; color:#d97706;">🙈 存伪 (β) = 放走坏人</div>
+          <div style="color:#475569; font-size:9px; margin-top:1px;">药造假(H₀假)却判合格</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3道一击必杀自测题 -->
+    <div class="card" style="background:#fffbeb; border-color:#fde68a; padding:7px 9px;">
+      <div class="row-between" style="margin-bottom:3px;">
+        <span style="font-size:10px; font-weight:900; color:#92400e;">⚡ 一击必杀自测 (<span id="q-num">1</span>/3)</span>
+        <button class="action-btn" style="background:#d97706; border-color:#d97706; padding:2px 8px;" onclick="nextQuiz()">下一题 ↻</button>
+      </div>
+      <div id="q-text" style="font-size:10.5px; font-weight:900; color:#0f172a;"></div>
+      <div id="q-opts" class="quiz-opts"></div>
+    </div>
+  </section>
+
+  <!-- 底部固定控制栏 -->
+  <footer>
+    <div class="explain-box">
+      <div id="explain-title" class="explain-title">① 上侧 α 分位点 = 切尾巴警报线</div>
+      <div id="explain-desc" class="explain-desc">下标是几，切线右边的红尾巴面积就是几。</div>
+    </div>
+
+    <div class="nav-grid">
+      <button class="nav-btn" onclick="resetApp()">重置</button>
+      <button id="btn-prev" class="nav-btn" onclick="prevTab()">上一步</button>
+      <button id="btn-next" class="nav-btn next" onclick="nextTab()">下一步：置信区间 →</button>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+const ALPHA_TABLE = {
+  1: { a: 0.01, u: '2.326', xPos: 256 },
+  2: { a: 0.025, u: '1.960', xPos: 242 },
+  3: { a: 0.05, u: '1.645', xPos: 228 },
+  4: { a: 0.10, u: '1.282', xPos: 212 }
+};
+
+const QUIZ_BANK = [
+  {
+    q: '1. 药厂实际合格(H₀真)，质检员却判它造假，这叫什么错误？',
+    opts: ['A. 弃真错误 (α)', 'B. 存伪错误 (β)', 'C. 两者都是', 'D. 没犯错误'],
+    ans: 0,
+    tip: '弃真(α) = 把真的扔掉 = 冤枉好人；存伪(β) = 把假的留下 = 放走坏人。'
+  },
+  {
+    q: '2. 算出 95% 置信区间为 (173, 177)，以下说法正确的是？',
+    opts: ['A. μ 落入 (173,177) 概率 95%', 'B. 撒 100 张随机网约 95 张套住 μ', 'C. μ 一定等于 175', 'D. 95% 人身高在 173~177'],
+    ans: 1,
+    tip: '鱼(μ)不动，网(区间)在动！具体算出来的区间已经固定，不再有概率。'
+  },
+  {
+    q: '3. 标准正态分位点 u_(1-α) 等于多少？',
+    opts: ['A. 1 - u_α', 'B. -u_α', 'C. u_α / 2', 'D. 1 / u_α'],
+    ans: 1,
+    tip: '左右对称：左尾巴面积 α 的刻度，正好就是右尾巴面积 α 刻度的相反数。'
+  }
+];
+
+const state = {
+  tab: 1,
+  t1Sub: 0,
+  alphaIdx: 3,
+  chiSquared: true, // true: 平方和全正; false: 直接相加正负抵消
+  tSampleN: 4,      // 4 (小样本矮胖) vs 50 (大样本贴近正态)
+  netMode: 'net',   // 'net' (撒15张网) vs 'needle' (细针必偏)
+  nets: [],
+  critX: 190,
+  quizIdx: 0,
+  quizPicked: -1
+};
+
+function generateNets() {
+  const arr = [];
+  for (let i = 0; i < 15; i++) {
+    const u1 = Math.random() || 0.01;
+    const u2 = Math.random();
+    const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    const center = 180 + z * 18;
+    const hw = 35;
+    const hit = (180 >= center - hw) && (180 <= center + hw);
+    arr.push({ c: center, hw, hit });
+  }
+  if (arr.every(n => n.hit)) {
+    arr[5].c = 224;
+    arr[5].hit = false;
+  }
+  state.nets = arr;
+}
+
+function switchTab(t) {
+  state.tab = t;
+  render();
+}
+
+function setT1Sub(s) {
+  state.t1Sub = s;
+  renderTab1();
+}
+
+function onAlphaSlide(val) {
+  state.alphaIdx = parseInt(val, 10);
+  renderTab1();
+}
+
+function toggleChiMode() {
+  state.chiSquared = !state.chiSquared;
+  renderTab1();
+}
+
+function toggleTSample() {
+  state.tSampleN = state.tSampleN === 4 ? 50 : 4;
+  renderTab1();
+}
+
+function toggleNetMode() {
+  state.netMode = state.netMode === 'net' ? 'needle' : 'net';
+  renderTab2();
+}
+
+function recastNets() {
+  state.netMode = 'net';
+  generateNets();
+  renderTab2();
+}
+
+function onCritSlide(val) {
+  state.critX = parseInt(val, 10);
+  renderTab3();
+}
+
+function pickQuiz(idx) {
+  state.quizPicked = idx;
+  renderTab3();
+}
+
+function nextQuiz() {
+  state.quizIdx = (state.quizIdx + 1) % QUIZ_BANK.length;
+  state.quizPicked = -1;
+  renderTab3();
+}
+
+function resetApp() {
+  state.tab = 1;
+  state.t1Sub = 0;
+  state.alphaIdx = 3;
+  state.chiSquared = true;
+  state.tSampleN = 4;
+  state.netMode = 'net';
+  state.critX = 190;
+  state.quizIdx = 0;
+  state.quizPicked = -1;
+  document.getElementById('crit-slider').value = 190;
+  generateNets();
+  render();
+}
+
+function prevTab() {
+  if (state.tab > 1) {
+    state.tab--;
+    render();
+  }
+}
+
+function nextTab() {
+  if (state.tab < 3) {
+    state.tab++;
+    render();
+  }
+}
+
+function render() {
+  [1, 2, 3].forEach(i => {
+    document.getElementById(`tab-${i}`).className = state.tab === i ? 'tab-btn active' : 'tab-btn';
+    document.getElementById(`view-${i}`).className = state.tab === i ? 'view-section active' : 'view-section';
+  });
+
+  document.getElementById('top-badge').textContent = `${state.tab} / 3`;
+  document.getElementById('btn-prev').disabled = state.tab === 1;
+
+  const btnNext = document.getElementById('btn-next');
+  if (state.tab === 3) {
+    btnNext.disabled = true;
+    btnNext.textContent = '全通关 ✓';
+    btnNext.style.background = '#059669';
+    btnNext.style.borderColor = '#059669';
+  } else {
+    btnNext.disabled = false;
+    btnNext.style.background = '#2563eb';
+    btnNext.style.borderColor = '#2563eb';
+    btnNext.textContent = state.tab === 1 ? '下一步：置信区间 →' : '下一步：弃真存伪 →';
+  }
+
+  if (state.tab === 1) renderTab1();
+  else if (state.tab === 2) renderTab2();
+  else renderTab3();
+}
+
+function renderTab1() {
+  [0, 1, 2, 3].forEach(i => {
+    document.getElementById(`t1-s${i}`).className = state.t1Sub === i ? 'sub-btn active' : 'sub-btn';
+  });
+
+  const originEl = document.getElementById('t1-origin');
+  const titleEl = document.getElementById('t1-chart-title');
+  const pillEl = document.getElementById('t1-chart-pill');
+  const ctrlBar = document.getElementById('t1-ctrl-bar');
+  const onelinerEl = document.getElementById('t1-oneliner');
+  const layer = document.getElementById('layer-t1');
+
+  let svg = '';
+  const baseLineY = 116;
+
+  if (state.t1Sub === 0) {
+    const info = ALPHA_TABLE[state.alphaIdx];
+    originEl.innerHTML = `
+      <div class="origin-row"><span class="tag-pain">痛点</span><span>抽样结果总在跳动，必须划一条<strong>警报线</strong>把最极端的 <span class="mono" style="font-weight:800;">α</span> 尾巴切出来。</span></div>
+      <div class="origin-row"><span class="tag-born">诞生</span><span>谁的<strong>右边尾巴面积刚好等于 α</strong>，谁就叫“上侧 α 分位点”。</span></div>
+    `;
+    titleEl.textContent = '上侧 α 分位点 = 右尾巴面积等于 α';
+    pillEl.textContent = `α=${info.a} → u=${info.u}`;
+    pillEl.className = 'pill-tag pill-rose mono';
+
+    ctrlBar.innerHTML = `
+      <div class="row-between" style="font-size:10px; font-weight:800; margin-bottom:2px;">
+        <span>🎚️ 拖动切刀改变右尾巴 α：</span>
+        <span class="mono" style="color:#e11d48;">α = ${info.a}</span>
+      </div>
+      <input type="range" min="1" max="4" step="1" value="${state.alphaIdx}" oninput="onAlphaSlide(this.value)">
+    `;
+
+    let fullPath = 'M 30 116 ';
+    let tailPath = `M ${info.xPos} 116 `;
+    for (let x = 30; x <= 330; x += 3) {
+      const z = (x - 180) / 42;
+      const y = baseLineY - 92 * Math.exp(-0.5 * z * z);
+      fullPath += `L ${x} ${y.toFixed(1)} `;
+      if (x >= info.xPos) tailPath += `L ${x} ${y.toFixed(1)} `;
+    }
+    tailPath += `L 330 116 Z`;
+
+    svg += `<path d="${tailPath}" fill="#ffe4e6" />`;
+    svg += `<path d="${fullPath}" fill="none" stroke="#2563eb" stroke-width="2.4" />`;
+    svg += `<line x1="20" y1="${baseLineY}" x2="340" y2="${baseLineY}" stroke="#64748b" stroke-width="1.5" />`;
+    svg += `<line x1="180" y1="20" x2="180" y2="${baseLineY}" stroke="#cbd5e1" stroke-dasharray="3 3" />`;
+    svg += `<text x="180" y="131" text-anchor="middle" class="mono" font-size="10.5" font-weight="900" fill="#475569">0</text>`;
+
+    const cutZ = (info.xPos - 180) / 42;
+    const cutY = baseLineY - 92 * Math.exp(-0.5 * cutZ * cutZ);
+    svg += `<line x1="${info.xPos}" y1="${cutY.toFixed(1)}" x2="${info.xPos}" y2="${baseLineY}" stroke="#e11d48" stroke-width="2.5" />`;
+    svg += `<circle cx="${info.xPos}" cy="${baseLineY}" r="4" fill="#e11d48" />`;
+    svg += `<text x="${info.xPos}" y="132" text-anchor="middle" class="mono" font-size="10.5" font-weight="900" fill="#e11d48">u=${info.u}</text>`;
+    svg += `<text x="${info.xPos + 38}" y="98" text-anchor="middle" font-size="10" font-weight="900" fill="#e11d48">右尾巴=${info.a}</text>`;
+
+    onelinerEl.innerHTML = `对称公式：<span style="color:#2563eb;">u_(1-α) = -u_α</span>`;
+    setExplain('① 上侧 α 分位点 = 右尾巴面积等于 α', '下标是几，切线右边的红尾巴面积就是几。');
+
+  } else if (state.t1Sub === 1) {
+    originEl.innerHTML = `
+      <div class="origin-row"><span class="tag-pain">痛点</span><span>测误差时正负偏差直接相加会<strong>正负抵消</strong>，看不出波动大小。</span></div>
+      <div class="origin-row"><span class="tag-born">诞生</span><span>强行<strong>平方后再相加</strong>（<span class="mono">∑Xᵢ²</span>），全变正数挤在 0 右边，这就是 <strong>卡方 χ²</strong>！</span></div>
+    `;
+    titleEl.textContent = state.chiSquared ? '平方后全为正 → 图像全挤在 0 右边歪向长尾' : '直接相加 → 正负抵消归零，测不出波动！';
+    pillEl.textContent = state.chiSquared ? '∑ Xᵢ² ~ χ²(n)' : '正负抵消 = 0';
+    pillEl.className = state.chiSquared ? 'pill-tag pill-amber mono' : 'pill-tag pill-rose mono';
+
+    ctrlBar.innerHTML = `
+      <div class="row-between" style="font-size:10px; font-weight:800;">
+        <span>点击对比“不平方”与“平方求和”：</span>
+        <button class="action-btn" style="background:${state.chiSquared ? '#d97706' : '#2563eb'}; border:none;" onclick="toggleChiMode()">
+          ${state.chiSquared ? '看直接相加(正负抵消)' : '强行平方变 χ² →'}
+        </button>
+      </div>
+    `;
+
+    if (state.chiSquared) {
+      let path = 'M 40 116 ';
+      let tail = 'M 235 116 ';
+      for (let x = 40; x <= 330; x += 3) {
+        const t = (x - 40) / 36;
+        const y = baseLineY - 135 * Math.pow(t, 1.4) * Math.exp(-0.85 * t);
+        path += `L ${x} ${y.toFixed(1)} `;
+        if (x >= 235) tail += `L ${x} ${y.toFixed(1)} `;
+      }
+      tail += 'L 330 116 Z';
+      svg += `<path d="${tail}" fill="#fef3c7" />`;
+      svg += `<path d="${path}" fill="none" stroke="#d97706" stroke-width="2.5" />`;
+      svg += `<line x1="25" y1="${baseLineY}" x2="340" y2="${baseLineY}" stroke="#64748b" stroke-width="1.5" />`;
+      svg += `<text x="40" y="131" text-anchor="middle" class="mono" font-size="10.5" font-weight="900" fill="#475569">0 (永不为负)</text>`;
+      svg += `<line x1="235" y1="76" x2="235" y2="${baseLineY}" stroke="#d97706" stroke-width="2.4" />`;
+      svg += `<text x="235" y="132" text-anchor="middle" class="mono" font-size="10.5" font-weight="900" fill="#d97706">χ²_α</text>`;
+    } else {
+      svg += `<line x1="30" y1="70" x2="330" y2="70" stroke="#cbd5e1" stroke-dasharray="4 3" />`;
+      svg += `<rect x="65" y="34" width="76" height="28" rx="8" fill="#dbeafe" stroke="#2563eb" />`;
+      svg += `<text x="103" y="52" text-anchor="middle" class="mono" font-size="11" font-weight="900" fill="#1d4ed8">+2.5 偏高</text>`;
+      svg += `<rect x="215" y="80" width="76" height="28" rx="8" fill="#ffe4e6" stroke="#e11d48" />`;
+      svg += `<text x="253" y="98" text-anchor="middle" class="mono" font-size="11" font-weight="900" fill="#be123c">-2.5 偏低</text>`;
+      svg += `<text x="180" y="128" text-anchor="middle" font-size="10.5" font-weight="900" fill="#e11d48">(+2.5) + (-2.5) = 0，误差全抵消了！</text>`;
+    }
+
+    onelinerEl.innerHTML = `看到<strong>正态平方和 / 样本方差</strong> → 秒认 χ² 分布`;
+    setExplain('② 卡方 χ²(n) 怎么来的：平方求和防抵消', '平方后没有负数，所以曲线全挤在 0 右边，专测方差波动。');
+
+  } else if (state.t1Sub === 2) {
+    const isSmall = state.tSampleN === 4;
+    originEl.innerHTML = `
+      <div class="origin-row"><span class="tag-pain">痛点</span><span>标准化本该除以总体方差 <span class="mono" style="font-weight:800;">σ</span>，但现实中<strong>根本不知道 σ 是多少</strong>！</span></div>
+      <div class="origin-row"><span class="tag-born">诞生</span><span>被迫拿样本方差 <span class="mono" style="font-weight:800;">S</span> 顶替，多了层不确定性，曲线被压成<strong>矮胖厚尾的 t 分布</strong>。</span></div>
+    `;
+    titleEl.textContent = isSmall ? 'n=4 小样本：S 不太准 → t 分布比正态更矮更胖' : 'n=50 大样本：S 很准了 → t 分布几乎贴合正态！';
+    pillEl.textContent = `当前样本量 n = ${state.tSampleN}`;
+    pillEl.className = 'pill-tag pill-blue mono';
+
+    ctrlBar.innerHTML = `
+      <div class="row-between" style="font-size:10px; font-weight:800;">
+        <span>点击切换样本量看曲线变化：</span>
+        <button class="action-btn" onclick="toggleTSample()">
+          ${isSmall ? '增大样本量到 n=50 →' : '↺ 回到小样本 n=4'}
+        </button>
+      </div>
+    `;
+
+    let normPath = 'M 30 116 ';
+    let tPath = 'M 30 116 ';
+    const df = isSmall ? 2.2 : 35;
+    const peakScale = isSmall ? 70 : 90;
+    for (let x = 30; x <= 330; x += 3) {
+      const z = (x - 180) / 42;
+      const yn = baseLineY - 92 * Math.exp(-0.5 * z * z);
+      const yt = baseLineY - peakScale * Math.pow(1 + (z * z) / df, -(df + 1) / 2);
+      normPath += `L ${x} ${yn.toFixed(1)} `;
+      tPath += `L ${x} ${yt.toFixed(1)} `;
+    }
+    svg += `<path d="${normPath}" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="4 3" />`;
+    svg += `<path d="${tPath}" fill="none" stroke="#2563eb" stroke-width="2.6" />`;
+    svg += `<line x1="20" y1="${baseLineY}" x2="340" y2="${baseLineY}" stroke="#64748b" stroke-width="1.5" />`;
+    svg += `<text x="180" y="131" text-anchor="middle" class="mono" font-size="10.5" font-weight="900" fill="#475569">0 (左右对称)</text>`;
+    svg += `<text x="262" y="34" font-size="9.5" font-weight="800" fill="#64748b">虚线：正态 N(0,1)</text>`;
+    svg += `<text x="262" y="49" font-size="9.5" font-weight="900" fill="#2563eb">实线：t(${state.tSampleN})</text>`;
+
+    onelinerEl.innerHTML = `对称公式：<span style="color:#2563eb;">t_(1-α)(n) = -t_α(n)</span>`;
+    setExplain('③ t 分布怎么来的：拿样本方差 S 顶替未知 σ', '左右对称，n 越小越矮胖，n→∞ 时变回标准正态。');
+
+  } else {
+    originEl.innerHTML = `
+      <div class="origin-row"><span class="tag-pain">痛点</span><span>买两台机器，想比较<strong>哪台机器生产的零件尺寸更稳（方差更小）</strong>。</span></div>
+      <div class="origin-row"><span class="tag-born">诞生</span><span>直接把两台机器的样本方差相除（<span class="mono" style="font-weight:800;">S₁² / S₂²</span>），比值服从 <strong>F 分布</strong>！</span></div>
+    `;
+    titleEl.textContent = '两个卡方除以各自自由度之比 → F(n₁, n₂)';
+    pillEl.textContent = 'S₁² / S₂² ~ F(n₁, n₂)';
+    pillEl.className = 'pill-tag pill-purple mono';
+
+    ctrlBar.innerHTML = `
+      <div class="row-between" style="font-size:10px; font-weight:800;">
+        <span>⚙️ 机器 A 方差 S₁²  ÷  ⚙️ 机器 B 方差 S₂²</span>
+        <span class="mono" style="color:#7c3aed;">分子分母顺序不能乱!</span>
+      </div>
+    `;
+
+    let path = 'M 40 116 ';
+    let tail = 'M 230 116 ';
+    for (let x = 40; x <= 330; x += 3) {
+      const t = (x - 40) / 34;
+      const y = baseLineY - 155 * Math.pow(t, 1.1) * Math.exp(-1.05 * t);
+      path += `L ${x} ${y.toFixed(1)} `;
+      if (x >= 230) tail += `L ${x} ${y.toFixed(1)} `;
+    }
+    tail += 'L 330 116 Z';
+
+    svg += `<path d="${tail}" fill="#f3e8ff" />`;
+    svg += `<path d="${path}" fill="none" stroke="#7c3aed" stroke-width="2.5" />`;
+    svg += `<line x1="25" y1="${baseLineY}" x2="340" y2="${baseLineY}" stroke="#64748b" stroke-width="1.5" />`;
+    svg += `<text x="40" y="131" text-anchor="middle" class="mono" font-size="10.5" font-weight="900" fill="#475569">0</text>`;
+    svg += `<line x1="230" y1="78" x2="230" y2="${baseLineY}" stroke="#7c3aed" stroke-width="2.4" />`;
+    svg += `<text x="230" y="132" text-anchor="middle" class="mono" font-size="10.5" font-weight="900" fill="#7c3aed">F_α(n₁,n₂)</text>`;
+    svg += `<text x="275" y="100" text-anchor="middle" font-size="10" font-weight="900" fill="#7c3aed">右尾巴=α</text>`;
+
+    onelinerEl.innerHTML = `倒数公式：<span style="color:#7c3aed;">F_(1-α)(n₁,n₂) = 1 / F_α(n₂,n₁)</span>`;
+    setExplain('④ F 分布怎么来的：两台机器方差相除', '倒数口诀：取倒数＋交换两个自由度；且 t²(n) ~ F(1,n)。');
+  }
+
+  layer.innerHTML = svg;
+}
+
+function renderTab2() {
+  const isNet = state.netMode === 'net';
+  const modeBtn = document.getElementById('t2-mode-btn');
+  const titleEl = document.getElementById('t2-title');
+  const layer = document.getElementById('layer-t2');
+
+  modeBtn.textContent = isNet ? '对比细针(点估计)' : '切回撒网(置信区间)';
+  titleEl.textContent = isNet ? '🎣 撒 15 张网：95% 网能套住真值 μ' : '📍 细针点估计：只猜一个点，几乎必偏！';
+
+  let svg = '';
+  // Fixed true value line
+  svg += `<line x1="180" y1="18" x2="180" y2="156" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="4 3" />`;
+  svg += `<rect x="132" y="2" width="96" height="16" rx="8" fill="#2563eb" />`;
+  svg += `<text x="180" y="13.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#ffffff">🐟 固定真值 μ=175</text>`;
+
+  if (!isNet) {
+    // Point estimate needles missing the exact vertical line
+    state.nets.slice(0, 8).forEach((net, idx) => {
+      const y = 30 + idx * 15;
+      svg += `<circle cx="${net.c.toFixed(1)}" cy="${y}" r="4.5" fill="#e11d48" />`;
+      svg += `<line x1="${net.c.toFixed(1)}" y1="${y}" x2="180" y2="${y}" stroke="#fda4af" stroke-width="1.4" stroke-dasharray="2 2" />`;
+    });
+    svg += `<text x="180" y="168" text-anchor="middle" font-size="10.5" font-weight="900" fill="#e11d48">细针(单个点估计值)每次都偏一点，几乎不可能严丝合缝扎中 μ！</text>`;
+    setExplain('为什么需要置信区间？因为单点“细针”必偏', '把一个点放宽成一个区间（撒网），才能用概率保证套住真值。');
+  } else {
+    const hitCount = state.nets.filter(n => n.hit).length;
+    state.nets.forEach((net, idx) => {
+      const y = 24 + idx * 8.8;
+      const x1 = net.c - net.hw;
+      const x2 = net.c + net.hw;
+      const col = net.hit ? '#059669' : '#e11d48';
+      svg += `<g class="net-anim">`;
+      svg += `<line x1="${x1.toFixed(1)}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y}" stroke="${col}" stroke-width="2.3" stroke-linecap="round" />`;
+      svg += `<circle cx="${net.c.toFixed(1)}" cy="${y}" r="2.3" fill="${col}" />`;
+      if (!net.hit) {
+        svg += `<text x="${(x2 + 5).toFixed(1)}" y="${y + 3}" font-size="9" font-weight="900" fill="#e11d48">漏!</text>`;
+      }
+      svg += `</g>`;
+    });
+    svg += `<text x="180" y="168" text-anchor="middle" font-size="10.5" font-weight="900" fill="#0f172a">本次 15 张网：${hitCount} 张绿网套住，${15 - hitCount} 张红网漏掉</text>`;
+    setExplain('② 置信区间怎么来的：把细针放宽成网', '置信度 95% 指的是“撒网成功率”，不是真值 μ 自己会跳进跳出。');
+  }
+
+  layer.innerHTML = svg;
+}
+
+function renderTab3() {
+  const cx = state.critX;
+  const baseLine = 94;
+  let pathH0 = 'M 25 94 ';
+  let alphaFill = `M ${cx} 94 `;
+  let pathH1 = 'M 135 94 ';
+  let betaFill = 'M 135 94 ';
+
+  for (let x = 25; x <= 335; x += 3) {
+    if (x <= 235) {
+      const z0 = (x - 125) / 34;
+      const y0 = baseLine - 68 * Math.exp(-0.5 * z0 * z0);
+      pathH0 += `L ${x} ${y0.toFixed(1)} `;
+      if (x >= cx) alphaFill += `L ${x} ${y0.toFixed(1)} `;
+    }
+    if (x >= 135) {
+      const z1 = (x - 235) / 34;
+      const y1 = baseLine - 68 * Math.exp(-0.5 * z1 * z1);
+      pathH1 += `L ${x} ${y1.toFixed(1)} `;
+      if (x <= cx) betaFill += `L ${x} ${y1.toFixed(1)} `;
+    }
+  }
+  alphaFill += 'L 235 94 Z';
+  betaFill += `L ${cx} 94 Z`;
+
+  const alphaPct = Math.max(1, Math.min(45, Math.round(50 * Math.exp(-0.5 * Math.pow((cx - 125) / 34, 2)))));
+  const betaPct = Math.max(1, Math.min(45, Math.round(50 * Math.exp(-0.5 * Math.pow((235 - cx) / 34, 2)))));
+  document.getElementById('t3-tradeoff-pill').textContent = `α=${alphaPct}% | β=${betaPct}%`;
+
+  let svg = '';
+  svg += `<path d="${alphaFill}" fill="#ffe4e6" />`;
+  svg += `<path d="${betaFill}" fill="#fef3c7" />`;
+  svg += `<path d="${pathH0}" fill="none" stroke="#2563eb" stroke-width="2.3" />`;
+  svg += `<path d="${pathH1}" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="4 3" />`;
+  svg += `<line x1="15" y1="${baseLine}" x2="345" y2="${baseLine}" stroke="#64748b" stroke-width="1.4" />`;
+
+  svg += `<line x1="${cx}" y1="15" x2="${cx}" y2="${baseLine}" stroke="#0f172a" stroke-width="2.4" />`;
+  svg += `<rect x="${cx - 32}" y="1" width="64" height="14" rx="7" fill="#0f172a" />`;
+  svg += `<text x="${cx}" y="11" text-anchor="middle" font-size="8.5" font-weight="900" fill="#ffffff">定罪门槛</text>`;
+
+  svg += `<text x="102" y="24" text-anchor="middle" font-size="9.5" font-weight="900" fill="#2563eb">H₀ 真 (合格好人)</text>`;
+  svg += `<text x="258" y="24" text-anchor="middle" font-size="9.5" font-weight="900" fill="#475569">H₁ 真 (造假坏人)</text>`;
+  svg += `<text x="${cx + 22}" y="87" font-size="9.5" font-weight="900" fill="#e11d48">α弃真</text>`;
+  svg += `<text x="${cx - 35}" y="87" font-size="9.5" font-weight="900" fill="#d97706">β存伪</text>`;
+
+  document.getElementById('layer-t3').innerHTML = svg;
+
+  // 自测题
+  const q = QUIZ_BANK[state.quizIdx];
+  document.getElementById('q-num').textContent = state.quizIdx + 1;
+  document.getElementById('q-text').textContent = q.q;
+  const optsEl = document.getElementById('q-opts');
+  optsEl.innerHTML = q.opts.map((opt, idx) => {
+    let cls = 'q-opt';
+    if (state.quizPicked !== -1) {
+      if (idx === q.ans) cls += ' correct';
+      else if (idx === state.quizPicked) cls += ' wrong';
+      else cls += ' dim';
+    }
+    return `<button class="${cls}" onclick="pickQuiz(${idx})">${opt}</button>`;
+  }).join('');
+
+  if (state.quizPicked !== -1) {
+    const ok = state.quizPicked === q.ans;
+    setExplain(ok ? '✅ 答对了！' : '❌ 看解析：', q.tip);
+  } else {
+    setExplain('③ 弃真存伪怎么来的：抽样判案必有两类失误', '样本量 n 固定时，α 和 β 此消彼长；只有增大样本量 n 才能同时变小。');
+  }
+}
+
+function setExplain(title, descHtml) {
+  document.getElementById('explain-title').textContent = title;
+  document.getElementById('explain-desc').innerHTML = descHtml;
+}
+
+window.onload = function() {
+  generateNets();
+  render();
+};
+</script>
+</body>
+</html>

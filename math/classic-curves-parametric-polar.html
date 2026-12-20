@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研高数：8大经典曲线（必背 vs 现场推标注版）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 自定义高对比滑块 */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 3px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+            margin-top: -7px;
+            transition: transform 0.12s ease;
+        }
+        input[type=range]:active::-webkit-slider-thumb {
+            transform: scale(1.15);
+            background: #1d4ed8;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏居中主容器 (最大宽度 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3.5">
+
+        <!-- 1. 顶部栏：标题 + 背记总清单折叠按钮 + 4×2 曲线切换网格 -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block"></span>
+                    <h1 class="text-[14px] font-black text-slate-900 tracking-tight">经典曲线：必背 vs 现场推</h1>
+                </div>
+                <button id="btn-checklist" onclick="toggleChecklist()" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 active:scale-95 transition-all flex items-center gap-1">
+                    <span>📋 背记总清单</span>
+                </button>
+            </div>
+
+            <!-- 可折叠：两档背记总清单抽屉 -->
+            <div id="checklist-drawer" class="hidden mb-2 bg-slate-50 border border-slate-200 rounded-2xl p-2.5 text-[11px] leading-relaxed shadow-sm">
+                <div class="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-200">
+                    <span class="font-black text-slate-900">🎯 考研高数两档记忆策略</span>
+                    <button onclick="toggleChecklist()" class="text-slate-400 hover:text-slate-700 font-bold px-1">✕</button>
+                </div>
+                <div class="space-y-2">
+                    <div class="bg-amber-50/90 border border-amber-200 rounded-xl p-2">
+                        <div class="font-black text-amber-900 mb-0.5">【第一档：方程 + 面积/弧长全背（5个）】</div>
+                        <p class="text-slate-700">
+                            <strong>椭圆</strong>(<span class="font-mono-code font-bold text-amber-800">S=πab</span>)、
+                            <strong>摆线</strong>(<span class="font-mono-code font-bold text-amber-800">S=3πa², L=8a</span>)、
+                            <strong>心形线</strong>(<span class="font-mono-code font-bold text-amber-800">S=3/2πa², L=8a</span>)、
+                            <strong>双纽线</strong>(<span class="font-mono-code font-bold text-amber-800">S=a²</span>)、
+                            <strong>星形线</strong>(<span class="font-mono-code font-bold text-amber-800">S=3/8πa², L=6a</span>)
+                            <span class="block text-[10px] text-amber-800 mt-0.5">→ 用途：选填题直接秒杀 + 算局部面积时作验算安检仪。</span>
+                        </p>
+                    </div>
+                    <div class="bg-blue-50/90 border border-blue-200 rounded-xl p-2">
+                        <div class="font-black text-blue-900 mb-0.5">【第二档：只背方程，面积不背、现场套公式推（3个）】</div>
+                        <p class="text-slate-700">
+                            <strong>阿基米德螺线、玫瑰线、笛卡尔叶形线</strong>（及前5个的局部面积）：
+                            <span class="block font-mono-code text-[10px] text-blue-800 mt-0.5">极坐标：S = ½∫ r²(θ)dθ &nbsp;|&nbsp; 参数式：S = ∫ |y(t)|x'(t)dt</span>
+                            <span class="block text-[10px] text-slate-600 mt-0.5">→ 遇到三角高次幂直接用<strong>华里士（点火）公式</strong>30秒口算！</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4×2 紧凑网格胶囊按钮（带“全背”琥珀徽章 / “现场推”蓝色徽章） -->
+            <div id="curve-tabs" class="grid grid-cols-4 gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/80">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+        </header>
+
+        <!-- 2. 核心舞台：双写法公式对照卡（含必背/不背标签） + 高清动画画布 -->
+        <main class="my-auto py-1.5 flex flex-col gap-1.5">
+
+            <!-- 双写法公式对照卡片 -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl px-2.5 py-2">
+                <div class="flex items-center justify-between gap-1 mb-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span id="eq-title" class="text-[12.5px] font-black text-slate-900 truncate">① 摆线（旋轮线）</span>
+                        <span id="tier-badge" class="shrink-0 px-1.5 py-0.2 rounded-md text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">第一档 · 全背</span>
+                    </div>
+                    <!-- 变体切换按钮：心形线 & 玫瑰线 -->
+                    <div id="variant-switch" class="hidden shrink-0 bg-white border border-slate-200 rounded-full p-0.5 text-[10px] font-bold items-center">
+                        <button id="btn-var-a" onclick="setVariant(0)" class="px-2 py-0.5 rounded-full bg-blue-600 text-white transition-all">变体A</button>
+                        <button id="btn-var-b" onclick="setVariant(1)" class="px-2 py-0.5 rounded-full text-slate-600 transition-all">变体B</button>
+                    </div>
+                </div>
+
+                <!-- 左右并排公式卡：左侧【参数方程】 | 右侧【极坐标方程 r=r(θ)】 -->
+                <div class="grid grid-cols-12 gap-1.5 items-stretch font-mono-code text-[10.5px]">
+                    <!-- 左侧卡片：参数方程 -->
+                    <div id="box-param" class="col-span-6 bg-white border border-blue-200/90 rounded-xl px-2 py-1.5 text-slate-800 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-[9.5px] font-bold mb-0.5">
+                            <span class="text-slate-700">参数方程</span>
+                            <span id="tag-param-mem" class="px-1.5 py-0.1 rounded bg-emerald-600 text-white text-[9px]">必背主力</span>
+                        </div>
+                        <div id="eq-param-x" class="leading-snug truncate font-semibold">x = a(t - sin t)</div>
+                        <div id="eq-param-y" class="leading-snug truncate font-semibold">y = a(1 - cos t)</div>
+                    </div>
+
+                    <!-- 右侧卡片：极坐标方程 r = r(θ) -->
+                    <div id="box-polar" class="col-span-6 bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-800 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-[9.5px] font-bold mb-0.5">
+                            <span class="text-slate-700">极坐标 r(θ)</span>
+                            <span id="tag-polar-mem" class="px-1.5 py-0.1 rounded bg-slate-200 text-slate-600 text-[9px]">无初等式</span>
+                        </div>
+                        <div id="eq-polar-main" class="leading-snug font-bold text-slate-800 break-words">无初等显式 r=r(θ)</div>
+                        <div id="eq-polar-sub" class="text-[9.5px] text-slate-500 leading-tight mt-0.5 truncate">考场直接用参数式</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HTML5 Canvas 高清动画区 -->
+            <div id="canvas-wrapper" class="relative w-full aspect-[4/3] bg-white border-2 border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+                <canvas id="curve-canvas" class="w-full h-full block"></canvas>
+
+                <!-- 左上角实时 HUD：直角坐标 P(x, y) 与 极坐标 (r, θ) -->
+                <div class="absolute top-2 left-2 bg-white/95 backdrop-blur-xs border border-slate-200 rounded-xl px-2 py-1 font-mono-code text-[10px] shadow-xs pointer-events-none leading-tight">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-rose-600 inline-block"></span>
+                        <span id="hud-xy" class="font-bold text-slate-800">P(0.00a, 0.00a)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-0.5 text-purple-700 font-bold">
+                        <span class="w-2 h-2 rounded-full bg-purple-600 inline-block"></span>
+                        <span id="hud-polar">r = 0.00a, θ = 0.00π</span>
+                    </div>
+                </div>
+
+                <!-- 右上角几何辅助模型提示 -->
+                <div id="hud-geom" class="absolute top-2 right-2 bg-blue-50/95 border border-blue-200 rounded-xl px-2 py-1 text-[10px] font-bold text-blue-800 pointer-events-none max-w-[148px] text-right leading-tight">
+                    蓝圆沿x轴无滑动滚动
+                </div>
+            </div>
+
+        </main>
+
+        <!-- 3. 底部：背记与现场推导注释卡 + 交互控制栏 -->
+        <footer class="shrink-0 flex flex-col gap-2">
+
+            <!-- 背记与现场推导注释卡（明确区分【要背的死结论】与【不背/现场推导公式】） -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-2 flex flex-col gap-1.5 shadow-2xs">
+                <!-- 第1行：要背的死结论 -->
+                <div id="mem-row" class="bg-amber-50/85 border border-amber-200 rounded-xl px-2.5 py-1.5">
+                    <div class="flex items-center justify-between gap-1 mb-0.5">
+                        <span id="mem-row-title" class="text-[11px] font-black text-amber-900">📌 要背的死结论（选填秒杀/验算）</span>
+                        <div class="flex items-center gap-1 font-mono-code text-[10px] font-black shrink-0">
+                            <span id="badge-area" class="px-1.5 py-0.2 rounded bg-white text-rose-600 border border-rose-200">S = 3πa²</span>
+                            <span id="badge-len" class="px-1.5 py-0.2 rounded bg-white text-amber-800 border border-amber-300">L = 8a</span>
+                        </div>
+                    </div>
+                    <p id="mem-row-text" class="text-[11px] text-slate-800 leading-snug">
+                        必背参数方程 + 整拱面积 <strong class="font-mono-code text-rose-600">S=3πa²</strong> + 弧长 <strong class="font-mono-code text-amber-800">L=8a</strong>（顶点 (πa, 2a)）。
+                    </p>
+                </div>
+
+                <!-- 第2行：不背/现场推导公式 -->
+                <div class="bg-blue-50/75 border border-blue-200 rounded-xl px-2.5 py-1.5">
+                    <div class="flex items-center justify-between gap-1 mb-0.5">
+                        <span class="text-[11px] font-black text-blue-900">🧮 不背/现场推导公式（大题步骤）</span>
+                        <span id="derive-method-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-blue-700 border border-blue-200">参数式积分</span>
+                    </div>
+                    <p id="derive-row-text" class="text-[11px] text-slate-700 leading-snug font-mono-code">
+                        S = ∫₀²π y(t)x'(t)dt = a²∫₀²π (1-cos t)²dt = 3πa²
+                    </p>
+                </div>
+            </div>
+
+            <!-- 滑块拖动 + 步进/播放/重绘控制栏 -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 flex flex-col gap-2">
+                <div class="flex items-center gap-2">
+                    <span id="slider-angle-badge" class="font-mono-code text-[10.5px] font-black text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded-md shrink-0">t = 0.64π</span>
+                    <input id="t-slider" type="range" min="0" max="1000" value="320" class="w-full">
+                    <span id="slider-pct" class="font-mono-code text-[10.5px] font-bold text-slate-600 w-8 text-right shrink-0">32%</span>
+                </div>
+
+                <!-- 4列单手按钮：重置 | -⅛步 | +⅛步 | 暂停/播放 -->
+                <div class="grid grid-cols-12 gap-1.5">
+                    <button onclick="resetCurve()" class="col-span-3 py-2 rounded-xl bg-white hover:bg-slate-100 active:scale-95 text-slate-700 font-bold text-[11px] border border-slate-200 transition-all">
+                        ↺ 重置
+                    </button>
+                    <button onclick="stepProgress(-0.125)" class="col-span-2 py-2 rounded-xl bg-white hover:bg-slate-100 active:scale-95 text-slate-700 font-bold text-[11px] border border-slate-200 transition-all" title="后退 1/8 周期">
+                        -⅛步
+                    </button>
+                    <button onclick="stepProgress(0.125)" class="col-span-2 py-2 rounded-xl bg-white hover:bg-slate-100 active:scale-95 text-slate-700 font-bold text-[11px] border border-slate-200 transition-all" title="前进 1/8 周期">
+                        +⅛步
+                    </button>
+                    <button id="btn-play" onclick="togglePlay()" class="col-span-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-[11.5px] shadow-xs transition-all flex items-center justify-center gap-1">
+                        <span id="play-icon">⏸</span>
+                        <span id="play-text">暂停动画</span>
+                    </button>
+                </div>
+            </div>
+
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 考研高等数学 8 大经典曲线数据配置（含【全背】与【现场推】双层标注）
+         */
+        const CURVES = [
+            {
+                id: 'cycloid',
+                shortName: '1.摆线',
+                memCategory: 'all', // 'all' = 全背 | 'derive' = 现场推
+                title: '① 摆线（旋轮线）',
+                tierLabel: '第一档 · 全背',
+                isPolarCurve: false,
+                paramMemTag: '必背主力',
+                paramIsPrimary: true,
+                paramX: 'x = a(t - sin t)',
+                paramY: 'y = a(1 - cos t)',
+                polarMemTag: '无初等式',
+                polarIsPrimary: false,
+                polarMain: '无初等显式 r=r(θ)',
+                polarSub: '不背！考场直用参数式',
+                geomHud: '蓝圆沿x轴无滑动滚动',
+                areaBadge: 'S = 3πa²',
+                lenBadge: 'L = 8a',
+                memTitle: '📌 要背的死结论（选填秒杀/验算）',
+                memText: '<strong>参数方程 + 面积 S=3πa² + 弧长 L=8a</strong> 全背！一拱跨度 2πa，最高点 (πa, 2a)，绕x轴体积 5π²a³。',
+                deriveTag: '参数式定积分',
+                deriveText: 'S = ∫₀²π y(t)x\'(t)dt = a²∫₀²π (1-cos t)²dt = 3πa²（用二倍角降幂）',
+                angleSymbol: 't',
+                tMin: 0,
+                tMax: 2 * Math.PI,
+                evalPt: (t) => {
+                    const x = t - Math.sin(t);
+                    const y = 1 - Math.cos(t);
+                    return { x, y, rVal: Math.hypot(x, y), thetaVal: Math.atan2(y, x) };
+                },
+                viewBox: { xMin: -0.45, xMax: 2 * Math.PI + 0.55, yMin: -0.45, yMax: 2.55 },
+                xTicks: [
+                    { val: Math.PI, label: 'πa' },
+                    { val: 2 * Math.PI, label: '2πa' }
+                ],
+                yTicks: [
+                    { val: 1, label: 'a' },
+                    { val: 2, label: '2a' }
+                ]
+            },
+            {
+                id: 'astroid',
+                shortName: '2.星形线',
+                memCategory: 'all',
+                title: '② 星形线（内摆线）',
+                tierLabel: '第一档 · 全背',
+                isPolarCurve: false,
+                paramMemTag: '必背主力',
+                paramIsPrimary: true,
+                paramX: 'x = a cos³t',
+                paramY: 'y = a sin³t',
+                polarMemTag: '太繁不背',
+                polarIsPrimary: false,
+                polarMain: 'r^(2/3)=a^(2/3)/(|cosθ|^(2/3)+|sinθ|^(2/3))',
+                polarSub: '不背！直角式 x^(2/3)+y^(2/3)=a^(2/3)',
+                geomHud: '长为 a 的切线段滑落包络',
+                areaBadge: 'S = (3/8)πa²',
+                lenBadge: 'L = 6a',
+                memTitle: '📌 要背的死结论（选填秒杀/验算）',
+                memText: '<strong>参数方程 + 面积 S=(3/8)πa² + 弧长 L=6a</strong> 全背！绕x轴旋转体体积 V = (32/105)πa³。',
+                deriveTag: '参数式 + 点火公式',
+                deriveText: 'S = 4∫₀^(π/2) y(t)|x\'(t)|dt = 12a²∫₀^(π/2) sin⁴t·cos²t dt = (3/8)πa²',
+                angleSymbol: 't',
+                tMin: 0,
+                tMax: 2 * Math.PI,
+                evalPt: (t) => {
+                    const x = Math.pow(Math.cos(t), 3);
+                    const y = Math.pow(Math.sin(t), 3);
+                    let th = Math.atan2(y, x);
+                    if (th < 0) th += 2 * Math.PI;
+                    return { x, y, rVal: Math.hypot(x, y), thetaVal: th };
+                },
+                viewBox: { xMin: -1.35, xMax: 1.35, yMin: -1.25, yMax: 1.25 },
+                xTicks: [
+                    { val: -1, label: '-a' },
+                    { val: 1, label: 'a' }
+                ],
+                yTicks: [
+                    { val: -1, label: '-a' },
+                    { val: 1, label: 'a' }
+                ]
+            },
+            {
+                id: 'cardioid',
+                shortName: '3.心形线',
+                memCategory: 'all',
+                title: '③ 心形线（心脏线）',
+                tierLabel: '第一档 · 全背',
+                isPolarCurve: true,
+                hasVariant: true,
+                varLabels: ['1+cosθ', '1-cosθ'],
+                paramMemTag: '顺手可写',
+                paramIsPrimary: false,
+                paramX: 'x = a(1+cos t)cos t',
+                paramY: 'y = a(1+cos t)sin t',
+                polarMemTag: '必背主力',
+                polarIsPrimary: true,
+                polarMain: 'r = a(1 + cos θ)',
+                polarSub: '尖点在O，最右端 (2a, 0)',
+                geomHud: '紫虚线极径 r · 极角弧 θ',
+                areaBadge: 'S = (3/2)πa²',
+                lenBadge: 'L = 8a',
+                memTitle: '📌 要背的死结论（选填秒杀/验算）',
+                memText: '<strong>极坐标方程 + 面积 S=(3/2)πa² + 弧长 L=8a</strong> 全背！切 1-cosθ 开口向左，面积与弧长完全相同。',
+                deriveTag: '极坐标对称积分',
+                deriveText: 'S = 2·½∫₀^π a²(1+cosθ)²dθ = a²∫₀^π (1+2cosθ+cos²θ)dθ = (3/2)πa²',
+                angleSymbol: 'θ',
+                tMin: 0,
+                tMax: 2 * Math.PI,
+                evalPt: (t, variant = 0) => {
+                    const r = variant === 0 ? (1 + Math.cos(t)) : (1 - Math.cos(t));
+                    return { x: r * Math.cos(t), y: r * Math.sin(t), rVal: r, thetaVal: t };
+                },
+                viewBox: { xMin: -0.65, xMax: 2.35, yMin: -1.55, yMax: 1.55 },
+                xTicks: [
+                    { val: 1, label: 'a' },
+                    { val: 2, label: '2a' }
+                ],
+                yTicks: [
+                    { val: -1, label: '-a' },
+                    { val: 1, label: 'a' }
+                ]
+            },
+            {
+                id: 'lemniscate',
+                shortName: '4.双纽线',
+                memCategory: 'all',
+                title: '④ 伯努利双纽线',
+                tierLabel: '第一档 · 全背',
+                isPolarCurve: true,
+                paramMemTag: '了解即可',
+                paramIsPrimary: false,
+                paramX: 'x = a√(cos2t)cos t',
+                paramY: 'y = a√(cos2t)sin t',
+                polarMemTag: '必背主力',
+                polarIsPrimary: true,
+                polarMain: 'r² = a² cos 2θ',
+                polarSub: '必记极角区间 [-π/4, π/4]',
+                geomHud: '紫线极径 r · 橙线 ±45°',
+                areaBadge: 'S总 = a²',
+                lenBadge: '单叶 ½a²',
+                memTitle: '📌 要背的死结论（选填秒杀/验算）',
+                memText: '<strong>r²=a²cos2θ + 两叶总面积 S=a²</strong> 必背！（无 π！单叶 ½a²，弧长非初等函数考研不考）。',
+                deriveTag: '极坐标四对称积分',
+                deriveText: 'S总 = 4·½∫₀^(π/4) a²cos2θ dθ = a²[sin2θ]₀^(π/4) = a²（注意上限是π/4）',
+                angleSymbol: 'u',
+                tMin: 0,
+                tMax: 1,
+                evalPt: (u) => {
+                    const t = u <= 0.5
+                        ? -Math.PI / 4 + (u / 0.5) * (Math.PI / 2)
+                        : (3 * Math.PI) / 4 + ((u - 0.5) / 0.5) * (Math.PI / 2);
+                    const c2 = Math.max(0, Math.cos(2 * t));
+                    const r = Math.sqrt(c2);
+                    return { x: r * Math.cos(t), y: r * Math.sin(t), rVal: r, thetaVal: t };
+                },
+                viewBox: { xMin: -1.3, xMax: 1.3, yMin: -0.95, yMax: 0.95 },
+                xTicks: [
+                    { val: -1, label: '-a' },
+                    { val: 1, label: 'a' }
+                ],
+                yTicks: []
+            },
+            {
+                id: 'archimedes',
+                shortName: '5.螺线',
+                memCategory: 'derive',
+                title: '⑤ 阿基米德螺线',
+                tierLabel: '第二档 · 现场推',
+                isPolarCurve: true,
+                paramMemTag: '顺手可写',
+                paramIsPrimary: false,
+                paramX: 'x = a·t·cos t',
+                paramY: 'y = a·t·sin t',
+                polarMemTag: '必背主力',
+                polarIsPrimary: true,
+                polarMain: 'r = aθ',
+                polarSub: '只需背方程，面积现场积',
+                geomHud: '紫虚线极径 r = aθ',
+                areaBadge: '面积不死背',
+                lenBadge: '第一圈 (4/3)π³a²',
+                memTitle: '📌 要背的内容（只背方程，不背面积）',
+                memText: '只背极坐标方程 <strong class="font-mono-code text-purple-800">r = aθ</strong>（极径随角度线性增长），题目常考任意角度区间，面积不死背！',
+                deriveTag: '直接套极坐标公式',
+                deriveText: 'S = ½∫_α^β (aθ)² dθ = (a²/6)(β³ - α³)；取 [0, 2π] 得 (4/3)π³a²',
+                angleSymbol: 'θ',
+                tMin: 0,
+                tMax: 2 * Math.PI,
+                evalPt: (t) => ({
+                    x: t * Math.cos(t),
+                    y: t * Math.sin(t),
+                    rVal: t,
+                    thetaVal: t
+                }),
+                viewBox: { xMin: -4.6, xMax: 6.8, yMin: -5.3, yMax: 4.2 },
+                xTicks: [
+                    { val: -Math.PI, label: '-πa' },
+                    { val: 2 * Math.PI, label: '2πa' }
+                ],
+                yTicks: []
+            },
+            {
+                id: 'folium',
+                shortName: '6.叶形线',
+                memCategory: 'derive',
+                title: '⑥ 笛卡尔叶形线',
+                tierLabel: '第二档 · 现场推',
+                isPolarCurve: true,
+                paramMemTag: '双主力之一',
+                paramIsPrimary: true,
+                paramX: 'x = 3at / (1 + t³)',
+                paramY: 'y = 3at² / (1 + t³)',
+                polarMemTag: '双主力之一',
+                polarIsPrimary: true,
+                polarMain: 'r = 3a sinθcosθ/(sin³θ+cos³θ)',
+                polarSub: '由 x³+y³=3axy 除以 r³ 得出',
+                geomHud: '紫线极径 · 红虚线渐近线',
+                areaBadge: '渐近线必背',
+                lenBadge: 'S环 = (3/2)a²',
+                memTitle: '📌 要背的内容（方程 + 渐近线）',
+                memText: '背方程 <strong>x³+y³=3axy</strong>（参数式令 y=tx 现推即得）及红色渐近线 <strong class="font-mono-code text-rose-600">x + y + a = 0</strong>（叶环区间 θ∈[0, π/2]）。',
+                deriveTag: '极坐标凑微分 (u=tanθ)',
+                deriveText: 'S环 = ½∫₀^(π/2) r²(θ)dθ = (9a²/2)∫₀^∞ u²/(1+u³)² du = (3/2)a²',
+                angleSymbol: 'u',
+                tMin: 0,
+                tMax: 1,
+                evalPt: (u) => {
+                    const clamped = Math.min(0.992, Math.max(0, u));
+                    const t = Math.tan(clamped * (Math.PI / 2));
+                    const denom = 1 + Math.pow(t, 3);
+                    const x = (3 * t) / denom;
+                    const y = (3 * t * t) / denom;
+                    return { x, y, rVal: Math.hypot(x, y), thetaVal: Math.atan2(y, x), realT: t };
+                },
+                viewBox: { xMin: -1.65, xMax: 1.95, yMin: -1.65, yMax: 1.95 },
+                xTicks: [
+                    { val: -1, label: '-a' },
+                    { val: 1.5, label: '1.5a' }
+                ],
+                yTicks: [
+                    { val: -1, label: '-a' },
+                    { val: 1.5, label: '1.5a' }
+                ]
+            },
+            {
+                id: 'rose',
+                shortName: '7.玫瑰线',
+                memCategory: 'derive',
+                title: '⑦ 玫瑰线（三叶 / 四叶）',
+                tierLabel: '第二档 · 现场推',
+                isPolarCurve: true,
+                hasVariant: true,
+                varLabels: ['三叶', '四叶'],
+                paramMemTag: '不用背',
+                paramIsPrimary: false,
+                paramX: 'x = a sin(3t) cos t',
+                paramY: 'y = a sin(3t) sin t',
+                polarMemTag: '必背主力',
+                polarIsPrimary: true,
+                polarMain: 'r = a sin 3θ',
+                polarSub: '奇数叶周期 π，偶数叶 2π',
+                geomHud: '紫虚线极径 |r(θ)|',
+                areaBadge: '周期规律必背',
+                lenBadge: '单片现场算',
+                memTitle: '📌 要背的内容（瓣数与周期口诀）',
+                memText: '只背规律：<strong>“n为奇有n叶（周期π），n为偶有2n叶（周期2π）”</strong>。瓣数太多，面积一律不背、现场算一叶再乘总叶数！',
+                deriveTag: '单叶积分 × 叶数',
+                deriveText: 'S单片 = ½∫₀^(π/3) a²sin²3θ dθ = (1/12)πa² → 三叶总面积 = 3×(1/12)πa² = ¼πa²',
+                angleSymbol: 'θ',
+                tMin: 0,
+                tMax: Math.PI,
+                evalPt: (t, variant = 0) => {
+                    const r = variant === 0 ? Math.sin(3 * t) : Math.cos(2 * t);
+                    return { x: r * Math.cos(t), y: r * Math.sin(t), rVal: r, thetaVal: t };
+                },
+                viewBox: { xMin: -1.25, xMax: 1.25, yMin: -1.2, yMax: 1.25 },
+                xTicks: [
+                    { val: -1, label: '-a' },
+                    { val: 1, label: 'a' }
+                ],
+                yTicks: [
+                    { val: -1, label: '-a' },
+                    { val: 1, label: 'a' }
+                ]
+            },
+            {
+                id: 'ellipse',
+                shortName: '8.椭圆',
+                memCategory: 'all',
+                title: '⑧ 椭圆（格林公式正向）',
+                tierLabel: '第一档 · 全背',
+                isPolarCurve: false,
+                paramMemTag: '必背主力',
+                paramIsPrimary: true,
+                paramX: 'x = a cos t  (a=1.6b)',
+                paramY: 'y = b sin t',
+                polarMemTag: '太繁不背',
+                polarIsPrimary: false,
+                polarMain: 'r = ab/√(b²cos²θ+a²sin²θ)',
+                polarSub: '不背！二重积分用广义极坐标',
+                geomHud: '绿色切线箭头 = 逆时针正向',
+                areaBadge: 'S = πab',
+                lenBadge: '正向 = 逆时针',
+                memTitle: '📌 要背的死结论（格林公式高频）',
+                memText: '<strong>参数式 + 面积 S = πab</strong> 必背！格林公式第二类曲线积分中，t 从 0→2π 对应<strong>逆时针正向</strong>（弧长是椭圆积分考研不考）。',
+                deriveTag: '参数式 / 格林公式',
+                deriveText: 'S = ½∮_L (xdy - ydx) = ½∫₀²π ab(cos²t + sin²t)dt = πab',
+                angleSymbol: 't',
+                tMin: 0,
+                tMax: 2 * Math.PI,
+                evalPt: (t) => {
+                    const x = 1.6 * Math.cos(t);
+                    const y = 1.0 * Math.sin(t);
+                    let th = Math.atan2(y, x);
+                    if (th < 0) th += 2 * Math.PI;
+                    return { x, y, rVal: Math.hypot(x, y), thetaVal: th };
+                },
+                viewBox: { xMin: -1.95, xMax: 1.95, yMin: -1.35, yMax: 1.35 },
+                xTicks: [
+                    { val: -1.6, label: '-a' },
+                    { val: 1.6, label: 'a' }
+                ],
+                yTicks: [
+                    { val: -1.0, label: '-b' },
+                    { val: 1.0, label: 'b' }
+                ]
+            }
+        ];
+
+        const state = {
+            curveIdx: 0,
+            progress: 0.32,
+            playing: true,
+            variant: 0,
+            checklistOpen: false,
+            lastTimestamp: null
+        };
+
+        // 切换顶部“背记总清单”抽屉
+        function toggleChecklist() {
+            state.checklistOpen = !state.checklistOpen;
+            const drawer = document.getElementById('checklist-drawer');
+            const btn = document.getElementById('btn-checklist');
+            if (state.checklistOpen) {
+                drawer.classList.remove('hidden');
+                btn.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-600 text-white border border-amber-600 active:scale-95 transition-all flex items-center gap-1';
+            } else {
+                drawer.classList.add('hidden');
+                btn.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 active:scale-95 transition-all flex items-center gap-1';
+            }
+        }
+
+        // 初始化 4×2 曲线按钮（带“全背”或“现场推”小标签）
+        function initTabs() {
+            const container = document.getElementById('curve-tabs');
+            container.innerHTML = CURVES.map((c, idx) => `
+                <button id="c-tab-${idx}" onclick="selectCurve(${idx})"
+                    class="py-1 px-1 rounded-xl transition-all flex flex-col items-center justify-center leading-tight">
+                    <span class="text-[11px] font-bold truncate">${c.shortName}</span>
+                    <span id="c-tab-tag-${idx}" class="text-[8.5px] font-black px-1 rounded mt-0.5">
+                        ${c.memCategory === 'all' ? '全背' : '现场推'}
+                    </span>
+                </button>
+            `).join('');
+        }
+
+        function selectCurve(idx) {
+            state.curveIdx = idx;
+            state.variant = 0;
+            state.progress = 0.02;
+            state.playing = true;
+            updateUI();
+        }
+
+        function setVariant(v) {
+            state.variant = v;
+            state.progress = 0.02;
+            state.playing = true;
+            updateUI();
+        }
+
+        function resetCurve() {
+            state.progress = 0;
+            state.playing = true;
+            state.lastTimestamp = null;
+            updateUI();
+        }
+
+        function stepProgress(delta) {
+            state.playing = false;
+            state.progress = Math.min(1, Math.max(0, state.progress + delta));
+            updateUI();
+        }
+
+        function togglePlay() {
+            if (state.progress >= 0.999 && !state.playing) {
+                state.progress = 0;
+            }
+            state.playing = !state.playing;
+            state.lastTimestamp = null;
+            updateUI();
+        }
+
+        function getActiveCurveConfig() {
+            const base = CURVES[state.curveIdx];
+            if (base.id === 'cardioid' && state.variant === 1) {
+                return {
+                    ...base,
+                    paramX: 'x = a(1-cos t)cos t',
+                    paramY: 'y = a(1-cos t)sin t',
+                    polarMain: 'r = a(1 - cos θ)',
+                    polarSub: '尖点在O，最左端 (-2a, 0)',
+                    viewBox: { xMin: -2.35, xMax: 0.65, yMin: -1.55, yMax: 1.55 },
+                    xTicks: [
+                        { val: -2, label: '-2a' },
+                        { val: -1, label: '-a' }
+                    ]
+                };
+            }
+            if (base.id === 'rose' && state.variant === 1) {
+                return {
+                    ...base,
+                    paramX: 'x = a cos(2t) cos t',
+                    paramY: 'y = a cos(2t) sin t',
+                    polarMain: 'r = a cos 2θ',
+                    polarSub: '偶数叶需转满 2π（共4叶）',
+                    deriveText: 'S单片 = ½∫_(-π/4)^(π/4) a²cos²2θ dθ = (1/8)πa² → 四叶总面积 = 4×(1/8)πa² = ½πa²',
+                    tMax: 2 * Math.PI
+                };
+            }
+            return base;
+        }
+
+        function updateUI() {
+            const cfg = getActiveCurveConfig();
+
+            // 1. 顶部 4×2 网格按钮样式
+            CURVES.forEach((c, idx) => {
+                const btn = document.getElementById(`c-tab-${idx}`);
+                const subTag = document.getElementById(`c-tab-tag-${idx}`);
+                const isSelected = idx === state.curveIdx;
+
+                if (isSelected) {
+                    btn.className = 'py-1 px-1 rounded-xl bg-slate-900 text-white shadow-xs transition-all flex flex-col items-center justify-center leading-tight';
+                    subTag.className = c.memCategory === 'all'
+                        ? 'text-[8.5px] font-black px-1 rounded mt-0.5 bg-amber-400 text-slate-950'
+                        : 'text-[8.5px] font-black px-1 rounded mt-0.5 bg-blue-500 text-white';
+                } else {
+                    btn.className = 'py-1 px-1 rounded-xl bg-white/90 text-slate-700 hover:bg-white transition-all flex flex-col items-center justify-center leading-tight';
+                    subTag.className = c.memCategory === 'all'
+                        ? 'text-[8.5px] font-bold px-1 rounded mt-0.5 bg-amber-100 text-amber-800'
+                        : 'text-[8.5px] font-bold px-1 rounded mt-0.5 bg-blue-50 text-blue-700';
+                }
+            });
+
+            // 2. 第一档/第二档大徽章
+            const tierBadge = document.getElementById('tier-badge');
+            if (cfg.memCategory === 'all') {
+                tierBadge.textContent = cfg.tierLabel;
+                tierBadge.className = 'shrink-0 px-1.5 py-0.2 rounded-md text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300';
+            } else {
+                tierBadge.textContent = cfg.tierLabel;
+                tierBadge.className = 'shrink-0 px-1.5 py-0.2 rounded-md text-[10px] font-black bg-blue-100 text-blue-800 border border-blue-300';
+            }
+
+            // 3. 变体切换器（心形线 / 玫瑰线）
+            const varSwitch = document.getElementById('variant-switch');
+            if (cfg.hasVariant) {
+                varSwitch.classList.remove('hidden');
+                varSwitch.classList.add('flex');
+                const btnA = document.getElementById('btn-var-a');
+                const btnB = document.getElementById('btn-var-b');
+                btnA.textContent = cfg.varLabels[0];
+                btnB.textContent = cfg.varLabels[1];
+                btnA.className = state.variant === 0
+                    ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white transition-all'
+                    : 'px-2 py-0.5 rounded-full text-slate-600 transition-all';
+                btnB.className = state.variant === 1
+                    ? 'px-2 py-0.5 rounded-full bg-blue-600 text-white transition-all'
+                    : 'px-2 py-0.5 rounded-full text-slate-600 transition-all';
+            } else {
+                varSwitch.classList.add('hidden');
+                varSwitch.classList.remove('flex');
+            }
+
+            // 4. 双写法方程卡片 + “必背主力 / 不背” 高亮边框
+            document.getElementById('eq-title').textContent = cfg.title;
+            document.getElementById('eq-param-x').textContent = cfg.paramX;
+            document.getElementById('eq-param-y').textContent = cfg.paramY;
+            document.getElementById('eq-polar-main').textContent = cfg.polarMain;
+            document.getElementById('eq-polar-sub').textContent = cfg.polarSub;
+            document.getElementById('hud-geom').textContent = cfg.geomHud;
+
+            const boxParam = document.getElementById('box-param');
+            const tagParamMem = document.getElementById('tag-param-mem');
+            tagParamMem.textContent = cfg.paramMemTag;
+            if (cfg.paramIsPrimary) {
+                boxParam.className = 'col-span-6 bg-emerald-50/40 border-2 border-emerald-400/80 rounded-xl px-2 py-1.5 text-slate-900 flex flex-col justify-between';
+                tagParamMem.className = 'px-1.5 py-0.1 rounded bg-emerald-600 text-white text-[9px]';
+            } else {
+                boxParam.className = 'col-span-6 bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-600 flex flex-col justify-between';
+                tagParamMem.className = 'px-1.5 py-0.1 rounded bg-slate-200 text-slate-600 text-[9px]';
+            }
+
+            const boxPolar = document.getElementById('box-polar');
+            const tagPolarMem = document.getElementById('tag-polar-mem');
+            tagPolarMem.textContent = cfg.polarMemTag;
+            if (cfg.polarIsPrimary) {
+                boxPolar.className = 'col-span-6 bg-emerald-50/40 border-2 border-emerald-400/80 rounded-xl px-2 py-1.5 text-slate-900 flex flex-col justify-between';
+                tagPolarMem.className = 'px-1.5 py-0.1 rounded bg-emerald-600 text-white text-[9px]';
+            } else {
+                boxPolar.className = 'col-span-6 bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-500 flex flex-col justify-between';
+                tagPolarMem.className = 'px-1.5 py-0.1 rounded bg-slate-200 text-slate-600 text-[9px]';
+            }
+
+            // 5. 底部“要背的死结论”与“现场推导公式”双行注释卡
+            const memRow = document.getElementById('mem-row');
+            const memRowTitle = document.getElementById('mem-row-title');
+            if (cfg.memCategory === 'all') {
+                memRow.className = 'bg-amber-50/85 border border-amber-200 rounded-xl px-2.5 py-1.5';
+                memRowTitle.className = 'text-[11px] font-black text-amber-900';
+            } else {
+                memRow.className = 'bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5';
+                memRowTitle.className = 'text-[11px] font-black text-slate-800';
+            }
+            memRowTitle.textContent = cfg.memTitle;
+            document.getElementById('badge-area').textContent = cfg.areaBadge;
+            document.getElementById('badge-len').textContent = cfg.lenBadge;
+            document.getElementById('mem-row-text').innerHTML = cfg.memText;
+
+            document.getElementById('derive-method-tag').textContent = cfg.deriveTag;
+            document.getElementById('derive-row-text').textContent = cfg.deriveText;
+
+            // 6. 播放/暂停按钮状态
+            const playIcon = document.getElementById('play-icon');
+            const playText = document.getElementById('play-text');
+            const btnPlay = document.getElementById('btn-play');
+            if (state.playing) {
+                playIcon.textContent = '⏸';
+                playText.textContent = '暂停动画';
+                btnPlay.className = 'col-span-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-[11.5px] shadow-xs transition-all flex items-center justify-center gap-1';
+            } else {
+                playIcon.textContent = '▶';
+                playText.textContent = state.progress >= 0.999 ? '重新播放' : '继续播放';
+                btnPlay.className = 'col-span-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-[11.5px] shadow-xs transition-all flex items-center justify-center gap-1';
+            }
+
+            syncHUDAndSlider(cfg);
+            drawCanvas();
+        }
+
+        function syncHUDAndSlider(cfg) {
+            const slider = document.getElementById('t-slider');
+            slider.value = Math.round(state.progress * 1000);
+            document.getElementById('slider-pct').textContent = `${Math.round(state.progress * 100)}%`;
+
+            const paramVal = cfg.tMin + state.progress * (cfg.tMax - cfg.tMin);
+            const pt = cfg.evalPt(paramVal, state.variant);
+
+            document.getElementById('hud-xy').textContent = `P(${pt.x.toFixed(2)}a, ${pt.y.toFixed(2)}a)`;
+            const thPi = pt.thetaVal / Math.PI;
+            document.getElementById('hud-polar').textContent = `r = ${pt.rVal.toFixed(2)}a, θ = ${thPi.toFixed(2)}π`;
+
+            // 同步左侧参数角读数徽章
+            const angleBadge = document.getElementById('slider-angle-badge');
+            if (cfg.angleSymbol === 'u') {
+                angleBadge.textContent = `θ = ${thPi.toFixed(2)}π`;
+            } else {
+                angleBadge.textContent = `${cfg.angleSymbol} = ${(paramVal / Math.PI).toFixed(2)}π`;
+            }
+        }
+
+        document.getElementById('t-slider').addEventListener('input', (e) => {
+            state.playing = false;
+            state.progress = parseInt(e.target.value, 10) / 1000;
+            updateUI();
+        });
+
+        // ==================== Canvas 高DPI自适应高清绘图 ====================
+        const canvas = document.getElementById('curve-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const rect = wrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawCanvas();
+        }
+
+        function drawCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const W = wrapper.clientWidth;
+            const H = wrapper.clientHeight;
+            if (W === 0 || H === 0) return;
+
+            ctx.clearRect(0, 0, W, H);
+
+            const cfg = getActiveCurveConfig();
+            const vb = cfg.viewBox;
+
+            const padX = 24;
+            const padY = 24;
+            const drawW = W - padX * 2;
+            const drawH = H - padY * 2;
+
+            const spanX = vb.xMax - vb.xMin;
+            const spanY = vb.yMax - vb.yMin;
+            const scale = Math.min(drawW / spanX, drawH / spanY);
+
+            const centerX = (vb.xMin + vb.xMax) / 2;
+            const centerY = (vb.yMin + vb.yMax) / 2;
+
+            const toPx = (x) => W / 2 + (x - centerX) * scale;
+            const toPy = (y) => H / 2 - (y - centerY) * scale;
+
+            // 1. 浅灰网格
+            ctx.save();
+            ctx.strokeStyle = '#f1f5f9';
+            ctx.lineWidth = 1;
+            const gridStep = 0.5;
+            for (let gx = Math.ceil(vb.xMin / gridStep) * gridStep; gx <= vb.xMax; gx += gridStep) {
+                const px = toPx(gx);
+                ctx.beginPath();
+                ctx.moveTo(px, 0);
+                ctx.lineTo(px, H);
+                ctx.stroke();
+            }
+            for (let gy = Math.ceil(vb.yMin / gridStep) * gridStep; gy <= vb.yMax; gy += gridStep) {
+                const py = toPy(gy);
+                ctx.beginPath();
+                ctx.moveTo(0, py);
+                ctx.lineTo(W, py);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 2. 坐标轴与刻度
+            const ox = toPx(0);
+            const oy = toPy(0);
+            ctx.save();
+            ctx.strokeStyle = '#94a3b8';
+            ctx.fillStyle = '#64748b';
+            ctx.lineWidth = 1.4;
+
+            if (oy >= 8 && oy <= H - 8) {
+                ctx.beginPath();
+                ctx.moveTo(10, oy);
+                ctx.lineTo(W - 10, oy);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(W - 10, oy);
+                ctx.lineTo(W - 17, oy - 3.5);
+                ctx.lineTo(W - 17, oy + 3.5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.font = 'bold 11px "JetBrains Mono", monospace';
+                ctx.fillText('x', W - 16, oy - 7);
+            }
+
+            if (ox >= 8 && ox <= W - 8) {
+                ctx.beginPath();
+                ctx.moveTo(ox, H - 10);
+                ctx.lineTo(ox, 10);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(ox, 10);
+                ctx.lineTo(ox - 3.5, 17);
+                ctx.lineTo(ox + 3.5, 17);
+                ctx.closePath();
+                ctx.fill();
+                ctx.font = 'bold 11px "JetBrains Mono", monospace';
+                ctx.fillText('y', ox + 7, 17);
+            }
+
+            if (ox >= 8 && ox <= W - 8 && oy >= 8 && oy <= H - 8) {
+                ctx.font = '600 10px "JetBrains Mono", monospace';
+                ctx.fillText('O', ox - 12, oy + 12);
+            }
+
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#475569';
+            (cfg.xTicks || []).forEach(tk => {
+                const px = toPx(tk.val);
+                ctx.beginPath();
+                ctx.moveTo(px, oy - 3);
+                ctx.lineTo(px, oy + 3);
+                ctx.stroke();
+                ctx.fillText(tk.label, px - 9, oy + 13);
+            });
+            (cfg.yTicks || []).forEach(tk => {
+                const py = toPy(tk.val);
+                ctx.beginPath();
+                ctx.moveTo(ox - 3, py);
+                ctx.lineTo(ox + 3, py);
+                ctx.stroke();
+                ctx.fillText(tk.label, ox + 6, py + 3);
+            });
+            ctx.restore();
+
+            // 3. 特殊几何背景（顶点、±45°线、渐近线）
+            drawSpecialBackground(cfg, toPx, toPy);
+
+            // 4. 完整轨迹虚线预览
+            const totalSamples = 360;
+            ctx.save();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            for (let i = 0; i <= totalSamples; i++) {
+                const u = i / totalSamples;
+                if (cfg.id === 'lemniscate' && Math.abs(u - 0.5) < 0.002) {
+                    const pt = cfg.evalPt(u, state.variant);
+                    ctx.moveTo(toPx(pt.x), toPy(pt.y));
+                    continue;
+                }
+                const param = cfg.tMin + u * (cfg.tMax - cfg.tMin);
+                const pt = cfg.evalPt(param, state.variant);
+                const px = toPx(pt.x);
+                const py = toPy(pt.y);
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // 5. 已走过的蓝色实线轨迹
+            const activeSamples = Math.max(1, Math.round(totalSamples * state.progress));
+            ctx.save();
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 2.8;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            for (let i = 0; i <= activeSamples; i++) {
+                const u = i / totalSamples;
+                if (cfg.id === 'lemniscate' && Math.abs(u - 0.5) < 0.002) {
+                    const pt = cfg.evalPt(u, state.variant);
+                    ctx.moveTo(toPx(pt.x), toPy(pt.y));
+                    continue;
+                }
+                const param = cfg.tMin + u * (cfg.tMax - cfg.tMin);
+                const pt = cfg.evalPt(param, state.variant);
+                const px = toPx(pt.x);
+                const py = toPy(pt.y);
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // 6. 当前动点动态几何机制
+            const curParam = cfg.tMin + state.progress * (cfg.tMax - cfg.tMin);
+            const curPt = cfg.evalPt(curParam, state.variant);
+            drawDynamicMechanism(cfg, curParam, curPt, toPx, toPy, scale);
+
+            // 7. 动点 P 脉冲红点
+            const ppx = toPx(curPt.x);
+            const ppy = toPy(curPt.y);
+            ctx.save();
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.2)';
+            ctx.beginPath();
+            ctx.arc(ppx, ppy, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#e11d48';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(ppx, ppy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSpecialBackground(cfg, toPx, toPy) {
+            if (cfg.id === 'cycloid') {
+                const vx = toPx(Math.PI);
+                const vy = toPy(2);
+                ctx.save();
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(vx, vy, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                ctx.fillText('顶点(πa, 2a)', vx - 30, vy - 7);
+                ctx.restore();
+            } else if (cfg.id === 'cardioid') {
+                const tipX = state.variant === 0 ? 2 : -2;
+                ctx.save();
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(toPx(tipX), toPy(0), 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            } else if (cfg.id === 'lemniscate') {
+                ctx.save();
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 1.2;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(toPx(-1.1), toPy(-1.1));
+                ctx.lineTo(toPx(1.1), toPy(1.1));
+                ctx.moveTo(toPx(-1.1), toPy(1.1));
+                ctx.lineTo(toPx(1.1), toPy(-1.1));
+                ctx.stroke();
+                ctx.fillStyle = '#d97706';
+                ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                ctx.fillText('θ=π/4', toPx(0.75) + 4, toPy(0.75));
+                ctx.fillText('θ=-π/4', toPx(0.75) + 4, toPy(-0.75) + 8);
+                ctx.restore();
+            } else if (cfg.id === 'folium') {
+                ctx.save();
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([5, 4]);
+                ctx.beginPath();
+                ctx.moveTo(toPx(-1.65), toPy(0.65));
+                ctx.lineTo(toPx(0.65), toPy(-1.65));
+                ctx.stroke();
+
+                ctx.fillStyle = '#dc2626';
+                ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                ctx.fillText('渐近线 x+y+a=0', toPx(-1.55), toPy(0.55) - 4);
+
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1.3;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                let started = false;
+                for (let t = -0.92; t <= -0.01; t += 0.02) {
+                    const d = 1 + t * t * t;
+                    const x = (3 * t) / d;
+                    const y = (3 * t * t) / d;
+                    if (Math.abs(x) <= 2 && Math.abs(y) <= 2) {
+                        if (!started) { ctx.moveTo(toPx(x), toPy(y)); started = true; }
+                        else ctx.lineTo(toPx(x), toPy(y));
+                    }
+                }
+                ctx.stroke();
+
+                ctx.beginPath();
+                started = false;
+                for (let t = -15; t <= -1.12; t += 0.05) {
+                    const d = 1 + t * t * t;
+                    const x = (3 * t) / d;
+                    const y = (3 * t * t) / d;
+                    if (Math.abs(x) <= 2 && Math.abs(y) <= 2) {
+                        if (!started) { ctx.moveTo(toPx(x), toPy(y)); started = true; }
+                        else ctx.lineTo(toPx(x), toPy(y));
+                    }
+                }
+                ctx.stroke();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(toPx(1.5), toPy(1.5), 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillText('(1.5a,1.5a)', toPx(1.5) - 24, toPy(1.5) - 6);
+                ctx.restore();
+            }
+        }
+
+        function drawDynamicMechanism(cfg, param, pt, toPx, toPy, scale) {
+            ctx.save();
+            const ox = toPx(0);
+            const oy = toPy(0);
+            const ppx = toPx(pt.x);
+            const ppy = toPy(pt.y);
+
+            if (cfg.isPolarCurve) {
+                const dist = Math.hypot(ppx - ox, ppy - oy);
+                ctx.strokeStyle = 'rgba(126, 34, 206, 0.72)';
+                ctx.lineWidth = 1.7;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.moveTo(ox, oy);
+                ctx.lineTo(ppx, ppy);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                if (dist > 24) {
+                    const mx = (ox + ppx) / 2;
+                    const my = (oy + ppy) / 2;
+                    ctx.fillStyle = '#7e22ce';
+                    ctx.font = 'bold 10.5px "JetBrains Mono", monospace';
+                    ctx.fillText('r', mx + 4, my - 4);
+
+                    const screenAngle = Math.atan2(oy - ppy, ppx - ox);
+                    const normAngle = screenAngle < 0 ? screenAngle + 2 * Math.PI : screenAngle;
+                    if (normAngle > 0.08 && normAngle < 2 * Math.PI - 0.08) {
+                        const arcR = Math.min(20, dist * 0.35);
+                        ctx.strokeStyle = 'rgba(126, 34, 206, 0.55)';
+                        ctx.lineWidth = 1.3;
+                        ctx.beginPath();
+                        ctx.arc(ox, oy, arcR, 0, -normAngle, true);
+                        ctx.stroke();
+
+                        const midAng = -normAngle / 2;
+                        ctx.fillText('θ', ox + (arcR + 7) * Math.cos(midAng) - 3, oy + (arcR + 7) * Math.sin(midAng) + 3);
+                    }
+                }
+            }
+
+            if (cfg.id === 'cycloid') {
+                const cx = toPx(param);
+                const cy = toPy(1);
+                const rPx = 1 * scale;
+
+                ctx.strokeStyle = 'rgba(37, 99, 235, 0.5)';
+                ctx.fillStyle = 'rgba(37, 99, 235, 0.06)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#2563eb';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 2.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(ppx, ppy);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#94a3b8';
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(cx, toPy(0));
+                ctx.stroke();
+            }
+
+            if (cfg.id === 'astroid') {
+                const ax = toPx(Math.cos(param));
+                const ay = toPy(0);
+                const bx = toPx(0);
+                const by = toPy(Math.sin(param));
+
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(ax, ay);
+                ctx.lineTo(bx, by);
+                ctx.stroke();
+
+                ctx.fillStyle = '#d97706';
+                ctx.beginPath();
+                ctx.arc(ax, ay, 3.5, 0, Math.PI * 2);
+                ctx.arc(bx, by, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (cfg.id === 'ellipse') {
+                const dx = -1.6 * Math.sin(param);
+                const dy = 1.0 * Math.cos(param);
+                const norm = Math.hypot(dx, dy) || 1;
+                const ux = dx / norm;
+                const uy = dy / norm;
+
+                const arrowLen = 28;
+                const ex = ppx + ux * arrowLen;
+                const ey = ppy - uy * arrowLen;
+
+                ctx.strokeStyle = '#059669';
+                ctx.fillStyle = '#059669';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.moveTo(ppx, ppy);
+                ctx.lineTo(ex, ey);
+                ctx.stroke();
+
+                const angle = Math.atan2(ey - ppy, ex - ppx);
+                ctx.beginPath();
+                ctx.moveTo(ex, ey);
+                ctx.lineTo(ex - 8 * Math.cos(angle - Math.PI / 6), ey - 8 * Math.sin(angle - Math.PI / 6));
+                ctx.lineTo(ex - 8 * Math.cos(angle + Math.PI / 6), ey - 8 * Math.sin(angle + Math.PI / 6));
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.font = 'bold 10px "Noto Sans SC", sans-serif';
+                ctx.fillText('正向(逆时针)', ex + 5, ey - 4);
+            }
+
+            ctx.restore();
+        }
+
+        function animateLoop(timestamp) {
+            if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+            const dt = (timestamp - state.lastTimestamp) / 1000;
+            state.lastTimestamp = timestamp;
+
+            if (state.playing) {
+                state.progress += dt * 0.22;
+                if (state.progress >= 1) {
+                    state.progress = 1;
+                    state.playing = false;
+                    updateUI();
+                } else {
+                    const cfg = getActiveCurveConfig();
+                    syncHUDAndSlider(cfg);
+                    drawCanvas();
+                }
+            }
+            requestAnimationFrame(animateLoop);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            initTabs();
+            updateUI();
+            resizeCanvas();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>

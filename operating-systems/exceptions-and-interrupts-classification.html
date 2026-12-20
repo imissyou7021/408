@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>考研408 操作系统：异常（内中断）vs 中断（外中断）秒杀判断与错误分类</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 16px 14px 44px;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    /* 顶部标题 */
+    header {
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      color: #111827;
+      line-height: 1.35;
+    }
+
+    /* 置顶：1秒秒杀判断法 */
+    .kill-banner {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-left: 5px solid #111827;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .kill-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #111827;
+      margin-bottom: 8px;
+    }
+    .kill-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 600px) {
+      .kill-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .kill-box {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 13px;
+    }
+    .kill-box.exc {
+      border-left: 4px solid #ea580c;
+    }
+    .kill-box.intr {
+      border-left: 4px solid #2563eb;
+    }
+    .kill-box strong {
+      display: block;
+      font-size: 13.5px;
+      margin-bottom: 2px;
+    }
+
+    /* 导航标签 */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f3f4f6;
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #4b5563;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: #ffffff;
+      color: #111827;
+      border-color: #e5e7eb;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .panel {
+      display: none;
+    }
+    .panel.active {
+      display: block;
+    }
+
+    /* 互动舞台 */
+    .stage-card {
+      background: #fafafa;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .arena {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr 1fr;
+      gap: 8px;
+      align-items: stretch;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 600px) {
+      .arena {
+        grid-template-columns: 1fr;
+      }
+    }
+    .side-node {
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: all 0.25s ease;
+    }
+    .side-node.active-exc {
+      border-color: #ea580c;
+      background: #fff7ed;
+      transform: scale(1.02);
+    }
+    .side-node.active-intr {
+      border-color: #2563eb;
+      background: #eff6ff;
+      transform: scale(1.02);
+    }
+    .node-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #6b7280;
+    }
+    .node-main {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #111827;
+      margin-top: 2px;
+    }
+    .center-cpu {
+      background: #ffffff;
+      border: 2px solid #111827;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+    .res-type {
+      font-size: 15px;
+      font-weight: 800;
+      color: #111827;
+    }
+    .res-sub {
+      display: inline-block;
+      margin: 0 auto;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      color: #374151;
+    }
+    .res-pc {
+      font-size: 12px;
+      font-weight: 700;
+      color: #4b5563;
+    }
+
+    .one-line-exp {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #111827;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+      color: #1f2937;
+    }
+
+    /* 4组例子按钮区 */
+    .group-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .group-head {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .pill-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 7px;
+    }
+    .ex-btn {
+      appearance: none;
+      background: #f9fafb;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #111827;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .ex-btn:hover {
+      border-color: #111827;
+      background: #ffffff;
+    }
+    .ex-btn:active {
+      transform: scale(0.98);
+    }
+    .ex-btn.selected {
+      background: #111827;
+      color: #ffffff;
+      border-color: #111827;
+    }
+
+    /* 面板2：错误分类明细与对照表 */
+    .mnemonic-bar {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1e40af;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .trap-2016 {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-left: 4px solid #dc2626;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: #7f1d1d;
+      margin-bottom: 12px;
+    }
+    .detail-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 12px;
+    }
+    .detail-card h3 {
+      font-size: 14.5px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .detail-list {
+      padding-left: 18px;
+      font-size: 13px;
+      color: #374151;
+    }
+    .detail-list li {
+      margin-bottom: 4px;
+    }
+    .note-inline {
+      margin-top: 6px;
+      padding: 6px 9px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #92400e;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 8px 7px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 800;
+      color: #111827;
+    }
+
+    /* 面板3：真题闯关 */
+    .quiz-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+    .reset-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .q-card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 11px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .q-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .q-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    @media (max-width: 520px) {
+      .q-opts {
+        grid-template-columns: 1fr;
+      }
+    }
+    .opt-btn {
+      appearance: none;
+      background: #f9fafb;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #1f2937;
+      text-align: left;
+      cursor: pointer;
+    }
+    .opt-btn:hover:not(:disabled) {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .opt-btn.correct {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+      font-weight: 800;
+    }
+    .opt-btn.wrong {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+    .q-exp {
+      display: none;
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: #f8fafc;
+      border-left: 3px solid #2563eb;
+      font-size: 12.5px;
+      color: #334155;
+    }
+    .q-exp.show {
+      display: block;
+    }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">考研 408 操作系统 · 核心区分</span>
+      <h1>异常（内中断）vs 中断（外中断）：1秒秒杀判断与错误分类</h1>
+    </header>
+
+    <!-- 置顶：1秒秒杀判断法 -->
+    <section class="kill-banner">
+      <div class="kill-title">⚡ 1 秒秒杀判断法：问一句「是不是当前正在跑的这行代码自己惹出来的？」</div>
+      <div class="kill-grid">
+        <div class="kill-box exc">
+          <strong style="color:#c2410c;">🟠 是（代码自己算错 / 主动喊人）→ 异常（内中断）</strong>
+          与当前指令直接挂钩（同步），必须在执行这条指令的当场立刻处理。
+        </div>
+        <div class="kill-box intr">
+          <strong style="color:#1d4ed8;">🔵 不是（外部硬件随时敲门）→ 中断（外中断）</strong>
+          与当前代码无关（异步），等 CPU 把手头这条指令执行完再去开门。
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 个切换标签 -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" onclick="switchTab('sim', this)">1. 17个例子分拣台</button>
+      <button class="tab-btn" onclick="switchTab('detail', this)">2. 故障/终止/陷入明细</button>
+      <button class="tab-btn" onclick="switchTab('quiz', this)">3. 真题秒杀闯关</button>
+    </nav>
+
+    <!-- ==================== 面板 1：17个例子分拣台 ==================== -->
+    <section id="panel-sim" class="panel active">
+      <div class="stage-card">
+        <div class="arena">
+          <div id="leftNode" class="side-node">
+            <div class="node-label">CPU 内部（当前指令）</div>
+            <div class="node-main">ALU / MMU / 译码器</div>
+          </div>
+
+          <div class="center-cpu">
+            <div id="resType" class="res-type">点击下方任意例子</div>
+            <div id="resSub" class="res-sub">自动判定归属与返回去向</div>
+            <div id="resPc" class="res-pc">返回去向：等待选择</div>
+          </div>
+
+          <div id="rightNode" class="side-node">
+            <div class="node-label">CPU 外部（硬件设备）</div>
+            <div class="node-main">定时器 / DMA / 键鼠网卡</div>
+          </div>
+        </div>
+
+        <div id="oneLineExp" class="one-line-exp">
+          <strong>提示：</strong>点击下方任意按钮，看它属于异常还是中断、归入哪一子类、处理完返回哪里。
+        </div>
+      </div>
+
+      <!-- 第1组：故障 Fault -->
+      <div class="group-card">
+        <div class="group-head">
+          <span style="color:#d97706;">🟡 异常 · 故障（Fault）—— 可修复的小毛病</span>
+          <span class="pill-tag" style="background:#fef3c7; color:#92400e;">修好后：重做当前指令</span>
+        </div>
+        <div class="btn-grid">
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault）', '返回去向：重新执行当前指令', '【2016真题】CPU 执行访存指令时 MMU 发现页面不在内存，内核调页入内存后，重新执行刚才那条访存指令。')">访存时缺页（2016真题）</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault）', '返回去向：重新执行当前指令', '段式管理中访存发现目标段不在内存（段表有效位为 0），内核把段调入内存后重做当前指令。')">访存时缺段</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault）', '返回去向：重新执行当前指令', 'fork() 后父子进程共享只读页，写入时触发写保护故障，内核复制出新物理页后重做写指令。')">写时复制（COW）</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault）', '返回去向：重新执行当前指令', '执行浮点运算指令时发现硬件浮点单元未激活，内核唤醒协处理器后重做该浮点指令。')">浮点协处理器未就绪</button>
+        </div>
+      </div>
+
+      <!-- 第2组：终止 Abort -->
+      <div class="group-card">
+        <div class="group-head">
+          <span style="color:#dc2626;">🔴 异常 · 终止（Abort）—— 救不了的致命错误</span>
+          <span class="pill-tag" style="background:#fee2e2; color:#991b1b;">无法恢复：直接杀死进程</span>
+        </div>
+        <div class="btn-grid">
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回，直接终止进程', '【2013/2016真题】CPU 执行除法指令时发现除数为 0，算术逻辑单元报错，内核直接终止该进程。')">整数除以零（真题）</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回，直接终止进程', '【2016真题】访存地址超出本进程界限或越权访问内核空间，内部地址检查电路拦截并杀进程。')">存储保护错 / 地址越界</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回，直接终止进程', '程序指针跑飞读到了乱码数据，指令译码器不认识该操作码，触发非法指令终止。')">非法操作码</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回，直接终止进程', '【2014真题】普通程序在用户态偷跑关中断（CLI）、停机（HLT）等特权指令，硬件拦截并杀进程。')">特权指令越权</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回，直接终止进程', '解引用空指针（访问 0x0 地址）或递归爆栈突破内存保护边界，触发段错误（Segfault）终止。')">栈溢出 / 空指针解引用</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回，终止进程/停机', 'CPU 内部总线或内存控制器检测到不可纠正的奇偶校验 / ECC 硬件位翻转错误，无法继续运行。')">内存 ECC / 总线校验错</button>
+        </div>
+      </div>
+
+      <!-- 第3组：陷入 Trap -->
+      <div class="group-card">
+        <div class="group-head">
+          <span style="color:#059669;">🟢 异常 · 陷入（Trap）—— 程序故意主动喊内核</span>
+          <span class="pill-tag" style="background:#dcfce7; color:#166534;">办完后：执行下一条指令</span>
+        </div>
+        <div class="btn-grid">
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：陷入（Trap）', '返回去向：执行下一条指令', '【2013/2017真题】应用程序主动执行 Trap / INT n 指令请求读写文件或分配内存，办完接着跑下一句。')">系统调用（Trap / read）</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：陷入（Trap）', '返回去向：执行下一条指令', '调试代码时插入的断点指令（如 x86 的 INT 3）或溢出检测指令（INTO），暂停检查后继续下一句。')">调试断点（INT 3 / INTO）</button>
+        </div>
+      </div>
+
+      <!-- 第4组：外中断 Interrupt -->
+      <div class="group-card">
+        <div class="group-head">
+          <span style="color:#2563eb;">🔵 中断（外中断）—— CPU 外部硬件随时发信号</span>
+          <span class="pill-tag" style="background:#dbeafe; color:#1e40af;">处理完：执行下一条指令</span>
+        </div>
+        <div class="btn-grid">
+          <button class="ex-btn" onclick="pick(this, 'intr', '🔵 中断（外中断）', '细分：可屏蔽外中断（INTR）', '返回去向：执行下一条指令', '【2018真题】主板硬件定时器每 10ms 敲一次钟发外部中断，内核更新时钟与时间片后回到下一条指令。')">时钟中断（定时器打更）</button>
+          <button class="ex-btn" onclick="pick(this, 'intr', '🔵 中断（外中断）', '细分：可屏蔽外中断（INTR）', '返回去向：执行下一条指令', '【2016真题】外部 DMA 控制器把整块磁盘数据搬进内存后，向 CPU 发送结束中断信号通知收尾。')">DMA 传送结束（2016真题）</button>
+          <button class="ex-btn" onclick="pick(this, 'intr', '🔵 中断（外中断）', '细分：可屏蔽外中断（INTR）', '返回去向：执行下一条指令', '键盘按下或鼠标移动时，外设接口芯片向 CPU 发中断请求，内核读取按键后回到原程序下一句。')">键盘按键 / 鼠标移动</button>
+          <button class="ex-btn" onclick="pick(this, 'intr', '🔵 中断（外中断）', '细分：可屏蔽外中断（INTR）', '返回去向：执行下一条指令', '网卡接收到网络数据包后通过总线向 CPU 发外部中断信号，通知内核协议栈收包。')">网卡收到数据包</button>
+          <button class="ex-btn" onclick="pick(this, 'intr', '🔵 中断（外中断）', '细分：不可屏蔽中断（NMI）', '返回去向：紧急保存后下一条指令', '检测到电源突然掉电或外部硬件严重故障，即使关中断（IF=0）也必须立刻响应的最高级外中断。')">电源掉电 / 外部故障（NMI）</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 面板 2：故障/终止/陷入明细 ==================== -->
+    <section id="panel-detail" class="panel">
+      <div class="mnemonic-bar">
+        总口诀：内异外中，同步异步；故障重做，陷入下步，终止直接杀！
+      </div>
+
+      <div class="trap-2016">
+        <strong>⚠️ 2016 统考真题第 23 题高频坑点：</strong><br />
+        “<strong>访存时缺页</strong>”属于<strong>异常（故障）</strong>，<strong>不属于外中断</strong>！虽然缺页后需要启动磁盘读页面，但触发它的瞬间是 CPU 内部 MMU 发现页表无效，因此归为异常。
+      </div>
+
+      <div class="detail-card" style="border-left:4px solid #d97706;">
+        <h3>
+          <span>1. 故障（Fault）—— 潜在可恢复的内部错误</span>
+          <span class="pill-tag" style="background:#fef3c7; color:#92400e;">返回地址：当前指令（重做）</span>
+        </h3>
+        <ul class="detail-list">
+          <li><strong>缺页异常（Page Fault）</strong>：访问的虚拟页不在主存，内核调页并修改页表后，必须<strong>重做刚才那条访存指令</strong>。</li>
+          <li><strong>缺段异常（Segment Fault）</strong>：访问的逻辑段不在主存，调段入内存后重做当前指令。</li>
+          <li><strong>写时复制（Copy-On-Write）</strong>：进程写入共享只读页触发保护故障，内核复制新页框后重做写指令。</li>
+          <li><strong>协处理器未就绪</strong>：首次执行浮点指令时激活 FPU，随后重做该浮点指令。</li>
+        </ul>
+        <div class="note-inline">
+          <strong>考纲细节辨析：</strong>在 x86 硬件手册底层分类中，“除零”有时被列为 Fault（因为理论上有机会修改寄存器后重试）；但在<strong>考研 408 / 王道操作系统</strong>中，因常规程序无法自动修复除零错误，直接归入下面的<strong>“终止”</strong>类（杀死进程）。做题时按王道标准记忆即可。
+        </div>
+      </div>
+
+      <div class="detail-card" style="border-left:4px solid #dc2626;">
+        <h3>
+          <span>2. 终止（Abort）—— 不可恢复的严重内部错误</span>
+          <span class="pill-tag" style="background:#fee2e2; color:#991b1b;">返回地址：无（直接杀死进程）</span>
+        </h3>
+        <ul class="detail-list">
+          <li><strong>整数除以零</strong>：ALU 除法器检测到除数为 0，算术无法继续。</li>
+          <li><strong>存储保护错 / 地址越界</strong>：访存地址超出进程合法地址空间，或用户态企图读写内核区内存。</li>
+          <li><strong>非法操作码（Illegal Opcode）</strong>：指令指针跑飞，CPU 译码器遇到无法识别的二进制机器码。</li>
+          <li><strong>特权指令越权</strong>：用户态（目态）试图执行关中断（CLI）、停机（HLT）、改页表基址等特权指令。</li>
+          <li><strong>空指针解引用 / 栈溢出</strong>：访问 0 号不可映射地址，或函数递归耗尽栈空间触碰保护页。</li>
+          <li><strong>内存 ECC / 内部总线校验错</strong>：CPU 内部缓存或内存总线发生不可纠正的硬件位错误。</li>
+        </ul>
+      </div>
+
+      <div class="detail-card" style="border-left:4px solid #059669;">
+        <h3>
+          <span>3. 陷入（Trap）—— 应用程序故意触发的“正常求助”</span>
+          <span class="pill-tag" style="background:#dcfce7; color:#166534;">返回地址：下一条指令</span>
+        </h3>
+        <ul class="detail-list">
+          <li><strong>系统调用（System Call）</strong>：执行 <code>Trap</code> / <code>INT 0x80</code> / <code>SYSCALL</code> 主动进入内核态请求服务，执行完毕后返回<strong>下一条指令</strong>。</li>
+          <li><strong>调试断点（Breakpoint）</strong>：GDB/IDE 调试器在代码中临时替换为 <code>INT 3</code> 指令，命中断点暂停后继续执行下一条指令。</li>
+          <li><strong>条件溢出陷入（INTO）</strong>：程序主动检测运算溢出标志并触发陷入处理。</li>
+        </ul>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>类别</th>
+            <th>触发源</th>
+            <th>细分类型</th>
+            <th>返回后执行哪条指令</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>异常<br>（内中断）</strong></td>
+            <td>CPU 内部<br>（当前指令引起）</td>
+            <td>• <strong>故障（Fault）</strong>：缺页、缺段、COW<br>• <strong>终止（Abort）</strong>：除零、越界、非法指令<br>• <strong>陷入（Trap）</strong>：系统调用、断点</td>
+            <td>• 故障：<strong>重做当前指令</strong><br>• 终止：<strong>不返回（杀进程）</strong><br>• 陷入：<strong>下一条指令</strong></td>
+          </tr>
+          <tr>
+            <td><strong>中断<br>（外中断）</strong></td>
+            <td>CPU 外部<br>（硬件异步信号）</td>
+            <td>• <strong>可屏蔽（INTR）</strong>：时钟、DMA、键鼠网卡<br>• <strong>不可屏蔽（NMI）</strong>：电源掉电、硬件崩溃</td>
+            <td>• 统一返回<strong>下一条指令</strong><br>（NMI 紧急抢救后关机）</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ==================== 面板 3：真题秒杀闯关 ==================== -->
+    <section id="panel-quiz" class="panel">
+      <div class="stage-card">
+        <div class="quiz-top">
+          <span id="scoreText">当前得分：0 / 8 题</span>
+          <button class="reset-btn" onclick="resetQuiz()">重新做题</button>
+        </div>
+        <div id="quizContainer"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + name).classList.add('active');
+    }
+
+    function pick(btn, side, typeText, subText, pcText, expText) {
+      document.querySelectorAll('.ex-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+
+      const left = document.getElementById('leftNode');
+      const right = document.getElementById('rightNode');
+      left.className = 'side-node';
+      right.className = 'side-node';
+
+      const resType = document.getElementById('resType');
+      const resSub = document.getElementById('resSub');
+      const resPc = document.getElementById('resPc');
+      const exp = document.getElementById('oneLineExp');
+
+      resType.textContent = typeText;
+      resSub.textContent = subText;
+      resPc.textContent = pcText;
+      exp.innerHTML = `<strong>一句话解析：</strong>${expText}`;
+
+      if (side === 'exc') {
+        left.classList.add('active-exc');
+        resType.style.color = '#c2410c';
+        resSub.style.background = '#ffedd5';
+        resSub.style.color = '#9a3412';
+        exp.style.borderLeftColor = '#ea580c';
+      } else {
+        right.classList.add('active-intr');
+        resType.style.color = '#1d4ed8';
+        resSub.style.background = '#dbeafe';
+        resSub.style.color = '#1e40af';
+        exp.style.borderLeftColor = '#2563eb';
+      }
+    }
+
+    const QUESTIONS = [
+      {
+        q: '1.【2016 统考真题】下列关于中断或异常的叙述中，错误的是（ ）。',
+        opts: ['A. “访存时缺页”属于中断', 'B. “整数除以零”属于异常', 'C. “DMA 传送结束”属于中断', 'D. “存储保护错”属于异常'],
+        ans: 0,
+        exp: '选 A。“访存时缺页”由 CPU 内部 MMU 在执行当前访存指令时触发，属于异常（故障），不是外中断。'
+      },
+      {
+        q: '2.【返回地址辨析】操作系统处理完“缺页异常（故障）”后，CPU 返回用户态时应从哪里继续执行？',
+        opts: ['A. 被中断指令的下一条指令', 'B. 重新执行触发缺页的那条当前指令', 'C. 进程的第一条指令', 'D. 直接终止该进程'],
+        ans: 1,
+        exp: '选 B。口诀【故障重做，陷入下步】：缺页把页面调入内存后，刚才那条访存指令还没拿到数据，必须重做当前指令。'
+      },
+      {
+        q: '3.【终止类错误识别】下列异常中，发生后操作系统无法修复、只能直接终止（杀死）当前进程的是（ ）。',
+        opts: ['A. 访存时缺页', 'B. 写时复制（COW）', 'C. 遇到非法操作码或存储保护错', 'D. 执行 Trap 系统调用'],
+        ans: 2,
+        exp: '选 C。非法操作码、存储保护错（地址越界）、整数除零均属于“终止（Abort）”，无法恢复，直接杀死进程。'
+      },
+      {
+        q: '4.【响应时机】CPU 检测到“外中断（如键盘按键）”与检测到“异常（如除零）”的响应时机有何不同？',
+        opts: ['A. 均在指令执行完后响应', 'B. 外中断在指令执行结束后响应；异常在指令执行过程中立刻响应', 'C. 外中断在指令执行中立刻响应；异常在指令结束后响应', 'D. 两者均随时打断时钟周期'],
+        ans: 1,
+        exp: '选 B。异常是当前指令自己出错，必须当场打断；外中断与当前指令无关，等当前指令执行完（指令周期末尾）再统一检查响应。'
+      },
+      {
+        q: '5.【不可屏蔽中断】当电脑检测到电源突然掉电时发出的信号属于（ ）。',
+        opts: ['A. 异常中的故障（Fault）', 'B. 异常中的陷入（Trap）', 'C. 可屏蔽外中断（INTR）', 'D. 不可屏蔽外中断（NMI）'],
+        ans: 3,
+        exp: '选 D。电源掉电来自 CPU 外部硬件，属于外中断；且情况紧急，即使关中断（IF=0）也无法屏蔽，称为不可屏蔽中断（NMI）。'
+      },
+      {
+        q: '6.【写时复制归类】Linux 中父进程 fork() 子进程后，子进程第一次修改共享变量触发“写时复制”，这属于（ ）。',
+        opts: ['A. 外中断', 'B. 异常中的故障（Fault）', 'C. 异常中的终止（Abort）', 'D. 异常中的陷入（Trap）'],
+        ans: 1,
+        exp: '选 B。写时复制先触发页保护故障，内核分配并复制好新物理页后，返回重新执行刚才那条写指令，完全符合故障特征。'
+      },
+      {
+        q: '7.【陷入特征】用户程序执行 Trap 指令发起 read() 系统调用，内核服务程序执行完毕后，CPU 返回到（ ）。',
+        opts: ['A. 重新执行 Trap 指令', 'B. Trap 指令的下一条指令', 'C. 操作系统初始化入口', 'D. 杀死当前进程'],
+        ans: 1,
+        exp: '选 B。陷入（Trap）是程序故意主动发起的正常请求，请求办完后自然接着执行 Trap 的下一条指令。'
+      },
+      {
+        q: '8.【快速分拣】以下事件中，全部属于“异常（内中断）”的一组是（ ）。',
+        opts: ['A. 时钟中断、整数除零、断点指令', 'B. 缺页、地址越界、Trap 系统调用', 'C. DMA 结束、非法操作码、键盘中断', 'D. 网卡收包、缺段、电源掉电'],
+        ans: 1,
+        exp: '选 B。缺页（故障）、地址越界（终止）、Trap 系统调用（陷入）全由当前指令在 CPU 内部触发，均属于异常。'
+      }
+    ];
+
+    let score = 0;
+    let answered = new Set();
+
+    function renderQuiz() {
+      const box = document.getElementById('quizContainer');
+      box.innerHTML = QUESTIONS.map((item, qi) => `
+        <div class="q-card">
+          <div class="q-title">${item.q}</div>
+          <div class="q-opts">
+            ${item.opts.map((opt, oi) => `
+              <button class="opt-btn" id="q${qi}_o${oi}" onclick="answerQ(${qi}, ${oi})">${opt}</button>
+            `).join('')}
+          </div>
+          <div class="q-exp" id="q${qi}_exp">${item.exp}</div>
+        </div>
+      `).join('');
+    }
+
+    function answerQ(qi, oi) {
+      if (answered.has(qi)) return;
+      answered.add(qi);
+      const item = QUESTIONS[qi];
+      item.opts.forEach((_, idx) => {
+        const btn = document.getElementById(`q${qi}_o${idx}`);
+        btn.disabled = true;
+        if (idx === item.ans) btn.classList.add('correct');
+        else if (idx === oi) btn.classList.add('wrong');
+      });
+      if (oi === item.ans) score++;
+      document.getElementById('scoreText').textContent = `当前得分：${score} / ${QUESTIONS.length} 题`;
+      document.getElementById(`q${qi}_exp`).classList.add('show');
+    }
+
+    function resetQuiz() {
+      score = 0;
+      answered.clear();
+      document.getElementById('scoreText').textContent = `当前得分：0 / ${QUESTIONS.length} 题`;
+      renderQuiz();
+    }
+
+    renderQuiz();
+  </script>
+</body>
+</html>

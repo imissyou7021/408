@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研408数据结构：红黑树奇怪规矩从哪来全图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比极简卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 冲突警报脉冲光环 */
+        @keyframes clash-pulse {
+            0%, 100% { r: 21; opacity: 0.55; }
+            50% { r: 26; opacity: 0.12; }
+        }
+        .clash-ring {
+            animation: clash-pulse 1.2s ease-in-out infinite;
+        }
+
+        /* 流动虚线箭头 */
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -20;
+            }
+        }
+        .flow-line {
+            stroke-dasharray: 5 5;
+            animation: dash-flow 0.8s linear infinite;
+        }
+
+        /* 元素平滑弹入 */
+        @keyframes pop-in {
+            0% { transform: scale(0.92); opacity: 0.4; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-elem {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 右上角步骤徽章 + 3 个主胶囊 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-4 rounded-full bg-rose-600 inline-block shrink-0"></span>
+                    <h1 class="text-[13.5px] font-black text-slate-900 tracking-tight truncate">红黑树奇怪规矩从哪来全图解</h1>
+                </div>
+                <span id="header-badge" class="font-mono-code text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 shrink-0 ml-1">
+                    揭秘 1/5
+                </span>
+            </div>
+
+            <!-- 3 个主胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-rose-600 shadow-xs transition-all">
+                    1. 怪规矩从哪来
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. 插入看叔叔脸色
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. PK AVL与自测
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 怪规矩从哪来 (2-3-4树变身) ==================== -->
+        <section id="view-tab-1" class="my-auto py-1 flex-1 flex flex-col justify-between gap-1.5">
+
+            <!-- 5 条来历胶囊切换 -->
+            <div class="grid grid-cols-5 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[9.5px] font-bold">
+                <button id="t1-sub-0" onclick="setSub1(0)" class="py-1.5 px-0.5 rounded-xl bg-white text-rose-600 shadow-2xs transition-all truncate">
+                    ① 2-3-4树变身
+                </button>
+                <button id="t1-sub-1" onclick="setSub1(1)" class="py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate">
+                    ② 根叶黑
+                </button>
+                <button id="t1-sub-2" onclick="setSub1(2)" class="py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate">
+                    ③ 不红红
+                </button>
+                <button id="t1-sub-3" onclick="setSub1(3)" class="py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate">
+                    ④ 黑路同
+                </button>
+                <button id="t1-sub-4" onclick="setSub1(4)" class="py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate">
+                    ⑤ 2倍路径差
+                </button>
+            </div>
+
+            <!-- 互动控制条 -->
+            <div id="t1-ctrl-card" class="card-pure rounded-2xl px-2.5 py-1.5 bg-slate-50/80 text-[10.5px]">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 核心 SVG 图解舞台 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between relative min-h-[222px]">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span id="t1-svg-title" class="text-slate-900">红黑树 = 拍扁成二叉树的 4 阶 B 树（2-3-4树）</span>
+                    <span id="t1-svg-pill" class="font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
+                        黑节点=主心骨 · 红节点=挂件
+                    </span>
+                </div>
+
+                <div class="w-full h-[186px] my-auto select-none">
+                    <svg id="t1-svg" viewBox="0 0 360 186" class="w-full h-full overflow-visible">
+                        <g id="t1-svg-layer"></g>
+                    </svg>
+                </div>
+
+                <div id="t1-analogy-strip" class="bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1 text-[10px] text-amber-950 font-bold leading-snug">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: 插入调整动画 (看叔叔脸色) ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 3 大插入场景胶囊 -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[9.5px] font-bold">
+                <button id="t2-sub-0" onclick="setSub2(0)" class="py-1.5 px-1 rounded-xl bg-white text-rose-600 shadow-2xs transition-all leading-tight">
+                    <div>① 为何新节点涂红</div>
+                    <div class="text-[8.5px] opacity-80">保住“黑路同”</div>
+                </button>
+                <button id="t2-sub-1" onclick="setSub2(1)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>② 情况A：红叔叔</div>
+                    <div class="text-[8.5px] opacity-80">只变色不旋转</div>
+                </button>
+                <button id="t2-sub-2" onclick="setSub2(2)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>③ 情况B：黑叔叔</div>
+                    <div class="text-[8.5px] opacity-80">旋转 + 变色</div>
+                </button>
+            </div>
+
+            <!-- 动画步进控制条 -->
+            <div id="t2-ctrl-card" class="card-pure rounded-2xl px-2.5 py-1.5 bg-slate-50/80 text-[10.5px]">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- SVG 插入演进舞台 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between relative min-h-[222px]">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span id="t2-svg-title" class="text-slate-900">新插入节点 [15] 默认涂成红色</span>
+                    <span id="t2-svg-pill" class="font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        黑高依然全部 = 2 ✓
+                    </span>
+                </div>
+
+                <div class="w-full h-[186px] my-auto select-none">
+                    <svg id="t2-svg" viewBox="0 0 360 186" class="w-full h-full overflow-visible">
+                        <defs>
+                            <marker id="t2-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706" />
+                            </marker>
+                            <marker id="t2-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+                            </marker>
+                        </defs>
+                        <g id="t2-svg-layer"></g>
+                    </svg>
+                </div>
+
+                <div id="t2-analogy-strip" class="bg-blue-50/90 border border-blue-200 rounded-xl px-2.5 py-1 text-[10px] text-blue-950 font-bold leading-snug">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 红黑树 vs AVL树对比 & 4题防坑自测 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 精简高对比对照表 -->
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="bg-slate-900 text-white px-2.5 py-1 text-[10px] font-black flex items-center justify-between">
+                    <span>⚔️ 红黑树 vs AVL 树（为什么工程全用红黑树？）</span>
+                    <span class="text-[9px] font-normal text-amber-300">408 高频考点</span>
+                </div>
+                <div class="grid grid-cols-12 bg-slate-100 px-2 py-1 text-[9.5px] font-black text-slate-600 border-b border-slate-200">
+                    <div class="col-span-3">对比维度</div>
+                    <div class="col-span-4 text-blue-700">AVL 树 (严苛强迫症)</div>
+                    <div class="col-span-5 text-rose-700">红黑树 (务实派平衡)</div>
+                </div>
+                <div class="divide-y divide-slate-100 text-[9.5px] leading-tight">
+                    <div class="grid grid-cols-12 px-2 py-1.5 items-center">
+                        <div class="col-span-3 font-black text-slate-800">平衡标准</div>
+                        <div class="col-span-4 font-mono-code font-bold text-blue-800">左右高差 ≤ 1</div>
+                        <div class="col-span-5 font-bold text-rose-800">最长路径 ≤ 最短路径 2 倍</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2 py-1.5 bg-slate-50/60 items-center">
+                        <div class="col-span-3 font-black text-slate-800">插入旋转</div>
+                        <div class="col-span-4 text-slate-700">最多 1 次(单/双旋)</div>
+                        <div class="col-span-5 text-rose-800 font-bold">最多 2 次旋转(多靠变色)</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2 py-1.5 items-center">
+                        <div class="col-span-3 font-black text-slate-800">删除旋转</div>
+                        <div class="col-span-4 text-rose-600 font-bold">最多 O(log₂n) 次(一路往上旋)</div>
+                        <div class="col-span-5 text-emerald-700 font-bold">最多 3 次旋转(极省开销!)</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2 py-1.5 bg-slate-50/60 items-center">
+                        <div class="col-span-3 font-black text-slate-800">查找性能</div>
+                        <div class="col-span-4 text-blue-800 font-bold">树更矮，纯查询略快</div>
+                        <div class="col-span-5 text-slate-700">同为 O(log₂n)，几乎无感</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2 py-1.5 items-center">
+                        <div class="col-span-3 font-black text-slate-800">工业应用</div>
+                        <div class="col-span-4 text-slate-600">只读多、极少增删场景</div>
+                        <div class="col-span-5 text-slate-900 font-bold">C++ STL map/set、Java TreeMap</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部 4 道 408 红黑树防坑选择题 -->
+            <div class="card-pure rounded-2xl p-2 bg-amber-50/45 border-amber-200">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10.5px] font-black text-amber-900">⚡ 408 红黑树防坑自测 (<span id="q3-idx">1</span>/4)</span>
+                    <button onclick="nextQuiz()" class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white active:scale-95">
+                        下一题 ↻
+                    </button>
+                </div>
+                <div id="q3-question" class="text-[10.5px] font-black text-slate-900 mb-1.5 leading-snug">
+                    1. 已知一棵红黑树的黑高（从根到任一叶节点路径上的黑节点数）为 h，则该红黑树的最大高度（含叶节点）为（ ）。
+                </div>
+                <div id="q3-options" class="grid grid-cols-2 gap-1 text-[9.5px] font-bold">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态白话解说卡片 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-rose-700">① 终极秘密：红黑树就是“穿了红黑马甲的 2-3-4 树”！</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">揭秘 1/5</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    4阶B树（2-3-4树）每个节点有 1~3 个数字。把中间那个数字涂<strong>黑色</strong>当主心骨，左右两边的数字涂<strong>红色</strong>挂在它斜下方，就变成了红黑树！
+                </p>
+            </div>
+
+            <!-- Tab 1 & Tab 2 单手拇指步进按钮组 -->
+            <div id="step-controls" class="grid grid-cols-4 gap-2">
+                <button onclick="resetCurrent()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevAction()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextAction()" class="col-span-2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步：② 根叶黑来历 →
+                </button>
+            </div>
+
+            <!-- Tab 3 快捷跳转组 -->
+            <div id="tab3-controls" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 回看 2-3-4 树变身
+                </button>
+                <button onclick="switchTab(2)" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    看插入“看叔叔脸色” →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 全局交互状态
+         */
+        const state = {
+            tab: 1,
+            // Tab 1: 5条红黑树规矩的物理来历
+            sub1: 0, // 0:2-3-4树变身, 1:根叶黑(NIL哨兵), 2:不红红(禁止4键溢出), 3:黑路同(B树天然平层), 4:最长<=2倍最短
+            showBTreeForm: false, // Step 0 切换“4阶B树(2-3-4树)” vs “等价红黑树”
+            showNilLeaves: true,  // Step 1 显示/隐藏外部黑叶 NIL
+
+            // Tab 2: 插入调整动画 (看叔叔脸色)
+            sub2: 0, // 0:为何新节点涂红, 1:情况A红叔叔(只变色), 2:情况B黑叔叔(旋转+变色)
+            newColorRed: true, // sub2===0: true=默认涂红(合法), false=强行涂黑(破坏黑路同!)
+            redUncleStep: 0,   // sub2===1: 0=插入双红冲突, 1=父叔变黑+爷变红
+            blackUncleType: 'LL', // sub2===2: 'LL' | 'LR'
+            blackUncleStep: 0,    // sub2===2: 0=插入双红冲突, 1=旋转+变色完成
+
+            // Tab 3: 自测题
+            quizIdx: 0,
+            quizPicked: -1
+        };
+
+        const QUIZ_BANK = [
+            {
+                q: '1. 已知一棵红黑树从根到任一叶节点（NIL）路径上的黑节点数为 h（黑高=h），则该树的最大高度（含叶节点）为（ ）。',
+                opts: ['A. h', 'B. 2h - 1', 'C. 2h', 'D. 2ʰ - 1'],
+                ans: 2,
+                tip: '秒杀口诀：“黑路同”保证每条路都有 h 个黑节点；“不红红”保证红节点不能连着出现，所以最多在黑节点之间一黑一红穿插，总长最多 2h！'
+            },
+            {
+                q: '2. 向红黑树中插入一个新节点时，为什么默认把它涂成【红色】而不是黑色？',
+                opts: ['A. 红色代码好写', 'B. 涂红绝对不会破坏“黑路同”(全局黑高)，最多只引起局部“不红红”冲突', 'C. 涂红不用旋转', 'D. 根节点必须是红色'],
+                ans: 1,
+                tip: '核心原理！如果涂黑色，所在路径的黑节点数立刻 +1，全树其他所有路径全得跟着改；涂红色黑高不变，就算撞上红父亲也只需局部调整！'
+            },
+            {
+                q: '3. 插入新节点后发现父节点也是红色（双红冲突），且【叔叔节点也是红色】，此时应如何调整？',
+                opts: ['A. 做一次 LL 右旋', 'B. 做一次 LR 双旋', 'C. 父节点和叔叔节点变黑，爷爷节点变红，并把爷爷当成新节点继续向上检查', 'D. 直接把新节点改黑'],
+                ans: 2,
+                tip: '记住“红叔叔只变色不旋转”！这在等价的 2-3-4 树里，正对应“一个节点装满 4 个关键字发生上溢分裂，中间键提拔进上一层”！'
+            },
+            {
+                q: '4. 与 AVL 树相比，为什么 C++ STL 的 map/set 和 Java TreeMap 都选择用【红黑树】作为底层实现？',
+                opts: ['A. 红黑树查找比 AVL 树快得多', 'B. 红黑树删除最多只需 3 次旋转，统计增删改查综合性能更优', 'C. 红黑树不需要指针', 'D. AVL 树不是二叉排序树'],
+                ans: 1,
+                tip: '考场必考对比！AVL 树追求绝对平衡，删除时可能一路向上旋转 O(log₂n) 次；红黑树牺牲一点高度换来“插入≤2次旋、删除≤3次旋”，工程效率完胜！'
+            }
+        ];
+
+        function switchTab(t) {
+            state.tab = t;
+            render();
+        }
+
+        function setSub1(idx) {
+            state.sub1 = idx;
+            render();
+        }
+
+        function setSub2(idx) {
+            state.sub2 = idx;
+            render();
+        }
+
+        function resetCurrent() {
+            if (state.tab === 1) {
+                state.sub1 = 0;
+                state.showBTreeForm = false;
+                state.showNilLeaves = true;
+            } else if (state.tab === 2) {
+                state.sub2 = 0;
+                state.newColorRed = true;
+                state.redUncleStep = 0;
+                state.blackUncleType = 'LL';
+                state.blackUncleStep = 0;
+            }
+            render();
+        }
+
+        function prevAction() {
+            if (state.tab === 1 && state.sub1 > 0) {
+                state.sub1--;
+                render();
+            } else if (state.tab === 2 && state.sub2 > 0) {
+                state.sub2--;
+                render();
+            }
+        }
+
+        function nextAction() {
+            if (state.tab === 1 && state.sub1 < 4) {
+                state.sub1++;
+                render();
+            } else if (state.tab === 2 && state.sub2 < 2) {
+                state.sub2++;
+                render();
+            }
+        }
+
+        function pickQuiz(idx) {
+            state.quizPicked = idx;
+            renderTab3();
+        }
+
+        function nextQuiz() {
+            state.quizIdx = (state.quizIdx + 1) % QUIZ_BANK.length;
+            state.quizPicked = -1;
+            renderTab3();
+        }
+
+        function render() {
+            [1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                const view = document.getElementById(`view-tab-${i}`);
+                if (state.tab === i) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-rose-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            const badge = document.getElementById('header-badge');
+            const stepCtrl = document.getElementById('step-controls');
+            const tab3Ctrl = document.getElementById('tab3-controls');
+
+            if (state.tab === 1) {
+                stepCtrl.classList.remove('hidden');
+                stepCtrl.classList.add('grid');
+                tab3Ctrl.classList.add('hidden');
+                tab3Ctrl.classList.remove('grid');
+                badge.textContent = `揭秘 ${state.sub1 + 1}/5`;
+                renderTab1();
+            } else if (state.tab === 2) {
+                stepCtrl.classList.remove('hidden');
+                stepCtrl.classList.add('grid');
+                tab3Ctrl.classList.add('hidden');
+                tab3Ctrl.classList.remove('grid');
+                badge.textContent = `插入 ${state.sub2 + 1}/3`;
+                renderTab2();
+            } else {
+                stepCtrl.classList.add('hidden');
+                stepCtrl.classList.remove('grid');
+                tab3Ctrl.classList.remove('hidden');
+                tab3Ctrl.classList.add('grid');
+                badge.textContent = 'PK与自测';
+                renderTab3();
+            }
+        }
+
+        function updateBottomNav(cur, max, nextLabels, doneLabel) {
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = cur === 0;
+            btnPrev.className = cur === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (cur === max) {
+                btnNext.disabled = true;
+                btnNext.textContent = doneLabel;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = nextLabels[cur];
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+        }
+
+        // 通用红黑树圆节点绘制
+        function drawRBNode(x, y, label, isRed, opts = {}) {
+            const { r = 15, tag = '', tagColor = '#475569', clash = false } = opts;
+            const fill = isRed ? '#e11d48' : '#0f172a';
+            const stroke = isRed ? '#9f1239' : '#020617';
+            let html = `<g class="pop-elem">`;
+            if (clash) {
+                html += `<circle cx="${x}" cy="${y}" r="21" fill="none" stroke="#e11d48" stroke-width="2.5" class="clash-ring" />`;
+            }
+            html += `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2" />`;
+            html += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#ffffff">${label}</text>`;
+            if (tag) {
+                html += `<text x="${x}" y="${y - r - 4}" text-anchor="middle" font-size="8.5" font-weight="900" fill="${tagColor}">${tag}</text>`;
+            }
+            html += `</g>`;
+            return html;
+        }
+
+        // 通用黑色外部叶节点 NIL 小方块绘制
+        function drawNilBox(x, y) {
+            return `
+                <g class="pop-elem">
+                    <rect x="${x - 12}" y="${y - 7}" width="24" height="14" rx="3" fill="#0f172a" />
+                    <text x="${x}" y="${y + 3}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="800" fill="#ffffff">NIL</text>
+                </g>
+            `;
+        }
+
+        /**
+         * ==================== TAB 1：怪规矩从哪来 (2-3-4树变身) ====================
+         */
+        function renderTab1() {
+            [0, 1, 2, 3, 4].forEach(i => {
+                document.getElementById(`t1-sub-${i}`).className = state.sub1 === i
+                    ? 'py-1.5 px-0.5 rounded-xl bg-white text-rose-600 shadow-2xs transition-all truncate'
+                    : 'py-1.5 px-0.5 rounded-xl text-slate-600 transition-all truncate';
+            });
+
+            updateBottomNav(
+                state.sub1, 4,
+                ['下一步：② 根叶黑来历 →', '下一步：③ 不红红来历 →', '下一步：④ 黑路同来历 →', '下一步：⑤ 2倍路径差 →'],
+                '红黑树 5 条规矩全破译 ✓'
+            );
+
+            const ctrl = document.getElementById('t1-ctrl-card');
+            const title = document.getElementById('t1-svg-title');
+            const pill = document.getElementById('t1-svg-pill');
+            const layer = document.getElementById('t1-svg-layer');
+            const analogy = document.getElementById('t1-analogy-strip');
+
+            let html = '';
+
+            if (state.sub1 === 0) {
+                // ① 2-3-4树变身红黑树
+                const isB = state.showBTreeForm;
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-900">一键切换两种形态（本质是同一棵树）：</span>
+                        <button onclick="state.showBTreeForm=!state.showBTreeForm;renderTab1()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${isB ? 'bg-rose-600 text-white' : 'bg-blue-600 text-white shadow-2xs'}">
+                            ${isB ? '🪄 拍扁成等价红黑树 →' : '📦 还原成 4阶B树(2-3-4树)'}
+                        </button>
+                    </div>
+                `;
+
+                if (isB) {
+                    title.textContent = '4阶B树（2-3-4树）：同一节点里并排坐着 1~3 个键';
+                    pill.textContent = '黑键=中间大哥 · 红键=左右小弟';
+                    pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200';
+
+                    // 上层3键节点 [10(红), 20(黑), 30(红)]
+                    html += `<line x1="126" y1="54" x2="62"  y2="118" stroke="#64748b" stroke-width="1.8" />`;
+                    html += `<line x1="162" y1="54" x2="140" y2="118" stroke="#64748b" stroke-width="1.8" />`;
+                    html += `<line x1="198" y1="54" x2="220" y2="118" stroke="#64748b" stroke-width="1.8" />`;
+                    html += `<line x1="234" y1="54" x2="298" y2="118" stroke="#64748b" stroke-width="1.8" />`;
+
+                    // 4-节点大框
+                    html += `<rect x="114" y="22" width="132" height="34" rx="10" fill="#f8fafc" stroke="#2563eb" stroke-width="2" />`;
+                    html += `<text x="180" y="15" text-anchor="middle" font-size="9" font-weight="900" fill="#1d4ed8">4-节点 (3个兄弟挤在一个盘块里)</text>`;
+                    html += `<rect x="120" y="27" width="36" height="24" rx="6" fill="#e11d48" />`;
+                    html += `<text x="138" y="43" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#fff">10</text>`;
+                    html += `<rect x="162" y="27" width="36" height="24" rx="6" fill="#0f172a" />`;
+                    html += `<text x="180" y="43" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#fff">20</text>`;
+                    html += `<rect x="204" y="27" width="36" height="24" rx="6" fill="#e11d48" />`;
+                    html += `<text x="222" y="43" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#fff">30</text>`;
+
+                    // 底层4个2-节点
+                    [[62, 5], [140, 15], [220, 25], [298, 35]].forEach(([xx, val]) => {
+                        html += `<rect x="${xx - 22}" y="118" width="44" height="28" rx="7" fill="#0f172a" />`;
+                        html += `<text x="${xx}" y="136" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#fff">${val}</text>`;
+                    });
+                    html += `<text x="180" y="172" text-anchor="middle" font-size="9.5" font-weight="900" fill="#1d4ed8">点上方按钮，看中间 20(黑) 拎起左右 10、30(红) 变成红黑树！</text>`;
+                } else {
+                    title.textContent = '等价红黑树：黑节点是主心骨，红节点是挂在斜下方的同层小弟';
+                    pill.textContent = '红黑树 = 二叉化2-3-4树';
+                    pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-800 border border-rose-200';
+
+                    // 虚线大椭圆圈出原本属于同一个 4-节点的 20(黑) + 10(红) + 30(红)
+                    html += `<ellipse cx="180" cy="54" rx="108" ry="44" fill="#fff1f2" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 3" />`;
+                    html += `<text x="180" y="108" text-anchor="middle" font-size="8.5" font-weight="900" fill="#be123c">↑ 虚线框内原本是 2-3-4 树的同一个大节点！</text>`;
+
+                    html += `<line x1="180" y1="28" x2="112" y2="72" stroke="#e11d48" stroke-width="2.5" />`;
+                    html += `<line x1="180" y1="28" x2="248" y2="72" stroke="#e11d48" stroke-width="2.5" />`;
+
+                    html += `<line x1="112" y1="72" x2="62"  y2="142" stroke="#64748b" stroke-width="1.8" />`;
+                    html += `<line x1="112" y1="72" x2="142" y2="142" stroke="#64748b" stroke-width="1.8" />`;
+                    html += `<line x1="248" y1="72" x2="218" y2="142" stroke="#64748b" stroke-width="1.8" />`;
+                    html += `<line x1="248" y1="72" x2="298" y2="142" stroke="#64748b" stroke-width="1.8" />`;
+
+                    html += drawRBNode(180, 28, '20', false, { tag: '大哥(黑)', tagColor: '#0f172a' });
+                    html += drawRBNode(112, 72, '10', true, { tag: '左小弟(红)', tagColor: '#e11d48' });
+                    html += drawRBNode(248, 72, '30', true, { tag: '右小弟(红)', tagColor: '#e11d48' });
+
+                    [[62, '5'], [142, '15'], [218, '25'], [298, '35']].forEach(([xx, val]) => {
+                        html += drawRBNode(xx, 142, val, false);
+                    });
+                }
+
+                analogy.innerHTML = `💡 <strong>破译密码：</strong>红黑树根本不是凭空乱编的！计算机写指针时多叉节点不好存，于是把 2-3-4 树每个节点里的<strong>中间大哥涂黑、左右小弟涂红</strong>，硬生生拍扁成了二叉树！`;
+                setExplain('bg-rose-50/75 border-rose-200', 'text-rose-800', '揭秘 1/5 · 起源真相', '① 终极秘密：红黑树 = 穿了红黑马甲的 4 阶 B 树（2-3-4树）！', '记住这个对应关系，后面 4 条看起来莫名其妙的红黑规则全都会自动推导出来，<strong>一个字都不用死背</strong>！');
+
+            } else if (state.sub1 === 1) {
+                // ② 根叶黑（根是黑的，所有外部NIL叶节点也是黑的）
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-900">口诀第1句：“左根右，根叶黑”</span>
+                        <button onclick="state.showNilLeaves=!state.showNilLeaves;renderTab1()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] bg-slate-900 text-white active:scale-95">
+                            ${state.showNilLeaves ? '隐藏 NIL 哨兵叶' : '显示全部黑色 NIL 叶'}
+                        </button>
+                    </div>
+                `;
+                title.textContent = '根节点必须是黑色；所有空指针都挂上黑色 NIL 哨兵叶';
+                pill.textContent = '外部节点(失败节点) = NIL黑叶';
+                pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-slate-200 text-slate-800';
+
+                html += `<line x1="180" y1="30" x2="115" y2="84" stroke="#64748b" stroke-width="2" />`;
+                html += `<line x1="180" y1="30" x2="245" y2="84" stroke="#64748b" stroke-width="2" />`;
+
+                if (state.showNilLeaves) {
+                    [[115, 72], [115, 158], [245, 202], [245, 288]].forEach(([px, nx]) => {
+                        html += `<line x1="${px}" y1="84" x2="${nx}" y2="146" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 2" />`;
+                        html += drawNilBox(nx, 146);
+                    });
+                }
+
+                html += drawRBNode(180, 30, '20', false, { tag: '👑 根节点必黑', tagColor: '#0f172a' });
+                html += drawRBNode(115, 84, '10', true, { tag: '红节点', tagColor: '#e11d48' });
+                html += drawRBNode(245, 84, '30', false, { tag: '黑节点', tagColor: '#0f172a' });
+
+                analogy.innerHTML = `🛡️ <strong>为什么根和 NIL 叶都要涂黑？</strong>因为 2-3-4 树每个节点<strong>必须有一个黑色大哥坐镇</strong>，所以树根必黑；把所有空指针统一规定为“黑色 NIL 叶子”，纯粹是为了让后面数黑节点个数时<strong>边界整齐、写代码不用判空</strong>！`;
+                setExplain('bg-slate-50 border-slate-200', 'text-slate-900', '揭秘 2/5 · 根叶黑', '② “根叶黑”：408 考题里的“叶节点”专指最底下的黑色 NIL 节点！', '考场防坑：408 教材里红黑树的<strong>叶子节点（外部节点）指的是那些不存数据的黑色 NIL 空指针方块</strong>，它们全都是黑色的！');
+
+            } else if (state.sub1 === 2) {
+                // ③ 不红红（不能有两个红色节点直接相连）
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-black text-rose-700">口诀第2句：“不红红”（红节点的孩子必为黑）</span>
+                        <span class="font-mono-code px-2 py-0.2 rounded bg-rose-100 text-rose-800 font-black">禁止红连红</span>
+                    </div>
+                `;
+                title.textContent = '为什么绝对不能“红连红”？因为对应 2-3-4 树节点塞爆了！';
+                pill.textContent = '红红相连 = 出现 5-节点(违规!)';
+                pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300';
+
+                // 左侧错误示例：20(黑) -> 10(红) -> 5(红) 警报！
+                html += `<rect x="14" y="12" width="154" height="162" rx="12" fill="#fff1f2" stroke="#fda4af" />`;
+                html += `<text x="91" y="28" text-anchor="middle" font-size="9.5" font-weight="900" fill="#be123c">❌ 红连红 = 违规！</text>`;
+                html += `<line x1="115" y1="54" x2="82" y2="96" stroke="#e11d48" stroke-width="2.2" />`;
+                html += `<line x1="82" y1="96" x2="52" y2="138" stroke="#e11d48" stroke-width="2.8" />`;
+                html += drawRBNode(115, 54, '20', false, { r: 13 });
+                html += drawRBNode(82, 96, '10', true, { r: 13, clash: true });
+                html += drawRBNode(52, 138, '5', true, { r: 13, clash: true });
+                html += `<text x="91" y="166" text-anchor="middle" font-size="8.5" font-weight="900" fill="#be123c">20带着两个连环红小弟，挤爆盘块!</text>`;
+
+                // 右侧对应 2-3-4 树原理：最多只能 [红, 黑, 红] 3个键
+                html += `<rect x="184" y="12" width="162" height="162" rx="12" fill="#ecfdf5" stroke="#6ee7b7" />`;
+                html += `<text x="265" y="28" text-anchor="middle" font-size="9.5" font-weight="900" fill="#047857">✅ 2-3-4 树最多装 3 键</text>`;
+                html += `<rect x="200" y="54" width="130" height="30" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.8" />`;
+                html += `<rect x="205" y="58" width="36" height="22" rx="5" fill="#e11d48" />`;
+                html += `<text x="223" y="73" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" fill="#fff">左红</text>`;
+                html += `<rect x="247" y="58" width="36" height="22" rx="5" fill="#0f172a" />`;
+                html += `<text x="265" y="73" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" fill="#fff">中黑</text>`;
+                html += `<rect x="289" y="58" width="36" height="22" rx="5" fill="#e11d48" />`;
+                html += `<text x="307" y="73" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" fill="#fff">右红</text>`;
+                html += `<text x="265" y="114" text-anchor="middle" font-size="9" font-weight="800" fill="#065f46">每个黑大哥左右最多各挂 1 个红小弟</text>`;
+                html += `<text x="265" y="132" text-anchor="middle" font-size="9" font-weight="800" fill="#065f46">如果红小弟下面再挂红小弟，</text>`;
+                html += `<text x="265" y="148" text-anchor="middle" font-size="9" font-weight="900" fill="#047857">就超过 3 个键上限必须分裂了！</text>`;
+
+                analogy.innerHTML = `🚫 <strong>秒懂“不红红”：</strong>4阶B树每个节点最多只有 <strong>[左红、中黑、右红]</strong> 3 个位置。如果允许“红下面再挂红”，就等于一个盘块里硬塞了 4 个甚至 5 个数字，直接超出 4 阶上限！`;
+                setExplain('bg-rose-50/75 border-rose-200', 'text-rose-800', '揭秘 3/5 · 不红红', '③ “不红红”来历：禁止出现超过 3 个关键字的 4阶B树节点！', '反过来想：<strong>黑节点可以连着黑节点（黑连黑完全合法）</strong>，只有红色节点绝对不能和红色节点父子相连！');
+
+            } else if (state.sub1 === 3) {
+                // ④ 黑路同（从任一节点到其每个叶子的所有路径包含相同数目的黑节点）
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-black text-slate-900">口诀第3句：“黑路同”（任意路径黑节点数相同）</span>
+                        <span class="font-mono-code px-2 py-0.2 rounded bg-emerald-100 text-emerald-800 font-black">所有路径黑高 = 2</span>
+                    </div>
+                `;
+                title.textContent = '因为 2-3-4 树所有叶子都在同一层，每层刚好 1 个黑大哥！';
+                pill.textContent = '黑高 bh = 2 处处相等';
+                pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                // 画出一棵左支带红节点(3节点)、右支全黑节点(2节点)的红黑树，验证三条路径黑节点数全为2
+                html += `<line x1="180" y1="28" x2="105" y2="78" stroke="#e11d48" stroke-width="2.4" />`;
+                html += `<line x1="180" y1="28" x2="255" y2="78" stroke="#0f172a" stroke-width="2.2" />`;
+                html += `<line x1="105" y1="78" x2="62"  y2="132" stroke="#0f172a" stroke-width="2.2" />`;
+                html += `<line x1="105" y1="78" x2="148" y2="132" stroke="#0f172a" stroke-width="2.2" />`;
+
+                html += drawRBNode(180, 28, '20', false, { r: 14 });
+                html += drawRBNode(105, 78, '10', true, { r: 14 });
+                html += drawRBNode(255, 78, '30', false, { r: 14 });
+                html += drawRBNode(62, 132, '5', false, { r: 14 });
+                html += drawRBNode(148, 132, '15', false, { r: 14 });
+
+                // 三条路径黑节点计数器标签
+                html += `<rect x="24"  y="156" width="76" height="18" rx="6" fill="#ecfdf5" stroke="#10b981" />`;
+                html += `<text x="62"  y="168" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">20→5: 2个黑</text>`;
+
+                html += `<rect x="110" y="156" width="76" height="18" rx="6" fill="#ecfdf5" stroke="#10b981" />`;
+                html += `<text x="148" y="168" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">20→15: 2个黑</text>`;
+
+                html += `<rect x="217" y="110" width="76" height="18" rx="6" fill="#ecfdf5" stroke="#10b981" />`;
+                html += `<text x="255" y="122" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">20→30: 2个黑</text>`;
+
+                analogy.innerHTML = `🏢 <strong>秒懂“黑路同”：</strong>B 树天生是<strong>绝对平层</strong>的（所有叶子在完全同一层），而每一层节点在红黑树里<strong>有且仅有 1 个黑色大哥</strong>！所以往下走几层，就一定路过几个黑节点！`;
+                setExplain('bg-emerald-50/75 border-emerald-200', 'text-emerald-800', '揭秘 4/5 · 黑路同', '④ “黑路同”来历：1 个黑节点 = 2-3-4 树的 1 层楼！', '红色节点只是夹在楼层中间的“半层夹层”，数黑节点个数其实就是在数<strong>原 2-3-4 树的真实层高（黑高）</strong>！');
+
+            } else {
+                // ⑤ 为什么最长路径不超过最短路径的 2 倍？
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-black text-slate-900">终极推论：不红红 + 黑路同 = 弱平衡！</span>
+                        <span class="font-mono-code px-2 py-0.2 rounded bg-blue-100 text-blue-800 font-black">最长路 ≤ 2 × 最短路</span>
+                    </div>
+                `;
+                title.textContent = '设黑高 = 3：最短路径全黑(3步)，最长路径一黑一红穿插(6步)';
+                pill.textContent = '6 步 ≤ 2 × 3 步 (绝对不退化!)';
+                pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-300';
+
+                // 左边：最短全黑路径 (3个黑节点)
+                html += `<rect x="20" y="14" width="144" height="158" rx="12" fill="#f8fafc" stroke="#cbd5e1" />`;
+                html += `<text x="92" y="30" text-anchor="middle" font-size="9.5" font-weight="900" fill="#0f172a">最短路径（全黑 = 3个）</text>`;
+                [52, 96, 140].forEach((yy, idx) => {
+                    if (idx < 2) html += `<line x1="92" y1="${yy}" x2="92" y2="${yy + 44}" stroke="#0f172a" stroke-width="2.2" />`;
+                    html += drawRBNode(92, yy, '黑', false, { r: 13 });
+                });
+
+                // 右边：最长红黑交替路径 (3黑 + 3红 = 6个)
+                html += `<rect x="184" y="14" width="156" height="158" rx="12" fill="#fff1f2" stroke="#fda4af" />`;
+                html += `<text x="262" y="30" text-anchor="middle" font-size="9.5" font-weight="900" fill="#be123c">最长路径（黑红交替 = 6个）</text>`;
+                const ys = [46, 67, 88, 109, 130, 151];
+                ys.forEach((yy, idx) => {
+                    if (idx < 5) html += `<line x1="262" y1="${yy}" x2="262" y2="${ys[idx + 1]}" stroke="#64748b" stroke-width="2" />`;
+                    const isR = idx % 2 === 1;
+                    html += drawRBNode(262, yy, isR ? '红' : '黑', isR, { r: 9.5 });
+                });
+                html += `<text x="315" y="102" font-size="8.5" font-weight="900" fill="#be123c">红不能连红</text>`;
+                html += `<text x="315" y="114" font-size="8.5" font-weight="900" fill="#be123c">最多插3个红!</text>`;
+
+                analogy.innerHTML = `⚖️ <strong>秒懂“2倍平衡”：</strong>每条路都有 <code class="font-mono-code">h</code> 个黑节点（<strong>黑路同</strong>）；因为<strong>不红红</strong>，红节点只能一黑一红见缝插针，最多插 <code class="font-mono-code">h</code> 个红节点！所以最长路径撑死 <code class="font-mono-code">2h</code>，绝不会退化成单链表！`;
+                setExplain('bg-blue-50/75 border-blue-200', 'text-blue-800', '揭秘 5/5 · 弱平衡', '⑤ 五条性质合体：保证红黑树树高永远锁在 O(log₂n)！', '这就是红黑树全部 5 条性质的完整闭环：<strong>不追求 AVL 那种严苛的 1 步高度差，而是用 2 倍上限换取极少的旋转开销</strong>！');
+            }
+
+            layer.innerHTML = html;
+        }
+
+        /**
+         * ==================== TAB 2：插入调整动画 (看叔叔脸色) ====================
+         */
+        function renderTab2() {
+            [0, 1, 2].forEach(i => {
+                document.getElementById(`t2-sub-${i}`).className = state.sub2 === i
+                    ? 'py-1.5 px-1 rounded-xl bg-white text-rose-600 shadow-2xs transition-all leading-tight'
+                    : 'py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight';
+            });
+
+            updateBottomNav(
+                state.sub2, 2,
+                ['下一步：② 情况A(红叔叔变色) →', '下一步：③ 情况B(黑叔叔旋转) →'],
+                '红黑树插入看叔叔脸色全懂 ✓'
+            );
+
+            const ctrl = document.getElementById('t2-ctrl-card');
+            const title = document.getElementById('t2-svg-title');
+            const pill = document.getElementById('t2-svg-pill');
+            const layer = document.getElementById('t2-svg-layer');
+            const analogy = document.getElementById('t2-analogy-strip');
+
+            let html = '';
+
+            if (state.sub2 === 0) {
+                // ① 为什么新插入节点默认涂红色？
+                const isRed = state.newColorRed;
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-900">新插入节点 [15]，对比涂红 vs 涂黑：</span>
+                        <button onclick="state.newColorRed=!state.newColorRed;renderTab2()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${isRed ? 'bg-slate-900 text-white' : 'bg-rose-600 text-white'}">
+                            ${isRed ? '测试强行涂黑色 →' : '↺ 改回默认涂红色'}
+                        </button>
+                    </div>
+                `;
+                title.textContent = isRed ? '✅ 默认涂红色：左右路径黑节点数依然都是 2（黑路同）' : '❌ 强行涂黑色：左边多出 1 个黑节点，破坏“黑路同”！';
+                pill.textContent = isRed ? '黑高不变 · 完美合法' : '🚨 违规：黑路不同！';
+                pill.className = isRed
+                    ? 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300';
+
+                html += `<line x1="180" y1="28" x2="115" y2="78" stroke="#64748b" stroke-width="2" />`;
+                html += `<line x1="180" y1="28" x2="245" y2="78" stroke="#64748b" stroke-width="2" />`;
+                html += `<line x1="115" y1="78" x2="148" y2="132" stroke="${isRed ? '#e11d48' : '#0f172a'}" stroke-width="2.5" />`;
+
+                html += drawRBNode(180, 28, '20', false, { r: 14 });
+                html += drawRBNode(115, 78, '10', false, { r: 14 });
+                html += drawRBNode(245, 78, '30', false, { r: 14 });
+                html += drawRBNode(148, 132, '15', isRed, { r: 14, tag: isRed ? '新插入(默认红)' : '新插入(黑!)', tagColor: isRed ? '#e11d48' : '#0f172a', clash: !isRed });
+
+                html += `<text x="148" y="168" text-anchor="middle" font-size="9" font-weight="900" fill="${isRed ? '#047857' : '#be123c'}">左侧黑节点数 = ${isRed ? '2 (合法)' : '3 (违规!)'}</text>`;
+                html += `<text x="255" y="114" text-anchor="middle" font-size="9" font-weight="900" fill="#047857">右侧黑节点数 = 2</text>`;
+
+                analogy.innerHTML = `🎨 <strong>偷懒哲学：</strong>只要新插入节点<strong>默认涂红</strong>，就不会改变任何路径的黑节点个数（<strong>“黑路同”永不破功</strong>）；如果碰巧父亲是黑的（如本图 10 是黑），插入直接结束，<strong>零调整</strong>！`;
+                setExplain('bg-emerald-50/75 border-emerald-200', 'text-emerald-800', '插入规则 1/3', '① 新节点默认涂红：如果父亲是黑节点，直接插入结束！', '只有当新插入的红节点<strong>不幸撞上了红色的父亲（触发“不红红”双红冲突）</strong>时，才需要抬头<strong>“看叔叔脸色”</strong>做调整！');
+
+            } else if (state.sub2 === 1) {
+                // ② 情况A：叔叔是红色 -> 只变色不旋转（父叔变黑，爷变红）
+                const step = state.redUncleStep;
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-900">双红冲突 + 叔叔[30]是红色：</span>
+                        <button onclick="state.redUncleStep = state.redUncleStep===0 ? 1 : 0; renderTab2()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${step===0 ? 'bg-rose-600 text-white shadow-2xs' : 'bg-slate-800 text-white'}">
+                            ${step===0 ? '🎨 执行变色(父叔黑·爷红) →' : '↺ 回到双红冲突前'}
+                        </button>
+                    </div>
+                `;
+
+                html += `<line x1="180" y1="28" x2="112" y2="82" stroke="#64748b" stroke-width="2" />`;
+                html += `<line x1="180" y1="28" x2="248" y2="82" stroke="#64748b" stroke-width="2" />`;
+                html += `<line x1="112" y1="82" x2="68"  y2="138" stroke="#e11d48" stroke-width="2.4" />`;
+
+                if (step === 0) {
+                    title.textContent = '插入 [5] 撞上红父亲 [10]（双红冲突！），抬头看叔叔 [30] 是红的';
+                    pill.textContent = '红叔叔 → 只变色不旋转！';
+                    pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300';
+
+                    html += drawRBNode(180, 28, '20', false, { r: 14, tag: '爷爷(黑)', tagColor: '#0f172a' });
+                    html += drawRBNode(112, 82, '10', true,  { r: 14, tag: '父亲(红)', tagColor: '#e11d48', clash: true });
+                    html += drawRBNode(248, 82, '30', true,  { r: 14, tag: '👀 叔叔(红!)', tagColor: '#e11d48' });
+                    html += drawRBNode(68, 138, '5',  true,  { r: 14, tag: '新插入(红)', tagColor: '#e11d48', clash: true });
+                } else {
+                    title.textContent = '✅ 变色完成：父[10]和叔[30]变黑，爷[20]变红（若爷是根再改回黑）';
+                    pill.textContent = '对应 2-3-4 树满4分裂！';
+                    pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                    html += drawRBNode(180, 28, '20', true,  { r: 14, tag: '爷爷变红(继续上查)', tagColor: '#e11d48' });
+                    html += drawRBNode(112, 82, '10', false, { r: 14, tag: '父亲变黑 ✓', tagColor: '#047857' });
+                    html += drawRBNode(248, 82, '30', false, { r: 14, tag: '叔叔变黑 ✓', tagColor: '#047857' });
+                    html += drawRBNode(68, 138, '5',  true,  { r: 14, tag: '新节点(红)', tagColor: '#e11d48' });
+                }
+
+                analogy.innerHTML = `👨‍👨‍👦 <strong>2-3-4 树本质：</strong>爷爷(黑)+父亲(红)+叔叔(红)原本就已经装满 3 个键，再塞进新节点(红)等于<strong>4-节点上溢分裂</strong>——中间爷爷[20]升入上一层变红，父叔各自独立成黑大哥！`;
+                setExplain('bg-rose-50/75 border-rose-200', 'text-rose-800', '插入规则 2/3 · 红叔叔', '② 情况 A（红叔叔）：口诀“父叔变黑，爷变红，爷爷当作新节点”', '注意最后一步细节：爷爷[20]变红后，要<strong>把爷爷当成刚插入的新红节点继续往上检查</strong>（如果爷爷本身就是整棵树的根节点，最后再按“根叶黑”强制改回黑色即可）！');
+
+            } else {
+                // ③ 情况B：叔叔是黑色(含NIL黑叶) -> 旋转 + 变色
+                const step = state.blackUncleStep;
+                const isLL = state.blackUncleType === 'LL';
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between gap-1">
+                        <div class="flex gap-1 bg-white p-0.5 rounded-xl border border-slate-200 text-[9.5px] font-bold">
+                            <button onclick="state.blackUncleType='LL';state.blackUncleStep=0;renderTab2()" class="px-2 py-0.5 rounded-lg ${isLL ? 'bg-blue-600 text-white' : 'text-slate-600'}">LL型(一顺边)</button>
+                            <button onclick="state.blackUncleType='LR';state.blackUncleStep=0;renderTab2()" class="px-2 py-0.5 rounded-lg ${!isLL ? 'bg-purple-600 text-white' : 'text-slate-600'}">LR型(拐弯)</button>
+                        </div>
+                        <button onclick="state.blackUncleStep = state.blackUncleStep===0 ? 1 : 0; renderTab2()" class="px-2.5 py-0.5 rounded-full font-black text-[9.5px] bg-rose-600 text-white active:scale-95">
+                            ${step===0 ? '🔄 旋转 + 换色 →' : '↺ 重看冲突前'}
+                        </button>
+                    </div>
+                `;
+
+                if (step === 0) {
+                    title.textContent = isLL ? 'LL双红冲突：爷[20]→父[10]→子[5] 一顺边，且叔叔是黑 NIL！' : 'LR双红冲突：爷[20]→父[10]→子[15] 拐弯，且叔叔是黑 NIL！';
+                    pill.textContent = '黑叔叔 → 旋转 + 变色！';
+                    pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+
+                    html += `<line x1="180" y1="28" x2="112" y2="82" stroke="#64748b" stroke-width="2" />`;
+                    html += `<line x1="180" y1="28" x2="248" y2="82" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2" />`;
+                    html += drawNilBox(248, 82);
+                    html += `<text x="248" y="68" text-anchor="middle" font-size="8.5" font-weight="900" fill="#0f172a">👀 叔叔是黑NIL!</text>`;
+
+                    if (isLL) {
+                        html += `<line x1="112" y1="82" x2="68" y2="138" stroke="#e11d48" stroke-width="2.5" />`;
+                        html += drawRBNode(180, 28, '20', false, { r: 14, tag: '爷爷(黑)', tagColor: '#0f172a' });
+                        html += drawRBNode(112, 82, '10', true,  { r: 14, tag: '中间老大(红)', tagColor: '#e11d48', clash: true });
+                        html += drawRBNode(68, 138, '5',  true,  { r: 14, tag: '新插入(红)', tagColor: '#e11d48', clash: true });
+                    } else {
+                        html += `<line x1="112" y1="82" x2="148" y2="138" stroke="#e11d48" stroke-width="2.5" />`;
+                        html += drawRBNode(180, 28, '20', false, { r: 14, tag: '爷爷(黑)', tagColor: '#0f172a' });
+                        html += drawRBNode(112, 82, '10', true,  { r: 14, tag: '父亲(红)', tagColor: '#e11d48', clash: true });
+                        html += drawRBNode(148, 138, '15', true, { r: 14, tag: '中间老大(红)', tagColor: '#e11d48', clash: true });
+                    }
+                } else {
+                    const midVal = isLL ? '10' : '15';
+                    const leftVal = isLL ? '5' : '10';
+                    title.textContent = `✅ 旋转+变色完成：中间数 [${midVal}] 坐上新根变黑，[ ${leftVal} ] 和 [20] 分列左右变红！`;
+                    pill.textContent = '最多2次旋转 · 一次搞定';
+                    pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                    html += `<line x1="180" y1="36" x2="112" y2="104" stroke="#e11d48" stroke-width="2.4" />`;
+                    html += `<line x1="180" y1="36" x2="248" y2="104" stroke="#e11d48" stroke-width="2.4" />`;
+                    html += drawRBNode(180, 36, midVal, false, { r: 15, tag: '👑 新顶点变黑', tagColor: '#0f172a' });
+                    html += drawRBNode(112, 104, leftVal, true, { r: 15, tag: '左小弟变红', tagColor: '#e11d48' });
+                    html += drawRBNode(248, 104, '20', true, { r: 15, tag: '右小弟变红', tagColor: '#e11d48' });
+                    html += `<text x="180" y="152" text-anchor="middle" font-size="9.5" font-weight="900" fill="#047857">本质：把失衡的 3 个键重新摆成“中间黑大哥 + 左右两红小弟”！</text>`;
+                }
+
+                analogy.innerHTML = `🎯 <strong>一招通杀公式：</strong>不管 LL、RR、LR 还是 RL，只要叔叔是黑的，直接把涉事的<strong>爷、父、子 3 个数从小到大排序</strong>：<strong>正中间那个数提上去变黑，另外两个数分列左右变红</strong>！`;
+                setExplain('bg-amber-50/75 border-amber-200', 'text-amber-900', '插入规则 3/3 · 黑叔叔', '③ 情况 B（黑叔叔）：跟 AVL 一样做旋转，再把“新子树的根染黑、两孩子染红”', '因为新子树顶部是<strong>黑色</strong>，和上层绝对不会再冲突，所以<strong>黑叔叔情况最多旋转 2 次就彻底结束</strong>，不用再往上回溯！');
+            }
+
+            layer.innerHTML = html;
+        }
+
+        /**
+         * ==================== TAB 3：PK AVL与4题防坑自测 ====================
+         */
+        function renderTab3() {
+            const q = QUIZ_BANK[state.quizIdx];
+            document.getElementById('q3-idx').textContent = state.quizIdx + 1;
+            document.getElementById('q3-question').textContent = q.q;
+
+            const optsEl = document.getElementById('q3-options');
+            optsEl.innerHTML = q.opts.map((text, idx) => {
+                let cls = 'py-1.5 px-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-left active:scale-95 transition-all leading-tight';
+                if (state.quizPicked !== -1) {
+                    if (idx === q.ans) {
+                        cls = 'py-1.5 px-2 rounded-xl bg-emerald-600 text-white border border-emerald-700 text-left leading-tight';
+                    } else if (idx === state.quizPicked) {
+                        cls = 'py-1.5 px-2 rounded-xl bg-rose-600 text-white border border-rose-700 text-left leading-tight';
+                    } else {
+                        cls = 'py-1.5 px-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 text-left leading-tight';
+                    }
+                }
+                return `<button onclick="pickQuiz(${idx})" class="${cls}">${text}</button>`;
+            }).join('');
+
+            if (state.quizPicked === -1) {
+                setExplain(
+                    'bg-slate-50 border-slate-200', 'text-slate-900', '408 考前速记',
+                    '一句话总结红黑树：黑节点当骨架保平层，红节点当挂件防分裂',
+                    '做一下上方 4 道 408 真题防坑自测，检验红黑树性质、插入看叔叔和对比 AVL 是不是全拿下了！'
+                );
+            } else {
+                const isRight = state.quizPicked === q.ans;
+                setExplain(
+                    isRight ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200',
+                    isRight ? 'text-emerald-800' : 'text-rose-800',
+                    isRight ? '秒杀成功 ✓' : '防坑解析看这里',
+                    isRight ? '完全掌握！这一题稳拿分' : '差一点点，看 2-3-4 树原理就懂了',
+                    q.tip
+                );
+            }
+        }
+
+        function setExplain(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

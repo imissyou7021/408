@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研408数据结构：图论黑话与四大存储结构（含邻接多重表/十字链表/极大极小连通子图）全图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比极简卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 流动虚线动画 */
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -24;
+            }
+        }
+        .edge-flow {
+            stroke-dasharray: 6 6;
+            animation: dash-flow 0.85s linear infinite;
+        }
+
+        /* 节点脉冲光环 */
+        @keyframes pulse-ring {
+            0%, 100% { transform: scale(1); opacity: 0.4; }
+            50% { transform: scale(1.22); opacity: 0.1; }
+        }
+        .node-pulse {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pulse-ring 1.5s ease-in-out infinite;
+        }
+
+        /* 可点击 SVG 元素交互 feedback */
+        .svg-tap {
+            cursor: pointer;
+            transition: opacity 0.15s ease;
+        }
+        .svg-tap:hover {
+            opacity: 0.82;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 3 个主胶囊 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block shrink-0"></span>
+                    <h1 class="text-[13.5px] font-black text-slate-900 tracking-tight truncate">图论黑话与四大存储结构全图解</h1>
+                </div>
+                <span id="header-badge" class="font-mono-code text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0 ml-1">
+                    存储 1/4
+                </span>
+            </div>
+
+            <!-- 3 个胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    1. 四大存储(多重表)
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. 极大与极小连通
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. 其余怪词大白话
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 四大存储结构（含十字链表/邻接多重表） ==================== -->
+        <section id="view-tab-1" class="my-auto py-1 flex-1 flex flex-col justify-between gap-1.5">
+
+            <!-- 4 种存储结构演进胶囊 -->
+            <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[10px] font-bold">
+                <button id="t1-sub-0" onclick="setSub1(0)" class="py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all truncate">
+                    ① 邻接矩阵
+                </button>
+                <button id="t1-sub-1" onclick="setSub1(1)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all truncate">
+                    ② 邻接表(痛点)
+                </button>
+                <button id="t1-sub-2" onclick="setSub1(2)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all truncate">
+                    ③ 十字链表
+                </button>
+                <button id="t1-sub-3" onclick="setSub1(3)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all truncate">
+                    ④ 邻接多重表
+                </button>
+            </div>
+
+            <!-- 痛点 → 发明动机卡片 -->
+            <div id="t1-motive-card" class="card-pure rounded-2xl p-2 bg-slate-50/75">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 内存结构与图关系 SVG 舞台 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between relative min-h-[225px]">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span id="t1-stage-title" class="text-slate-900">内存结构透视图</span>
+                    <span id="t1-stage-pill" class="font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                        O(n²) 二维数组
+                    </span>
+                </div>
+
+                <!-- 动态内容区（支持 SVG 图解或矩阵/节点交互） -->
+                <div id="t1-visual-body" class="my-auto py-1">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+
+                <!-- 底部操作/总结条 -->
+                <div id="t1-bottom-tip" class="bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1 text-[10.5px] text-amber-950 leading-snug">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: 极大连通子图 vs 极小连通子图 ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 4 个核心子图概念切换按钮 -->
+            <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[9.5px] font-bold">
+                <button id="t2-sub-0" onclick="setSub2(0)" class="py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all leading-tight">
+                    <div>① 连通分量</div>
+                    <div class="text-[8.5px] opacity-80">极大连通子图</div>
+                </button>
+                <button id="t2-sub-1" onclick="setSub2(1)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>② 生成树</div>
+                    <div class="text-[8.5px] opacity-80">极小连通子图</div>
+                </button>
+                <button id="t2-sub-2" onclick="setSub2(2)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>③ 强连通分量</div>
+                    <div class="text-[8.5px] opacity-80">有向图抱团</div>
+                </button>
+                <button id="t2-sub-3" onclick="setSub2(3)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>④ 生成森林</div>
+                    <div class="text-[8.5px] opacity-80">多块各自成树</div>
+                </button>
+            </div>
+
+            <!-- 概念大白话译文顶条 -->
+            <div id="t2-banner-card" class="card-pure rounded-2xl px-2.5 py-1.5 bg-blue-50/60 border-blue-200 text-[10.5px]">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 交互 SVG 舞台 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between relative min-h-[218px]">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span id="t2-svg-title" class="text-slate-800">点击左侧或右侧朋友圈查看“极大”边界</span>
+                    <span id="t2-svg-pill" class="font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-300">
+                        共 2 个连通分量
+                    </span>
+                </div>
+
+                <div class="w-full h-[186px] my-auto select-none">
+                    <svg id="t2-svg" viewBox="0 0 360 186" class="w-full h-full overflow-visible">
+                        <defs>
+                            <marker id="t2-arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9333ea" />
+                            </marker>
+                            <marker id="t2-arr-gray" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+                            </marker>
+                        </defs>
+                        <g id="t2-svg-layer"></g>
+                    </svg>
+                </div>
+
+                <!-- 互动提示条 -->
+                <div id="t2-action-bar" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1 text-[10px] font-bold text-slate-700 flex items-center justify-between">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 408 其余怪词大白话翻译 & 自测 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 5 大高频黑话卡片列表（紧凑一屏速览） -->
+            <div class="space-y-1.5 text-[10px]">
+                <div class="card-pure rounded-xl px-2.5 py-1.5 border-l-4 border-l-blue-600">
+                    <div class="flex items-center justify-between font-black text-slate-900">
+                        <span>① 路径 vs 简单路径 vs 简单回路</span>
+                        <span class="font-mono-code text-[9px] text-blue-700 bg-blue-50 px-1.5 rounded">核心：点不重复</span>
+                    </div>
+                    <p class="text-slate-600 mt-0.5 leading-snug">
+                        <strong>路径</strong> = 逛街随便走（可兜圈）；<strong>简单路径</strong> = 导航不走回头路（每个顶点最多踩 1 次）；<strong>简单回路</strong> = 绕操场跑 1 圈（仅起点=终点，中间全不重复）。
+                    </p>
+                </div>
+
+                <div class="card-pure rounded-xl px-2.5 py-1.5 border-l-4 border-l-emerald-600">
+                    <div class="flex items-center justify-between font-black text-slate-900">
+                        <span>② 度的握手定理 & 完全图边数</span>
+                        <span class="font-mono-code text-[9px] text-emerald-700 bg-emerald-50 px-1.5 rounded">总度 = 2e</span>
+                    </div>
+                    <p class="text-slate-600 mt-0.5 leading-snug">
+                        <strong>无向图总度数 = 2×边数</strong>（每条边牵两只手）；<strong>有向图总入度 = 总出度 = 边数</strong>。<strong>无向完全图</strong>最多 <code class="font-mono-code font-bold">n(n-1)/2</code> 边，<strong>有向完全图</strong>翻倍 <code class="font-mono-code font-bold">n(n-1)</code> 弧。
+                    </p>
+                </div>
+
+                <div class="card-pure rounded-xl px-2.5 py-1.5 border-l-4 border-l-rose-600">
+                    <div class="flex items-center justify-between font-black text-slate-900">
+                        <span>③ 关节点（割点）vs 重连通图</span>
+                        <span class="font-mono-code text-[9px] text-rose-700 bg-rose-50 px-1.5 rounded">删点是否散架</span>
+                    </div>
+                    <p class="text-slate-600 mt-0.5 leading-snug">
+                        <strong>关节点（割点）</strong> = 交通咽喉枢纽（删掉这 1 个点和连它的边，图立刻分裂成好几块）；<strong>重连通图</strong> = 没有任何割点的图（备胎路线多，炸掉任意 1 个点全网依然连通，任意两点间至少有 2 条独立路径）。
+                    </p>
+                </div>
+
+                <div class="card-pure rounded-xl px-2.5 py-1.5 border-l-4 border-l-purple-600">
+                    <div class="flex items-center justify-between font-black text-slate-900">
+                        <span>④ AOV 网（拓扑排序）vs AOE 网（关键路径）</span>
+                        <span class="font-mono-code text-[9px] text-purple-700 bg-purple-50 px-1.5 rounded">V=点 / E=边</span>
+                    </div>
+                    <p class="text-slate-600 mt-0.5 leading-snug">
+                        <strong>AOV (Activity On Vertex)</strong> = <strong>顶点代表活动</strong>（无权值，只排先后顺序 → <strong>拓扑排序</strong>，有环则无法拓扑）；<strong>AOE (Activity On Edge)</strong> = <strong>边代表活动</strong>（边带工期权值，找最长路径决定总工期 → <strong>关键路径</strong>）。
+                    </p>
+                </div>
+            </div>
+
+            <!-- 底部 4 题秒杀小自测 -->
+            <div class="card-pure rounded-2xl p-2 bg-amber-50/50 border-amber-200">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10.5px] font-black text-amber-900">⚡ 考场怪词翻译自测 (<span id="q3-idx">1</span>/4)</span>
+                    <button onclick="nextQuiz3()" class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white active:scale-95">
+                        下一题 ↻
+                    </button>
+                </div>
+                <div id="q3-question" class="text-[11px] font-black text-slate-900 mb-1.5 leading-snug">
+                    问：无向图删除哪类存储结构中的边，需要同时修改两个顶点的单链表？
+                </div>
+                <div id="q3-options" class="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态大白话解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-blue-700">① 邻接矩阵：最直观的二维表格，但稀疏图太费内存</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">STEP 1/4</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    用 <code class="font-mono-code font-bold">n×n</code> 矩阵存边：有边填 1，没边填 0。虽然查两点通不通只需 <code class="font-mono-code font-bold">O(1)</code>，但顶点数一多，表格里 90% 都是 0，内存直接爆掉！
+                </p>
+            </div>
+
+            <!-- 步进按钮组 (Tab 1 & Tab 2) -->
+            <div id="step-controls" class="grid grid-cols-4 gap-2">
+                <button onclick="resetAll()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步：看邻接表痛点 →
+                </button>
+            </div>
+
+            <!-- Tab 3 快捷按钮组 -->
+            <div id="tab3-controls" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 回看邻接多重表
+                </button>
+                <button onclick="switchTab(2)" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    去砍边测极小连通子图 →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 全局交互状态
+         */
+        const state = {
+            tab: 1,
+            // Tab 1: 四大存储结构演进
+            sub1: 0, // 0:邻接矩阵, 1:邻接表(痛点), 2:十字链表, 3:邻接多重表
+            edgeDeleted: false, // 模拟删除无向边 (v1, v2) 的对比状态
+
+            // Tab 2: 极大连通子图 vs 极小连通子图
+            sub2: 0, // 0:连通分量(极大), 1:生成树(极小砍边), 2:强连通分量, 3:生成森林
+            compFocus: 0, // 0:左朋友圈, 1:右朋友圈
+            // 模式② 砍边实验：5个顶点，初始7条边（含多条环），用户点击边切换保留/砍掉
+            cutEdges: [
+                { id: 0, u: 0, v: 1, active: true },
+                { id: 1, u: 1, v: 2, active: true },
+                { id: 2, u: 2, v: 3, active: true },
+                { id: 3, u: 3, v: 4, active: true },
+                { id: 4, u: 4, v: 0, active: true },
+                { id: 5, u: 1, v: 4, active: true },
+                { id: 6, u: 1, v: 3, active: true }
+            ],
+
+            // Tab 3: 自测题
+            quizIdx: 0,
+            quizPicked: -1
+        };
+
+        const QUIZ3_BANK = [
+            {
+                q: '1. 无向图如果用【普通邻接表】存储，想删掉一条边 (v1, v2)，需要改几个节点？',
+                opts: ['只需删 1 个节点', '要改 v1 和 v2 两个链表（2处）', '不需要改链表', '整个数组重排'],
+                ans: 1,
+                tip: '答对了！普通邻接表存无向边会冗余存两份，删边极麻烦，所以才发明了“邻接多重表”（只存 1 个边节点）。'
+            },
+            {
+                q: '2. 为什么说生成树是“极小连通子图”？这个“极小”指的是什么？',
+                opts: ['顶点数最少', '权重总和最小', '包含全部顶点前提下，边数砍到最少（n-1条），再少1条就断', '树的高度最矮'],
+                ans: 2,
+                tip: '完全正确！“极小”指的是边数已经减到保底极限（n-1 条），多 1 条必有环，少 1 条必断开！'
+            },
+            {
+                q: '3. 【十字链表】是为了解决哪种图的什么痛点而发明的？',
+                opts: ['无向图删边麻烦', '有向图求入度必须遍历全表', '稀疏图费空间', '带权图求最短路'],
+                ans: 1,
+                tip: '秒杀！十字链表专治“有向图”，每个弧节点同时挂在弧尾（出边）和弧头（入边）两条链表上。'
+            },
+            {
+                q: '4. 在 AOV 网和 AOE 网中，英文简写里的 V 和 E 分别代表什么？',
+                opts: ['V=顶点表示活动，E=边表示活动', 'V=权值，E=错误', 'V=访问，E=结束', '两者完全一样'],
+                ans: 0,
+                tip: '记牢了！AOV (Activity On Vertex) 顶点是活动（拓扑排序）；AOE (Activity On Edge) 边是活动（关键路径）。'
+            }
+        ];
+
+        function switchTab(t) {
+            state.tab = t;
+            render();
+        }
+
+        function setSub1(idx) {
+            state.sub1 = idx;
+            state.edgeDeleted = false;
+            render();
+        }
+
+        function setSub2(idx) {
+            state.sub2 = idx;
+            render();
+        }
+
+        function toggleDeleteEdge() {
+            state.edgeDeleted = !state.edgeDeleted;
+            renderTab1();
+        }
+
+        function toggleCutEdge(edgeId) {
+            const e = state.cutEdges.find(item => item.id === edgeId);
+            if (e) {
+                e.active = !e.active;
+                renderTab2();
+            }
+        }
+
+        function presetSpanningTree() {
+            // 预设保留 4 条边构成一棵生成树: (0,1), (1,2), (1,4), (2,3)
+            const keepIds = new Set([0, 1, 2, 5]);
+            state.cutEdges.forEach(e => { e.active = keepIds.has(e.id); });
+            renderTab2();
+        }
+
+        function resetCutEdges() {
+            state.cutEdges.forEach(e => { e.active = true; });
+            renderTab2();
+        }
+
+        function pickQuiz3(idx) {
+            state.quizPicked = idx;
+            renderTab3();
+        }
+
+        function nextQuiz3() {
+            state.quizIdx = (state.quizIdx + 1) % QUIZ3_BANK.length;
+            state.quizPicked = -1;
+            renderTab3();
+        }
+
+        function resetAll() {
+            if (state.tab === 1) {
+                state.sub1 = 0;
+                state.edgeDeleted = false;
+            } else if (state.tab === 2) {
+                state.sub2 = 0;
+                state.compFocus = 0;
+                resetCutEdges();
+            } else {
+                state.quizIdx = 0;
+                state.quizPicked = -1;
+            }
+            render();
+        }
+
+        function prevStep() {
+            if (state.tab === 1 && state.sub1 > 0) {
+                state.sub1--;
+                state.edgeDeleted = false;
+                render();
+            } else if (state.tab === 2 && state.sub2 > 0) {
+                state.sub2--;
+                render();
+            }
+        }
+
+        function nextStep() {
+            if (state.tab === 1 && state.sub1 < 3) {
+                state.sub1++;
+                state.edgeDeleted = false;
+                render();
+            } else if (state.tab === 2 && state.sub2 < 3) {
+                state.sub2++;
+                render();
+            }
+        }
+
+        function render() {
+            // 1. 顶部 3 个主胶囊 Tab 样式
+            [1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                const view = document.getElementById(`view-tab-${i}`);
+                if (state.tab === i) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            const badge = document.getElementById('header-badge');
+            const stepCtrl = document.getElementById('step-controls');
+            const tab3Ctrl = document.getElementById('tab3-controls');
+
+            if (state.tab === 1) {
+                stepCtrl.classList.remove('hidden');
+                stepCtrl.classList.add('grid');
+                tab3Ctrl.classList.add('hidden');
+                tab3Ctrl.classList.remove('grid');
+                badge.textContent = `存储 ${state.sub1 + 1}/4`;
+                renderTab1();
+            } else if (state.tab === 2) {
+                stepCtrl.classList.remove('hidden');
+                stepCtrl.classList.add('grid');
+                tab3Ctrl.classList.add('hidden');
+                tab3Ctrl.classList.remove('grid');
+                badge.textContent = `连通 ${state.sub2 + 1}/4`;
+                renderTab2();
+            } else {
+                stepCtrl.classList.add('hidden');
+                stepCtrl.classList.remove('grid');
+                tab3Ctrl.classList.remove('hidden');
+                tab3Ctrl.classList.add('grid');
+                badge.textContent = `黑话速查 & 自测`;
+                renderTab3();
+            }
+        }
+
+        function updateBottomNav(cur, max, nextLabels, doneLabel) {
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = cur === 0;
+            btnPrev.className = cur === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (cur === max) {
+                btnNext.disabled = true;
+                btnNext.textContent = doneLabel;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = nextLabels[cur];
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+        }
+
+        /**
+         * ==================== TAB 1：四大存储结构演进 ====================
+         */
+        function renderTab1() {
+            [0, 1, 2, 3].forEach(i => {
+                document.getElementById(`t1-sub-${i}`).className = state.sub1 === i
+                    ? 'py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all truncate'
+                    : 'py-1.5 px-1 rounded-xl text-slate-600 transition-all truncate';
+            });
+
+            updateBottomNav(
+                state.sub1, 3,
+                ['下一步：看邻接表痛点 →', '下一步：治有向图(十字链表) →', '下一步：治无向图(多重表) →'],
+                '四大存储结构演进全通 ✓'
+            );
+
+            const motiveCard = document.getElementById('t1-motive-card');
+            const stageTitle = document.getElementById('t1-stage-title');
+            const stagePill = document.getElementById('t1-stage-pill');
+            const visualBody = document.getElementById('t1-visual-body');
+            const bottomTip = document.getElementById('t1-bottom-tip');
+
+            if (state.sub1 === 0) {
+                // ① 邻接矩阵
+                motiveCard.innerHTML = `
+                    <div class="flex items-center justify-between text-[10.5px]">
+                        <span class="font-black text-slate-900">适用：稠密图（无向/有向均可）</span>
+                        <span class="px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 font-black">痛点：稀疏图浪费大量 0</span>
+                    </div>
+                    <p class="text-[10px] text-slate-600 mt-1">就像一张 <strong>n×n 座位表</strong>，无论有没有边都得把所有格子开出来，空间复杂度固定 <code class="font-mono-code font-bold">O(|V|²)</code>。</p>
+                `;
+                stageTitle.textContent = '示例：3 顶点无向图 (v1—v2, v1—v3)';
+                stagePill.textContent = '空间 O(|V|²) · 对称阵';
+                stagePill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-200';
+
+                visualBody.innerHTML = `
+                    <div class="grid grid-cols-12 gap-2 items-center px-1">
+                        <!-- 左侧迷你图 -->
+                        <div class="col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-2 flex items-center justify-center">
+                            <svg viewBox="0 0 130 120" class="w-full h-[112px]">
+                                <line x1="65" y1="24" x2="26" y2="94" stroke="#2563eb" stroke-width="2.5" />
+                                <line x1="65" y1="24" x2="104" y2="94" stroke="#2563eb" stroke-width="2.5" />
+                                <circle cx="65" cy="24" r="15" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
+                                <text x="65" y="28" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#1d4ed8">v1</text>
+                                <circle cx="26" cy="94" r="15" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+                                <text x="26" y="98" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#0f172a">v2</text>
+                                <circle cx="104" cy="94" r="15" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+                                <text x="104" y="98" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="#0f172a">v3</text>
+                            </svg>
+                        </div>
+                        <!-- 右侧 3x3 矩阵 -->
+                        <div class="col-span-7 font-mono-code text-center text-[11px]">
+                            <div class="grid grid-cols-4 gap-1 text-slate-400 font-bold text-[9.5px] mb-1">
+                                <div></div><div>v1</div><div>v2</div><div>v3</div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1 mb-1 items-center">
+                                <div class="text-slate-500 font-bold text-[9.5px]">v1</div>
+                                <div class="bg-slate-100 text-slate-400 rounded py-1">0</div>
+                                <div class="bg-blue-600 text-white font-black rounded py-1">1</div>
+                                <div class="bg-blue-600 text-white font-black rounded py-1">1</div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1 mb-1 items-center">
+                                <div class="text-slate-500 font-bold text-[9.5px]">v2</div>
+                                <div class="bg-blue-600 text-white font-black rounded py-1">1</div>
+                                <div class="bg-slate-100 text-slate-400 rounded py-1">0</div>
+                                <div class="bg-slate-100 text-slate-400 rounded py-1">0</div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1 items-center">
+                                <div class="text-slate-500 font-bold text-[9.5px]">v3</div>
+                                <div class="bg-blue-600 text-white font-black rounded py-1">1</div>
+                                <div class="bg-slate-100 text-slate-400 rounded py-1">0</div>
+                                <div class="bg-slate-100 text-slate-400 rounded py-1">0</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                bottomTip.innerHTML = `💡 <strong>大白话：</strong>为了省掉满屏的 0，人们发明了<strong>邻接表</strong>（谁跟谁连才挂链表）——但邻接表立刻暴露出两个大麻烦！`;
+                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', 'STEP 1/4 · 邻接矩阵', '① 邻接矩阵：查边秒杀，但稀疏图太占地方', '无向图的邻接矩阵一定是对称矩阵（压缩存储只存上/下三角），第 i 行非零元素个数就是 vᵢ 的度。');
+
+            } else if (state.sub1 === 1) {
+                // ② 邻接表的痛点（删边冗余演示）
+                const del = state.edgeDeleted;
+                motiveCard.innerHTML = `
+                    <div class="flex items-center justify-between text-[10.5px]">
+                        <span class="font-black text-rose-700">🚨 邻接表两大痛点：</span>
+                        <button onclick="toggleDeleteEdge()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${del ? 'bg-slate-800 text-white' : 'bg-rose-600 text-white shadow-2xs'}">
+                            ${del ? '↺ 恢复边 (v1, v2)' : '🗑️ 模拟删除无向边 (v1, v2)'}
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-600 mt-1">1. <strong>无向图一条边存两份</strong>（删边要改两处）；2. <strong>有向图找入度极慢</strong>（得把全表所有链表全扫一遍）。</p>
+                `;
+                stageTitle.textContent = '无向图普通邻接表（同一条边存了 2 个节点！）';
+                stagePill.textContent = del ? '⚠️ 删 1 条边改了 2 处链表!' : '空间 O(|V|+2|E|)';
+                stagePill.className = del
+                    ? 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300'
+                    : 'font-mono-code px-2 py-0.2 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+
+                visualBody.innerHTML = `
+                    <div class="space-y-2 font-mono-code text-[10.5px] px-1">
+                        <!-- v1 链表 -->
+                        <div class="flex items-center gap-1.5">
+                            <div class="w-12 py-1.5 rounded-lg bg-slate-900 text-white text-center font-black shrink-0">v1</div>
+                            <span class="text-slate-400">→</span>
+                            <div class="px-2.5 py-1.5 rounded-lg border-2 transition-all ${del ? 'bg-rose-50 border-dashed border-rose-400 text-rose-400 line-through' : 'bg-rose-50 border-rose-500 text-rose-800 font-black'}">
+                                [v2] ①份
+                            </div>
+                            <span class="text-slate-400">→</span>
+                            <div class="px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-300 text-blue-800 font-bold">
+                                [v3] → ^
+                            </div>
+                        </div>
+
+                        <!-- v2 链表 -->
+                        <div class="flex items-center gap-1.5">
+                            <div class="w-12 py-1.5 rounded-lg bg-slate-900 text-white text-center font-black shrink-0">v2</div>
+                            <span class="text-slate-400">→</span>
+                            <div class="px-2.5 py-1.5 rounded-lg border-2 transition-all ${del ? 'bg-rose-50 border-dashed border-rose-400 text-rose-400 line-through' : 'bg-rose-50 border-rose-500 text-rose-800 font-black'}">
+                                [v1] ②份(重复!)
+                            </div>
+                            <span class="text-slate-400">→ ^</span>
+                        </div>
+
+                        <!-- v3 链表 -->
+                        <div class="flex items-center gap-1.5">
+                            <div class="w-12 py-1.5 rounded-lg bg-slate-900 text-white text-center font-black shrink-0">v3</div>
+                            <span class="text-slate-400">→</span>
+                            <div class="px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-300 text-blue-800 font-bold">
+                                [v1] → ^
+                            </div>
+                        </div>
+                    </div>
+                `;
+                bottomTip.innerHTML = `🔧 <strong>怎么解决？</strong>科学家直接把表拆成两套专用神器：<strong>有向图用【十字链表】</strong>，<strong>无向图用【邻接多重表】</strong>！`;
+                setExplain('bg-rose-50/75 border-rose-200', 'text-rose-800', 'STEP 2/4 · 邻接表痛点', '② 邻接表痛点：无向图一条边存两份，删边/标记访问太笨重', '点击上方红色按钮试试：仅仅删掉一条 <code class="font-mono-code font-bold">(v1, v2)</code>，就必须同时去 v1 和 v2 两条链表里各删一次！');
+
+            } else if (state.sub1 === 2) {
+                // ③ 十字链表（专治有向图）
+                motiveCard.innerHTML = `
+                    <div class="flex items-center justify-between text-[10.5px]">
+                        <span class="font-black text-purple-800">✝️ 十字链表 = 专治【有向图】！</span>
+                        <span class="font-mono-code px-2 py-0.2 rounded-full bg-purple-100 text-purple-800 font-black">出边+入边十字交叉</span>
+                    </div>
+                    <p class="text-[10px] text-slate-600 mt-1">每条有向弧只建 <strong>1 个弧节点</strong>，同时穿在<strong>弧尾的出边链表（蓝色）</strong>和<strong>弧头的入边链表（绿色）</strong>上！</p>
+                `;
+                stageTitle.textContent = '有向图十字链表（顶点表 + 4域弧节点）';
+                stagePill.textContent = '查出度/入度都只要顺藤摸瓜';
+                stagePill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
+
+                visualBody.innerHTML = `
+                    <div class="space-y-1.5 font-mono-code text-[9.5px]">
+                        <!-- 顶点表头结构 -->
+                        <div class="grid grid-cols-3 gap-1 text-center">
+                            <div class="bg-slate-900 text-white rounded-lg py-1 font-black">顶点 data</div>
+                            <div class="bg-emerald-600 text-white rounded-lg py-1 font-black">firstin (入边链)</div>
+                            <div class="bg-blue-600 text-white rounded-lg py-1 font-black">firstout (出边链)</div>
+                        </div>
+
+                        <!-- 弧节点内部 4 个格子可视化 -->
+                        <div class="bg-purple-50/80 border-2 border-purple-300 rounded-xl p-2">
+                            <div class="text-[9.5px] font-sans font-black text-purple-900 mb-1">每条有向弧 &lt;vᵢ → vⱼ&gt; 只存这 1 个弧节点：</div>
+                            <div class="grid grid-cols-4 gap-1 text-center">
+                                <div class="bg-white border border-blue-300 rounded-lg py-1">
+                                    <div class="text-[8.5px] text-slate-400">弧尾(起点)</div>
+                                    <div class="font-black text-blue-700 text-[11px]">tailvex</div>
+                                </div>
+                                <div class="bg-white border border-emerald-300 rounded-lg py-1">
+                                    <div class="text-[8.5px] text-slate-400">弧头(终点)</div>
+                                    <div class="font-black text-emerald-700 text-[11px]">headvex</div>
+                                </div>
+                                <div class="bg-emerald-50 border border-emerald-400 rounded-lg py-1">
+                                    <div class="text-[8.5px] text-emerald-700">同弧头指针</div>
+                                    <div class="font-black text-emerald-800 text-[11px]">hlink ↓</div>
+                                </div>
+                                <div class="bg-blue-50 border border-blue-400 rounded-lg py-1">
+                                    <div class="text-[8.5px] text-blue-700">同弧尾指针</div>
+                                    <div class="font-black text-blue-800 text-[11px]">tlink →</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                bottomTip.innerHTML = `🧵 <strong>大白话记忆：</strong>就像织毛衣的<strong>经线和纬线</strong>——横向顺着 <code class="font-mono-code font-bold text-blue-700">tlink</code> 数完所有出度，纵向顺着 <code class="font-mono-code font-bold text-emerald-700">hlink</code> 数完所有入度！`;
+                setExplain('bg-purple-50/75 border-purple-200', 'text-purple-900', 'STEP 3/4 · 十字链表', '③ 十字链表：有向图专用，把“邻接表”和“逆邻接表”合二为一', '考场必考：<strong>十字链表只能存有向图</strong>，空间复杂度依然是 <code class="font-mono-code font-bold">O(|V|+|E|)</code>，求入度和出度时间完全对称！');
+
+            } else {
+                // ④ 邻接多重表（专治无向图）
+                const del = state.edgeDeleted;
+                motiveCard.innerHTML = `
+                    <div class="flex items-center justify-between text-[10.5px]">
+                        <span class="font-black text-emerald-800">🔗 邻接多重表 = 专治【无向图】！</span>
+                        <button onclick="toggleDeleteEdge()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${del ? 'bg-slate-800 text-white' : 'bg-emerald-600 text-white shadow-2xs'}">
+                            ${del ? '↺ 恢复边 (v1, v2)' : '✂️ 体验：1步删掉边 (v1, v2)'}
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-600 mt-1">每条无向边只建 <strong>1 个共享边节点</strong>，同时挂在 <code class="font-mono-code font-bold">i</code> 和 <code class="font-mono-code font-bold">j</code> 两个顶点的链表上，彻底消灭重复存储！</p>
+                `;
+                stageTitle.textContent = '无向图邻接多重表（一条边只建 1 个边节点！）';
+                stagePill.textContent = del ? '✅ 仅删 1 个边节点，两条链同步断开!' : '1 条边 = 1 个边节点';
+                stagePill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                visualBody.innerHTML = `
+                    <div class="space-y-1.5 font-mono-code text-[9.5px]">
+                        <!-- 顶点表与共享边节点示意图 -->
+                        <div class="grid grid-cols-12 gap-1.5 items-center">
+                            <div class="col-span-3 space-y-2">
+                                <div class="py-1.5 rounded-lg bg-blue-600 text-white text-center font-black">v1 (firstedge)</div>
+                                <div class="py-1.5 rounded-lg bg-emerald-600 text-white text-center font-black">v2 (firstedge)</div>
+                            </div>
+                            <div class="col-span-1 text-center text-slate-400 font-black">
+                                <div>↘</div>
+                                <div class="mt-2">↗</div>
+                            </div>
+                            <!-- 核心共享边节点 -->
+                            <div class="col-span-8 rounded-xl p-2 border-2 transition-all ${del ? 'bg-slate-50 border-dashed border-slate-300 opacity-45 line-through' : 'bg-amber-50/90 border-amber-400 shadow-2xs'}">
+                                <div class="text-[9px] font-sans font-black text-amber-900 mb-1">唯一共享边节点 (v1, v2)：</div>
+                                <div class="grid grid-cols-4 gap-1 text-center">
+                                    <div class="bg-white border border-blue-300 rounded py-1">
+                                        <div class="text-[8px] text-slate-400">顶点1</div>
+                                        <div class="font-black text-blue-700">ivex=v1</div>
+                                    </div>
+                                    <div class="bg-blue-50 border border-blue-400 rounded py-1">
+                                        <div class="text-[8px] text-blue-700">依附v1下条</div>
+                                        <div class="font-black text-blue-800">ilink</div>
+                                    </div>
+                                    <div class="bg-white border border-emerald-300 rounded py-1">
+                                        <div class="text-[8px] text-slate-400">顶点2</div>
+                                        <div class="font-black text-emerald-700">jvex=v2</div>
+                                    </div>
+                                    <div class="bg-emerald-50 border border-emerald-400 rounded py-1">
+                                        <div class="text-[8px] text-emerald-700">依附v2下条</div>
+                                        <div class="font-black text-emerald-800">jlink</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                bottomTip.innerHTML = `🤝 <strong>大白话记忆：</strong>普通邻接表是“两人各写一张欠条”，<strong>邻接多重表是“两人共同签同一份合同”</strong>——撕掉这一份合同，两边同时作废！`;
+                setExplain('bg-emerald-50/75 border-emerald-200', 'text-emerald-800', 'STEP 4/4 · 邻接多重表', '④ 邻接多重表：无向图专用，1 条边只存 1 个节点，删边/标记访问一步到位', '408 对比铁律：<strong>有向图用十字链表，无向图用邻接多重表</strong>，两者空间复杂度都是 <code class="font-mono-code font-bold">O(|V|+|E|)</code>！');
+            }
+        }
+
+        /**
+         * ==================== TAB 2：极大连通子图 vs 极小连通子图 ====================
+         */
+        function renderTab2() {
+            [0, 1, 2, 3].forEach(i => {
+                document.getElementById(`t2-sub-${i}`).className = state.sub2 === i
+                    ? 'py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all leading-tight'
+                    : 'py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight';
+            });
+
+            updateBottomNav(
+                state.sub2, 3,
+                ['下一步：亲自砍边测极小 →', '下一步：看有向强连通分量 →', '下一步：看生成森林 →'],
+                '极大与极小概念彻底通关 ✓'
+            );
+
+            const banner = document.getElementById('t2-banner-card');
+            const svgTitle = document.getElementById('t2-svg-title');
+            const svgPill = document.getElementById('t2-svg-pill');
+            const svgLayer = document.getElementById('t2-svg-layer');
+            const actionBar = document.getElementById('t2-action-bar');
+
+            const drawCircleNode = (x, y, label, stroke, fill = '#ffffff', txt = '#0f172a', r = 15, extra = '') => `
+                <g ${extra}>
+                    <circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2.2" />
+                    <text x="${x}" y="${y + 4}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" fill="${txt}">${label}</text>
+                </g>
+            `;
+
+            if (state.sub2 === 0) {
+                // ① 连通分量 = 极大连通子图
+                banner.innerHTML = `🏝️ <strong>“极大”大白话：</strong>把能连上的点全拉进同一个朋友圈，<strong>拉满到不能再拉为止</strong>（再多拉外面 1 个点就断开了）！`;
+                svgTitle.textContent = '非连通图拆成 2 个独立“朋友圈”（点击切换高亮）';
+                svgPill.textContent = '共 2 个连通分量';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-blue-100 text-blue-800 border border-blue-300';
+
+                const f = state.compFocus;
+                let html = '';
+                // 左圈
+                html += `<rect onclick="state.compFocus=0;renderTab2()" style="cursor:pointer" x="22" y="18" width="160" height="148" rx="18" fill="${f===0 ? '#eff6ff' : '#f8fafc'}" stroke="${f===0 ? '#2563eb' : '#cbd5e1'}" stroke-width="${f===0 ? 2.2 : 1.3}" stroke-dasharray="4 3" />`;
+                html += `<text x="102" y="178" text-anchor="middle" font-size="9.5" font-weight="900" fill="${f===0 ? '#1d4ed8' : '#64748b'}">连通分量 ① (4人拉满)</text>`;
+
+                // 右圈
+                html += `<rect onclick="state.compFocus=1;renderTab2()" style="cursor:pointer" x="198" y="18" width="140" height="148" rx="18" fill="${f===1 ? '#ecfdf5' : '#f8fafc'}" stroke="${f===1 ? '#059669' : '#cbd5e1'}" stroke-width="${f===1 ? 2.2 : 1.3}" stroke-dasharray="4 3" />`;
+                html += `<text x="268" y="178" text-anchor="middle" font-size="9.5" font-weight="900" fill="${f===1 ? '#047857' : '#64748b'}">连通分量 ② (2人拉满)</text>`;
+
+                // 左圈边: (58,52)-(146,52)-(146,132)-(58,132) + 对角线
+                const lCol = f === 0 ? '#2563eb' : '#94a3b8';
+                html += `<line x1="58" y1="52" x2="146" y2="52" stroke="${lCol}" stroke-width="2.4" />`;
+                html += `<line x1="146" y1="52" x2="146" y2="132" stroke="${lCol}" stroke-width="2.4" />`;
+                html += `<line x1="146" y1="132" x2="58" y2="132" stroke="${lCol}" stroke-width="2.4" />`;
+                html += `<line x1="58" y1="132" x2="58" y2="52" stroke="${lCol}" stroke-width="2.4" />`;
+                html += `<line x1="58" y1="52" x2="146" y2="132" stroke="${lCol}" stroke-width="2" />`;
+
+                // 右圈边: (238,62)-(298,124)
+                const rCol = f === 1 ? '#059669' : '#94a3b8';
+                html += `<line x1="238" y1="62" x2="298" y2="124" stroke="${rCol}" stroke-width="2.6" />`;
+
+                html += drawCircleNode(58, 52, 'v1', lCol);
+                html += drawCircleNode(146, 52, 'v2', lCol);
+                html += drawCircleNode(146, 132, 'v3', lCol);
+                html += drawCircleNode(58, 132, 'v4', lCol);
+                html += drawCircleNode(238, 62, 'v5', rCol);
+                html += drawCircleNode(298, 124, 'v6', rCol);
+
+                svgLayer.innerHTML = html;
+                actionBar.innerHTML = `
+                    <span>👆 点击左右虚线框对比两个极大连通子图</span>
+                    <span class="text-blue-700 font-mono-code">连通图只有 1 个分量</span>
+                `;
+                setExplain('bg-blue-50/75 border-blue-200', 'text-blue-800', '极大 = 人拉到最多', '① 连通分量 = 极大连通子图（把通着的点全包进来）', '注意陷阱：“极大”不是指整个图里最大的一块，而是指<strong>每个孤岛自己内部已经把所有连通的点和边都吸纳进来了</strong>。');
+
+            } else if (state.sub2 === 1) {
+                // ② 生成树 = 极小连通子图（亲自砍边实验！）
+                banner.innerHTML = `✂️ <strong>“极小”大白话：</strong>5 个村子全员保留，把多余的边全砍光，只留 <strong>n-1 = 4 条保命边</strong>，再砍 1 条就断！`;
+
+                const P5 = [
+                    { x: 75,  y: 52, label: 'v1' },
+                    { x: 180, y: 32, label: 'v2' },
+                    { x: 285, y: 52, label: 'v3' },
+                    { x: 245, y: 142, label: 'v4' },
+                    { x: 115, y: 142, label: 'v5' }
+                ];
+
+                // BFS 检查 5 个顶点是否全部连通
+                const adj = Array.from({ length: 5 }, () => []);
+                let activeCount = 0;
+                state.cutEdges.forEach(e => {
+                    if (e.active) {
+                        adj[e.u].push(e.v);
+                        adj[e.v].push(e.u);
+                        activeCount++;
+                    }
+                });
+                const visited = new Set([0]);
+                const queue = [0];
+                while (queue.length > 0) {
+                    const cur = queue.shift();
+                    adj[cur].forEach(nxt => {
+                        if (!visited.has(nxt)) {
+                            visited.add(nxt);
+                            queue.push(nxt);
+                        }
+                    });
+                }
+                const isConnected = visited.size === 5;
+                const isMinimalTree = isConnected && activeCount === 4;
+
+                svgTitle.textContent = '👆 直接点击图上的边进行“砍边测试”！';
+                if (!isConnected) {
+                    svgPill.textContent = `🚨 断开了！(${activeCount}条边, 仅连通${visited.size}/5点)`;
+                    svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300';
+                } else if (isMinimalTree) {
+                    svgPill.textContent = `✅ 达成极小连通子图！(4条边=生成树)`;
+                    svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+                } else {
+                    svgPill.textContent = `⚠️ 连通但有冗余环 (剩${activeCount}条边, 可再砍${activeCount - 4}条)`;
+                    svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+                }
+
+                let html = '';
+                state.cutEdges.forEach(e => {
+                    const p1 = P5[e.u], p2 = P5[e.v];
+                    const col = !e.active ? '#e2e8f0' : (isMinimalTree ? '#059669' : (isConnected ? '#2563eb' : '#d97706'));
+                    const w = e.active ? 3.2 : 1.8;
+                    const dash = e.active ? '' : 'stroke-dasharray="4 4"';
+                    // 宽透明点击热区 + 可见线
+                    html += `
+                        <g class="svg-tap" onclick="toggleCutEdge(${e.id})">
+                            <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="transparent" stroke-width="16" />
+                            <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${col}" stroke-width="${w}" ${dash} />
+                        </g>
+                    `;
+                });
+
+                P5.forEach((p, idx) => {
+                    const reached = visited.has(idx);
+                    html += drawCircleNode(
+                        p.x, p.y, p.label,
+                        reached ? (isMinimalTree ? '#059669' : '#2563eb') : '#e11d48',
+                        reached ? '#ffffff' : '#ffe4e6',
+                        reached ? '#0f172a' : '#be123c'
+                    );
+                });
+                svgLayer.innerHTML = html;
+
+                actionBar.innerHTML = `
+                    <button onclick="presetSpanningTree()" class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[9.5px] font-black">一键砍成生成树(4边)</button>
+                    <button onclick="resetCutEdges()" class="px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-700 text-[9.5px]">恢复全部7条边</button>
+                `;
+
+                if (!isConnected) {
+                    setExplain('bg-rose-50/80 border-rose-200', 'text-rose-800', '砍过头了！', '🚨 边数少于 n-1，图直接散架断开（不再连通）！', '这就是为什么 4 条边叫<strong>“极小连通子图”</strong>——它已经是维持 5 个点连通的<strong>最低边数底线</strong>，再砍必断！');
+                } else if (isMinimalTree) {
+                    setExplain('bg-emerald-50/80 border-emerald-200', 'text-emerald-800', '达成生成树 ✓', '✅ 5 个顶点 + 刚好 4 条边 = 极小连通子图（生成树）！', '此时图里<strong>没有任何回路</strong>，但任意两点依然能走到。现在试着再随便点砍 1 条边，看看会发生什么！');
+                } else {
+                    setExplain('bg-slate-50 border-slate-200', 'text-blue-700', '极小 = 边砍到最少', '② 生成树 = 极小连通子图（全员到齐，边数砍到极限 n-1）', `当前还有 <strong>${activeCount} 条边</strong>（存在多余的环）。直接点击图上任意蓝色边把它砍掉，直到只剩 <strong>4 条保命边</strong>！`);
+                }
+
+            } else if (state.sub2 === 2) {
+                // ③ 强连通分量（有向图）
+                banner.innerHTML = `🔄 <strong>有向图版“抱团”：</strong>必须<strong>双向都能走到</strong>才算一个强连通分量；单向走出去回不来的，只能自己孤零零算一块！`;
+                svgTitle.textContent = '有向图拆出 2 个强连通分量（左边3点成环，右边1点单向）';
+                svgPill.textContent = '共 2 个强连通分量';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
+
+                let html = '';
+                // 左强连通分量框
+                html += `<rect x="28" y="20" width="185" height="146" rx="18" fill="#f3e8ff" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="4 3" />`;
+                html += `<text x="120" y="178" text-anchor="middle" font-size="9.5" font-weight="900" fill="#7e22ce">强连通分量 ① (v1,v2,v3 闭环互达)</text>`;
+
+                // 右单独分量框
+                html += `<rect x="242" y="54" width="94" height="82" rx="16" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3" />`;
+                html += `<text x="289" y="150" text-anchor="middle" font-size="9" font-weight="900" fill="#475569">强连通分量 ②</text>`;
+                html += `<text x="289" y="162" text-anchor="middle" font-size="8.5" font-weight="700" fill="#e11d48">(有去无回, 单独成块)</text>`;
+
+                // 左环有向边: (72,56)->(168,56)->(120,132)->(72,56)
+                html += `<line x1="88" y1="56" x2="148" y2="56" stroke="#9333ea" stroke-width="2.5" class="edge-flow" marker-end="url(#t2-arr-purple)" />`;
+                html += `<line x1="159" y1="70" x2="131" y2="115" stroke="#9333ea" stroke-width="2.5" class="edge-flow" marker-end="url(#t2-arr-purple)" />`;
+                html += `<line x1="109" y1="115" x2="81" y2="70" stroke="#9333ea" stroke-width="2.5" class="edge-flow" marker-end="url(#t2-arr-purple)" />`;
+
+                // 单向桥: (184, 62) -> (270, 90)
+                html += `<line x1="184" y1="62" x2="269" y2="88" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#t2-arr-gray)" />`;
+
+                html += drawCircleNode(72, 56, 'v1', '#9333ea');
+                html += drawCircleNode(168, 56, 'v2', '#9333ea');
+                html += drawCircleNode(120, 132, 'v3', '#9333ea');
+                html += drawCircleNode(289, 94, 'v4', '#64748b');
+
+                svgLayer.innerHTML = html;
+                actionBar.innerHTML = `
+                    <span>考场结论：孤立的单个顶点也算 1 个强连通分量</span>
+                    <span class="text-purple-700 font-mono-code">强连通图分量数 = 1</span>
+                `;
+                setExplain('bg-purple-50/75 border-purple-200', 'text-purple-900', '有向图极大子图', '③ 强连通分量 = 有向图里的“极大强连通子图”', '因为 v2 → v4 是<strong>单行道</strong>，v4 走不回左边，所以左边 3 个点拉满就到此为止，v4 自己单独算第 2 个强连通分量！');
+
+            } else {
+                // ④ 生成森林
+                banner.innerHTML = `🌲 <strong>生成森林大白话：</strong>原图本来就断成了 <code class="font-mono-code font-bold">k</code> 块孤岛，每块孤岛各自砍出一棵生成树，合起来就是<strong>生成森林</strong>！`;
+                svgTitle.textContent = 'n = 6 个顶点、k = 2 块孤岛 → 生成森林共 6 - 2 = 4 条边';
+                svgPill.textContent = '森林边数 = n - k = 4 条';
+                svgPill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                let html = '';
+                // 左树 (4点3边)
+                html += `<rect x="24" y="20" width="160" height="146" rx="18" fill="#eff6ff" stroke="#93c5fd" stroke-dasharray="4 3" />`;
+                html += `<text x="104" y="178" text-anchor="middle" font-size="9.5" font-weight="900" fill="#1d4ed8">生成树 ① (4点 3边)</text>`;
+                html += `<line x1="60" y1="54" x2="148" y2="54" stroke="#2563eb" stroke-width="2.8" />`;
+                html += `<line x1="60" y1="54" x2="60" y2="132" stroke="#2563eb" stroke-width="2.8" />`;
+                html += `<line x1="148" y1="54" x2="148" y2="132" stroke="#2563eb" stroke-width="2.8" />`;
+                // 虚线表示被砍掉的多余环边
+                html += `<line x1="60" y1="132" x2="148" y2="132" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="3 3" />`;
+
+                // 右树 (2点1边)
+                html += `<rect x="200" y="20" width="136" height="146" rx="18" fill="#ecfdf5" stroke="#6ee7b7" stroke-dasharray="4 3" />`;
+                html += `<text x="268" y="178" text-anchor="middle" font-size="9.5" font-weight="900" fill="#047857">生成树 ② (2点 1边)</text>`;
+                html += `<line x1="238" y1="62" x2="298" y2="124" stroke="#059669" stroke-width="2.8" />`;
+
+                html += drawCircleNode(60, 54, 'v1', '#2563eb');
+                html += drawCircleNode(148, 54, 'v2', '#2563eb');
+                html += drawCircleNode(148, 132, 'v3', '#2563eb');
+                html += drawCircleNode(60, 132, 'v4', '#2563eb');
+                html += drawCircleNode(238, 62, 'v5', '#059669');
+                html += drawCircleNode(298, 124, 'v6', '#059669');
+
+                svgLayer.innerHTML = html;
+                actionBar.innerHTML = `
+                    <span>408 计算公式：生成森林边数 = 总顶点数 n - 连通分量数 k</span>
+                    <span class="text-emerald-700 font-mono-code">6 - 2 = 4</span>
+                `;
+                setExplain('bg-emerald-50/75 border-emerald-200', 'text-emerald-800', '408 必考公式', '④ 生成森林 = 非连通图各连通分量的生成树集合', '记住一条秒杀公式：有 <code class="font-mono-code font-bold">n</code> 个顶点、<code class="font-mono-code font-bold">k</code> 个连通分量的无向图，其生成森林一定包含 <code class="font-mono-code font-bold">n - k</code> 条边！');
+            }
+        }
+
+        /**
+         * ==================== TAB 3：其余怪词大白话 & 自测 ====================
+         */
+        function renderTab3() {
+            const q = QUIZ3_BANK[state.quizIdx];
+            document.getElementById('q3-idx').textContent = state.quizIdx + 1;
+            document.getElementById('q3-question').textContent = q.q;
+
+            const optsEl = document.getElementById('q3-options');
+            optsEl.innerHTML = q.opts.map((text, idx) => {
+                let cls = 'py-1.5 px-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-left active:scale-95 transition-all leading-tight';
+                if (state.quizPicked !== -1) {
+                    if (idx === q.ans) {
+                        cls = 'py-1.5 px-2 rounded-xl bg-emerald-600 text-white border border-emerald-700 text-left leading-tight';
+                    } else if (idx === state.quizPicked) {
+                        cls = 'py-1.5 px-2 rounded-xl bg-rose-600 text-white border border-rose-700 text-left leading-tight';
+                    } else {
+                        cls = 'py-1.5 px-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 text-left leading-tight';
+                    }
+                }
+                return `<button onclick="pickQuiz3(${idx})" class="${cls}">${text}</button>`;
+            }).join('');
+
+            if (state.quizPicked === -1) {
+                setExplain(
+                    'bg-slate-50 border-slate-200', 'text-slate-900', '怪词总结',
+                    '记不住专业名词时，直接套“朋友圈 / 导航路线 / 修路工程”三大生活场景',
+                    '点上方自测题选项检验一下，看看邻接多重表、极小连通子图和 AOV/AOE 网是不是全都会选了！'
+                );
+            } else {
+                const isRight = state.quizPicked === q.ans;
+                setExplain(
+                    isRight ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200',
+                    isRight ? 'text-emerald-800' : 'text-rose-800',
+                    isRight ? '回答正确 ✓' : '解析看这里',
+                    isRight ? '秒杀成功！思路完全清晰' : '差一点点，看解析就通了',
+                    q.tip
+                );
+            }
+        }
+
+        function setExplain(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

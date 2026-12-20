@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>计算机组成原理入门：汇编指令与CPU元器件协同工作</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* 动态总线电流虚线流动 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.65s linear infinite;
+        }
+        /* 元器件脉冲高亮 */
+        @keyframes nodePulse {
+            0%, 100% { filter: drop-shadow(0 0 0 rgba(37, 99, 235, 0)); }
+            50% { filter: drop-shadow(0 0 6px rgba(37, 99, 235, 0.45)); }
+        }
+        .svg-pulse {
+            animation: nodePulse 1.5s infinite;
+        }
+        @keyframes cardSlide {
+            0% { transform: translateY(3px); opacity: 0.85; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .detail-pop {
+            animation: cardSlide 0.25s ease-out;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 14px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
+                    计组入门：汇编与CPU元器件如何干活
+                </h1>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="top-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 mono">
+                        认识硬件
+                    </span>
+                    <span id="step-indicator" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        1 / 8
+                    </span>
+                </div>
+            </div>
+
+            <!-- 3 胶囊 Tab 切换 -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-parts" onclick="switchMode('parts')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all bg-white text-blue-700 shadow-sm truncate px-1">
+                    1. 认识CPU元器件
+                </button>
+                <button id="tab-cycle" onclick="switchMode('cycle')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. 一条指令跑通全流程
+                </button>
+                <button id="tab-decode" onclick="switchMode('decode')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. 汇编↔机器码↔电路
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main class="max-w-md w-full mx-auto px-3 pt-2 pb-2 flex-1 flex flex-col gap-2.5">
+
+        <!-- ==================== Tab 1：认识 CPU 里的 8 大元器件 ==================== -->
+        <div id="view-parts" class="flex flex-col gap-2.5">
+            <!-- 提示条 -->
+            <div class="px-2.5 py-1.5 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center justify-between text-[11px] text-blue-950">
+                <span>👆 点击图上或下方任意元器件，看它的<b>大白话绰号</b>与职责</span>
+                <span class="mono font-bold text-blue-700 shrink-0">共8大部件</span>
+            </div>
+
+            <!-- CPU + 主存 电路结构交互图 -->
+            <section class="card-base p-2 flex flex-col items-center">
+                <svg id="svg-parts" viewBox="0 0 360 250" class="w-full h-auto overflow-visible"></svg>
+            </section>
+
+            <!-- 8 个元器件快捷选择胶囊网格 -->
+            <div id="parts-pills" class="grid grid-cols-4 gap-1.5">
+                <!-- JS 动态渲染 8 个元器件按钮 -->
+            </div>
+
+            <!-- 当前选中元器件详细名片（完整不截断） -->
+            <section id="part-detail-card" class="card-base p-3 border-blue-300 bg-blue-50/25 flex flex-col gap-1.5 detail-pop">
+                <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span id="pt-abbr" class="mono text-xs font-bold px-2 py-0.5 rounded bg-blue-600 text-white">PC</span>
+                        <span id="pt-fullname" class="text-xs font-bold text-slate-900">程序计数器 (Program Counter)</span>
+                    </div>
+                    <span id="pt-zone" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">控制器部件</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                    <span>🏷️ 大白话绰号：</span>
+                    <span id="pt-nickname">下一条指令报数员</span>
+                </div>
+                <p id="pt-desc" class="text-[11.5px] leading-relaxed text-slate-700 select-text">
+                    永远记着“下一条要执行的指令在内存几号房间”。CPU 每从内存取走一条指令，PC 就会自动 +1，保证程序能一条接一条往下跑，不会迷路。
+                </p>
+            </section>
+        </div>
+
+        <!-- ==================== Tab 2：一条指令跑通全流程 (ADD [100]) ==================== -->
+        <div id="view-cycle" class="hidden flex-col gap-2.5">
+            <!-- 目标任务条 -->
+            <div class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-slate-100 flex items-center justify-between mono text-[10.5px]">
+                <span class="text-amber-400 font-bold">执行指令: ADD [100]</span>
+                <span id="cy-phase-pill" class="px-2 py-0.5 rounded bg-blue-600 text-white text-[9.5px] font-bold">初始准备</span>
+            </div>
+
+            <!-- CPU + 主存 数据通路动态 SVG -->
+            <section class="card-base p-2 flex flex-col items-center">
+                <svg id="svg-cycle" viewBox="0 0 360 325" class="w-full h-auto overflow-visible"></svg>
+            </section>
+
+            <!-- 正下方完整不截断的【大白话解读 + 408微操作序列】卡片 -->
+            <section id="cy-detail-card" class="card-base p-3 border-emerald-200 bg-emerald-50/25 flex flex-col gap-2 detail-pop">
+                <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span id="cy-step-pill" class="mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white shrink-0">STEP 0</span>
+                        <h2 id="cy-title" class="text-xs font-bold text-slate-900">初始准备：程序与数据已放进内存仓库</h2>
+                    </div>
+                </div>
+                <p id="cy-plain-text" class="text-[11.5px] leading-relaxed text-slate-700 select-text">
+                    <!-- JS 填充 -->
+                </p>
+                <div class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 flex flex-col gap-0.5">
+                    <span class="text-[9.5px] font-bold text-slate-400">考研 408 标准微操作序列（数据通路）：</span>
+                    <span id="cy-micro-op" class="mono text-[11px] font-bold text-blue-700 leading-snug">
+                        <!-- JS 填充 -->
+                    </span>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== Tab 3：汇编 ↔ 机器码 ↔ 硬件三层翻译 ==================== -->
+        <div id="view-decode" class="hidden flex-col gap-2.5">
+            <!-- 交互式指令切换器 -->
+            <div class="card-base p-2.5 bg-slate-50/70 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-800">点击切换一条汇编指令，看它如何变成电路信号：</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 mono text-[10.5px] font-bold">
+                    <button id="ins-btn-0" onclick="selectInstr(0)" class="py-1.5 px-1 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-800 transition">
+                        ADD [100]
+                    </button>
+                    <button id="ins-btn-1" onclick="selectInstr(1)" class="py-1.5 px-1 rounded-xl border border-slate-200 bg-white text-slate-600 transition">
+                        LOAD [100]
+                    </button>
+                    <button id="ins-btn-2" onclick="selectInstr(2)" class="py-1.5 px-1 rounded-xl border border-slate-200 bg-white text-slate-600 transition">
+                        STORE [200]
+                    </button>
+                </div>
+            </div>
+
+            <!-- 三层翻译图解 SVG -->
+            <section class="card-base p-2.5 flex flex-col items-center">
+                <svg id="svg-decode" viewBox="0 0 360 300" class="w-full h-auto overflow-visible"></svg>
+            </section>
+
+            <!-- 底部核心打通总结卡片 -->
+            <section class="card-base p-3 border-purple-200 bg-purple-50/30 text-[11.5px] leading-relaxed text-slate-700">
+                <div class="font-bold text-purple-900 text-xs mb-1">💡 彻底打通“软件代码”与“硬件电路”的秘密</div>
+                <p id="decode-explain">
+                    CPU 根本不认识英文单词 <code>ADD</code>，它只认识<b>高低电平（1 和 0）</b>。指令寄存器 <code>IR</code> 把这串 0/1 劈成两半：<b>左半边（操作码）</b>送给总指挥 <code>CU</code> 变成控制电信号，<b>右半边（地址码）</b>送给地址框 <code>MAR</code> 去内存找房间号——这就是代码控制机器的物理真相！
+                </p>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- 底部固定单手操作控制栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 12.5%"></div>
+            </div>
+
+            <!-- 4 键控制栏 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="resetDemo()" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+                <button id="btn-auto" onclick="toggleAutoPlay()" class="py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-xs font-bold active:scale-95 transition">
+                    自动播放
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ==================== 1. 8 大核心元器件数据 ====================
+        const CPU_PARTS = [
+            {
+                id: 'PC',
+                abbr: 'PC',
+                fullname: '程序计数器 (Program Counter)',
+                zone: '控制器部件',
+                color: '#2563EB',
+                bg: '#EFF6FF',
+                nickname: '下一条指令报数员',
+                desc: '永远记着“下一条要执行的指令在内存几号房间”。CPU 每从内存取走一条指令，PC 就会自动 +1（或加指令字节数），保证程序能一条接一条往下跑，不会迷路。'
+            },
+            {
+                id: 'MAR',
+                abbr: 'MAR',
+                fullname: '存储器地址寄存器',
+                zone: '与主存接口',
+                color: '#7C3AED',
+                bg: '#F5F3FF',
+                nickname: '外卖地址填写框',
+                desc: 'CPU 想去内存仓库拿东西或放东西，不能直接喊话，必须先把目标房间的门牌号（地址）写进 MAR，内存顺着地址总线收到门牌号才会开门。'
+            },
+            {
+                id: 'MDR',
+                abbr: 'MDR',
+                fullname: '存储器数据寄存器',
+                zone: '与主存接口',
+                color: '#0891B2',
+                bg: '#ECFEFF',
+                nickname: '门口快递中转箱',
+                desc: 'CPU 速度极快，内存速度较慢。所有从内存仓库搬出来的指令或数据，以及准备写进内存的数据，都必须先放进 MDR 这个“中转箱”里暂存缓冲。'
+            },
+            {
+                id: 'IR',
+                abbr: 'IR',
+                fullname: '指令寄存器 (Instruction Register)',
+                zone: '控制器部件',
+                color: '#D97706',
+                bg: '#FFFBEB',
+                nickname: '当前正在执行的指令盒',
+                desc: '从内存拿回来的指令放进 MDR 后，马上转交给 IR 稳稳装好。IR 会把指令拆成两半：左半边“干什么（操作码）”交给 CU，右半边“去哪找（地址码）”交给 MAR。'
+            },
+            {
+                id: 'CU',
+                abbr: 'CU',
+                fullname: '控制单元 (Control Unit)',
+                zone: '控制器核心',
+                color: '#E11D48',
+                bg: '#FFF1F2',
+                nickname: '乐队总指挥',
+                desc: '整个 CPU 的大脑指挥官！它看懂 IR 里的操作码（比如发现是 ADD 加法）后，按时间节拍发出各种控制电信号，指挥内存读数、ALU 做加法、寄存器存结果。'
+            },
+            {
+                id: 'ALU',
+                abbr: 'ALU',
+                fullname: '算术逻辑单元',
+                zone: '运算器核心',
+                color: '#059669',
+                bg: '#ECFDF5',
+                nickname: '纯计算器',
+                desc: '专门负责做加减乘除（算术运算）和与或非比较（逻辑运算）的苦力。注意：ALU 自己没有记忆功能，算完的结果必须立刻交出去存进寄存器里。'
+            },
+            {
+                id: 'ACC',
+                abbr: 'ACC',
+                fullname: '累加器 / 通用寄存器 (R0~R3)',
+                zone: '运算器部件',
+                color: '#4F46E5',
+                bg: '#EEF2FF',
+                nickname: 'CPU随身草稿纸',
+                desc: '紧挨着计算器 ALU 的超高速小格子，用来存放正在参与计算的数字和刚算出来的中间结果。因为就在 CPU 内部，读写它比跑去内存拿数据快几百倍。'
+            },
+            {
+                id: 'MEM',
+                abbr: '主存',
+                fullname: '主存储器 (Main Memory / 内存)',
+                zone: 'CPU外部仓库',
+                color: '#475569',
+                bg: '#F8FAFC',
+                nickname: '按门牌号排列的大仓库',
+                desc: '位于 CPU 外面的大仓库（就是电脑的内存条）。里面按 0、1、2…100 编好门牌号（地址），既存放编写好的程序指令，也存放待处理的原始数据（冯·诺依曼存储程序思想）。'
+            }
+        ];
+
+        // ==================== 2. Tab 2: ADD [100] 6 步完整数据通路 ====================
+        const CYCLE_STEPS = [
+            {
+                phase: "初始准备",
+                title: "初始准备：指令与数据已存入内存，CPU就绪",
+                plain: "程序开始前，指令 <code>ADD [100]</code> 存放在内存 <b>0 号房间</b>，待相加的数据 <b>25</b> 存放在内存 <b>100 号房间</b>。此时 CPU 里的报数员 <code>PC = 0</code>（指向第一条指令），草稿纸累加器 <code>ACC = 10</code>。",
+                microOp: "初始状态：PC = 0, ACC = 10, M[0] = \"ADD [100]\", M[100] = 25",
+                pc: "0", mar: "空", mdr: "空", ir: "空", acc: "10", alu: "空闲", cu: "待命",
+                activeNodes: ['PC', 'ACC', 'MEM'],
+                arrows: []
+            },
+            {
+                phase: "取指① 送地址",
+                title: "取指阶段①：报数员 PC 把指令地址 0 填进 MAR",
+                plain: "CPU 要执行第一条指令，首先得去内存 0 号房间把指令取回来。报数员 <code>PC</code> 把门牌号 <b>0</b> 写进地址框 <code>MAR</code>，随后通过地址总线发给内存。",
+                microOp: "(PC) → MAR   |   PC 中的地址 0 送入存储器地址寄存器 MAR",
+                pc: "0", mar: "0", mdr: "空", ir: "空", acc: "10", alu: "空闲", cu: "发读信号",
+                activeNodes: ['PC', 'MAR', 'MEM'],
+                arrows: ['pc_mar', 'mar_mem']
+            },
+            {
+                phase: "取指② 读指令 & PC+1",
+                title: "取指阶段②：指令搬进 MDR → IR，同时 PC 自动 +1",
+                plain: "内存打开 0 号房间，把指令 <code>ADD [100]</code> 经数据总线送入中转箱 <code>MDR</code>，紧接着送入指令盒 <code>IR</code> 装好。与此同时，报数员 <code>PC</code> 自动加 1 变成 <b>1</b>，提前指向下一条指令！",
+                microOp: "M(MAR) → MDR  →  (MDR) → IR   ;   (PC) + 1 → PC (变为 1)",
+                pc: "1", mar: "0", mdr: "ADD [100]", ir: "ADD [100]", acc: "10", alu: "空闲", cu: "准备译码",
+                activeNodes: ['MDR', 'IR', 'PC'],
+                arrows: ['mem_mdr', 'mdr_ir']
+            },
+            {
+                phase: "译码 & 取数送地址",
+                title: "译码阶段：IR 拆分指令，操作码给 CU，地址 100 给 MAR",
+                plain: "指令盒 <code>IR</code> 把指令劈成两半：左边的操作码 <code>ADD</code> 交给总指挥 <code>CU</code> 翻译（“哦，要做加法！”）；右边的地址码 <b>100</b> 送进地址框 <code>MAR</code>，准备去内存 100 号房间拿数字。",
+                microOp: "OP(IR) → CU (指令译码)   ;   Addr(IR) → MAR (填入 100)",
+                pc: "1", mar: "100", mdr: "ADD [100]", ir: "ADD | 100", acc: "10", alu: "准备加法", cu: "译码:ADD",
+                activeNodes: ['IR', 'CU', 'MAR'],
+                arrows: ['ir_cu', 'ir_mar', 'mar_mem']
+            },
+            {
+                phase: "取数阶段 读操作数",
+                title: "取数阶段：内存打开 100 号房间，把数字 25 送入 MDR",
+                plain: "内存顺着 <code>MAR = 100</code> 找到 100 号仓库房间，把里面存放的原始数据 <b>25</b> 经数据总线搬运出来，放进 CPU 门口的快递中转箱 <code>MDR</code> 里。",
+                microOp: "M(MAR) → MDR   |   从主存 100 号单元读取操作数 25 暂存至 MDR",
+                pc: "1", mar: "100", mdr: "25", ir: "ADD | 100", acc: "10", alu: "就绪", cu: "发读数信号",
+                activeNodes: ['MEM', 'MDR'],
+                arrows: ['mem_mdr']
+            },
+            {
+                phase: "执行阶段 ALU计算写回",
+                title: "执行阶段：ALU 把 ACC(10) 与 MDR(25) 相加，结果 35 写回 ACC",
+                plain: "大功告成！总指挥 <code>CU</code> 发出加法电信号，随身草稿纸 <code>ACC(10)</code> 和中转箱 <code>MDR(25)</code> 同时送入纯计算器 <code>ALU</code>，算出 <code>10 + 25 = 35</code> 后立刻写回 <code>ACC</code> 保存！",
+                microOp: "(ACC) + (MDR) → ALU → ACC   |   结果 35 覆盖存入 ACC",
+                pc: "1", mar: "100", mdr: "25", ir: "ADD | 100", acc: "35", alu: "10+25=35", cu: "发加法信号",
+                activeNodes: ['ACC', 'MDR', 'ALU', 'CU'],
+                arrows: ['acc_alu', 'mdr_alu', 'alu_acc']
+            }
+        ];
+
+        // ==================== 3. Tab 3: 汇编 ↔ 机器码 ↔ 硬件三层翻译数据 ====================
+        const DECODE_INSTRS = [
+            {
+                asm: "ADD [100]",
+                meaning: "把内存 100 号房间的数加到 ACC 上",
+                opBin: "0001",
+                opDesc: "0001 = 加法指令",
+                addrBin: "01100100",
+                addrDesc: "二进制 01100100 = 十进制 100",
+                cuAction: "CU 识别 0001 → 向 ALU 发送【加法】电信号，并将结果写回 ACC",
+                marAction: "MAR 接收 01100100 → 通过地址总线选中主存【100号房间】取数",
+                explain: "CPU 根本不认识英文单词 <code>ADD</code>，它只认识<b>高低电平（1 和 0）</b>。指令寄存器 <code>IR</code> 把这串 0/1 劈成两半：<b>左半边（0001 操作码）</b>送给总指挥 <code>CU</code> 变成加法控制信号，<b>右半边（01100100 地址码）</b>送给地址框 <code>MAR</code> 去内存找 100 号房间——这就是代码驱动硬件的物理真相！"
+            },
+            {
+                asm: "LOAD [100]",
+                meaning: "把内存 100 号房间的数搬进 ACC",
+                opBin: "0010",
+                opDesc: "0010 = 取数指令",
+                addrBin: "01100100",
+                addrDesc: "二进制 01100100 = 十进制 100",
+                cuAction: "CU 识别 0010 → 发出【内存读】信号，直接把 MDR 的数搬进 ACC",
+                marAction: "MAR 接收 01100100 → 通过地址总线选中主存【100号房间】读取",
+                explain: "当你在高级语言里写 <code>a = b;</code> 时，编译器就会把它翻译成类似 <code>LOAD [100]</code> 的指令。<code>CU</code> 看到操作码 <code>0010</code> 就知道不需要 ALU 做加减法，只需打开数据通路，把 100 号房间里的数据原封不动搬进 <code>ACC</code> 即可。"
+            },
+            {
+                asm: "STORE [200]",
+                meaning: "把 ACC 里的计算结果存回内存 200 号房间",
+                opBin: "0011",
+                opDesc: "0011 = 存数指令",
+                addrBin: "11001000",
+                addrDesc: "二进制 11001000 = 十进制 200",
+                cuAction: "CU 识别 0011 → 先把 ACC 放进 MDR，再向内存发送【写入】电信号",
+                marAction: "MAR 接收 11001000 → 通过地址总线选中主存【200号房间】准备写入",
+                explain: "计算器算完的结果不能一直占着 CPU 的随身草稿纸 <code>ACC</code>，必须存回大仓库内存里。<code>CU</code> 识别操作码 <code>0011</code> 后，指挥数据反向流动：<code>ACC → MDR → 内存 200 号房间</code>，完成变量赋值保存！"
+            }
+        ];
+
+        let currentMode = 'parts'; // 'parts' | 'cycle' | 'decode'
+        let selectedPartIdx = 0;
+        let cycleStep = 0;
+        let decodeIdx = 0;
+        let autoTimer = null;
+
+        function stopAutoPlay() {
+            if (autoTimer) {
+                clearInterval(autoTimer);
+                autoTimer = null;
+            }
+            const btn = document.getElementById('btn-auto');
+            if (btn) btn.textContent = "自动播放";
+        }
+
+        function toggleAutoPlay() {
+            if (autoTimer) {
+                stopAutoPlay();
+                return;
+            }
+            document.getElementById('btn-auto').textContent = "暂停";
+            autoTimer = setInterval(() => {
+                if (currentMode === 'parts') {
+                    if (selectedPartIdx < CPU_PARTS.length - 1) {
+                        selectedPartIdx++;
+                        render();
+                    } else {
+                        stopAutoPlay();
+                    }
+                } else if (currentMode === 'cycle') {
+                    if (cycleStep < CYCLE_STEPS.length - 1) {
+                        cycleStep++;
+                        render();
+                    } else {
+                        stopAutoPlay();
+                    }
+                } else {
+                    if (decodeIdx < DECODE_INSTRS.length - 1) {
+                        decodeIdx++;
+                        render();
+                    } else {
+                        stopAutoPlay();
+                    }
+                }
+            }, 1900);
+        }
+
+        function switchMode(mode) {
+            stopAutoPlay();
+            currentMode = mode;
+
+            const tabs = {
+                parts:  { id: 'tab-parts',  text: 'text-blue-700',   badge: '认识硬件' },
+                cycle:  { id: 'tab-cycle',  text: 'text-emerald-700',badge: '指令周期' },
+                decode: { id: 'tab-decode', text: 'text-purple-700', badge: '软硬翻译' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                const view = document.getElementById(`view-${k}`);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].text} shadow-sm truncate px-1`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            document.getElementById('top-badge').textContent = tabs[mode].badge;
+            render();
+        }
+
+        function selectPart(idx) {
+            stopAutoPlay();
+            selectedPartIdx = idx;
+            render();
+        }
+
+        function selectInstr(idx) {
+            stopAutoPlay();
+            decodeIdx = idx;
+            render();
+        }
+
+        function render() {
+            const progBar = document.getElementById('progress-bar');
+            const btnNext = document.getElementById('btn-next');
+            const btnPrev = document.getElementById('btn-prev');
+            const indicator = document.getElementById('step-indicator');
+
+            if (currentMode === 'parts') {
+                const maxIdx = CPU_PARTS.length - 1;
+                indicator.textContent = `${selectedPartIdx + 1} / ${CPU_PARTS.length}`;
+                progBar.className = "h-full bg-blue-600 transition-all duration-300";
+                progBar.style.width = `${((selectedPartIdx + 1) / CPU_PARTS.length) * 100}%`;
+                btnPrev.disabled = (selectedPartIdx === 0);
+                btnNext.className = "py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = (selectedPartIdx === maxIdx) ? "回到第1个" : "下一个部件";
+                renderPartsMode();
+            } else if (currentMode === 'cycle') {
+                const maxStep = CYCLE_STEPS.length - 1;
+                indicator.textContent = `${cycleStep} / ${maxStep}`;
+                progBar.className = "h-full bg-emerald-600 transition-all duration-300";
+                progBar.style.width = `${(cycleStep / maxStep) * 100}%`;
+                btnPrev.disabled = (cycleStep === 0);
+                btnNext.className = "py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = (cycleStep === maxStep) ? "重播指令" : "下一步";
+                renderCycleMode();
+            } else {
+                const maxIdx = DECODE_INSTRS.length - 1;
+                indicator.textContent = `${decodeIdx + 1} / ${DECODE_INSTRS.length}`;
+                progBar.className = "h-full bg-purple-600 transition-all duration-300";
+                progBar.style.width = `${((decodeIdx + 1) / DECODE_INSTRS.length) * 100}%`;
+                btnPrev.disabled = (decodeIdx === 0);
+                btnNext.className = "py-2 rounded-xl bg-purple-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = (decodeIdx === maxIdx) ? "回到第1条" : "下一条指令";
+                renderDecodeMode();
+            }
+        }
+
+        // ==================== Tab 1 渲染：认识 8 大元器件 ====================
+        function renderPartsMode() {
+            const activePart = CPU_PARTS[selectedPartIdx];
+
+            // 更新 8 个胶囊按钮
+            const pillsEl = document.getElementById('parts-pills');
+            pillsEl.innerHTML = CPU_PARTS.map((p, idx) => {
+                const isSel = (idx === selectedPartIdx);
+                const cls = isSel
+                    ? "py-1.5 px-1 rounded-xl border-2 border-blue-600 bg-blue-600 text-white mono text-[11px] font-bold shadow-sm transition"
+                    : "py-1.5 px-1 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 mono text-[11px] font-bold transition";
+                return `<button onclick="selectPart(${idx})" class="${cls}">${p.abbr}</button>`;
+            }).join('');
+
+            // 更新详情名片
+            const card = document.getElementById('part-detail-card');
+            card.classList.remove('detail-pop');
+            void card.offsetWidth;
+            card.classList.add('detail-pop');
+
+            document.getElementById('pt-abbr').textContent = activePart.abbr;
+            document.getElementById('pt-abbr').style.backgroundColor = activePart.color;
+            document.getElementById('pt-fullname').textContent = activePart.fullname;
+            document.getElementById('pt-zone').textContent = activePart.zone;
+            document.getElementById('pt-nickname').textContent = activePart.nickname;
+            document.getElementById('pt-desc').textContent = activePart.desc;
+
+            // 绘制 CPU + 主存 架构 SVG（支持点击任意方块）
+            const boxes = [
+                { idx: 0, id: 'PC',  x: 18,  y: 34,  w: 62, h: 42, sub: '报数员' },
+                { idx: 3, id: 'IR',  x: 90,  y: 34,  w: 62, h: 42, sub: '指令盒' },
+                { idx: 4, id: 'CU',  x: 18,  y: 88,  w: 134,h: 44, sub: '乐队总指挥' },
+                { idx: 6, id: 'ACC', x: 18,  y: 146, w: 62, h: 44, sub: '草稿纸' },
+                { idx: 5, id: 'ALU', x: 90,  y: 146, w: 62, h: 44, sub: '计算器' },
+                { idx: 1, id: 'MAR', x: 164, y: 46,  w: 66, h: 52, sub: '地址框' },
+                { idx: 2, id: 'MDR', x: 164, y: 126, w: 66, h: 52, sub: '中转箱' },
+                { idx: 7, id: '主存', x: 266, y: 34,  w: 84, h: 168,sub: '内存大仓库' }
+            ];
+
+            let svg = `
+                <!-- CPU 芯片外框 -->
+                <rect x="8" y="8" width="232" height="202" rx="14" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.8" />
+                <text x="18" y="24" font-size="10.5" font-weight="700" fill="#334155">CPU 芯片内部 (控制器 + 运算器)</text>
+
+                <!-- 内部分组虚线框 -->
+                <rect x="13" y="28" width="144" height="110" rx="9" fill="none" stroke="#CBD5E1" stroke-dasharray="3,2" />
+                <rect x="13" y="141" width="144" height="55" rx="9" fill="none" stroke="#CBD5E1" stroke-dasharray="3,2" />
+
+                <!-- 外部系统总线连接 -->
+                <line x1="230" y1="72" x2="266" y2="72" stroke="#7C3AED" stroke-width="2.5" />
+                <text x="248" y="65" text-anchor="middle" font-size="8.5" font-weight="700" fill="#7C3AED">地址总线</text>
+
+                <line x1="230" y1="152" x2="266" y2="152" stroke="#0891B2" stroke-width="2.5" />
+                <text x="248" y="145" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0891B2">数据总线</text>
+            `;
+
+            boxes.forEach(b => {
+                const p = CPU_PARTS[b.idx];
+                const isSel = (b.idx === selectedPartIdx);
+                const stroke = isSel ? p.color : "#CBD5E1";
+                const fill = isSel ? p.bg : "#FFFFFF";
+                const sw = isSel ? "2.6" : "1.5";
+                const pulseCls = isSel ? "svg-pulse" : "";
+
+                svg += `
+                    <g onclick="selectPart(${b.idx})" style="cursor:pointer" class="${pulseCls}">
+                        <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
+                        <text x="${b.x + b.w/2}" y="${b.y + b.h/2 - 2}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${isSel ? p.color : '#1E293B'}" class="mono">${b.id}</text>
+                        <text x="${b.x + b.w/2}" y="${b.y + b.h/2 + 12}" text-anchor="middle" font-size="9" font-weight="600" fill="${isSel ? p.color : '#64748B'}">${b.sub}</text>
+                    </g>
+                `;
+            });
+
+            // 底部图例
+            svg += `
+                <text x="180" y="234" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">
+                    内部总线负责 CPU 内部传数 · 系统总线负责 CPU 与主存通信
+                </text>
+            `;
+
+            document.getElementById('svg-parts').innerHTML = svg;
+        }
+
+        // ==================== Tab 2 渲染：ADD [100] 6 步全流程 ====================
+        function renderCycleMode() {
+            const st = CYCLE_STEPS[cycleStep];
+            document.getElementById('cy-phase-pill').textContent = st.phase;
+            document.getElementById('cy-step-pill').textContent = `STEP ${cycleStep}`;
+            document.getElementById('cy-title').textContent = st.title;
+            document.getElementById('cy-plain-text').innerHTML = st.plain;
+            document.getElementById('cy-micro-op').textContent = st.microOp;
+
+            const card = document.getElementById('cy-detail-card');
+            card.classList.remove('detail-pop');
+            void card.offsetWidth;
+            card.classList.add('detail-pop');
+
+            const isAct = (name) => st.activeNodes.includes(name);
+            const hasArr = (name) => st.arrows.includes(name);
+
+            let svg = `
+                <defs>
+                    <marker id="c-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                    </marker>
+                    <marker id="c-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                    </marker>
+                    <marker id="c-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                    </marker>
+                    <marker id="c-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48" />
+                    </marker>
+                </defs>
+
+                <!-- 左侧：CPU 芯片区域 -->
+                <rect x="6" y="6" width="222" height="312" rx="14" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.8" />
+                <text x="16" y="23" font-size="10.5" font-weight="700" fill="#1E293B">CPU 芯片内部</text>
+
+                <!-- 1. PC (报数员) -->
+                <rect x="14" y="34" width="88" height="48" rx="9" fill="${isAct('PC') ? '#EFF6FF' : '#FFFFFF'}" stroke="${isAct('PC') ? '#2563EB' : '#CBD5E1'}" stroke-width="${isAct('PC') ? '2.4' : '1.5'}" />
+                <text x="58" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1D4ED8">PC (报数员)</text>
+                <text x="58" y="71" text-anchor="middle" font-size="13" font-weight="700" fill="#0F172A" class="mono">${st.pc}</text>
+
+                <!-- 2. MAR (地址框) -->
+                <rect x="132" y="34" width="88" height="48" rx="9" fill="${isAct('MAR') ? '#F5F3FF' : '#FFFFFF'}" stroke="${isAct('MAR') ? '#7C3AED' : '#CBD5E1'}" stroke-width="${isAct('MAR') ? '2.4' : '1.5'}" />
+                <text x="176" y="51" text-anchor="middle" font-size="9.5" font-weight="700" fill="#6D28D9">MAR (地址框)</text>
+                <text x="176" y="71" text-anchor="middle" font-size="13" font-weight="700" fill="#0F172A" class="mono">${st.mar}</text>
+
+                <!-- 3. IR (指令盒) -->
+                <rect x="14" y="106" width="96" height="52" rx="9" fill="${isAct('IR') ? '#FFFBEB' : '#FFFFFF'}" stroke="${isAct('IR') ? '#D97706' : '#CBD5E1'}" stroke-width="${isAct('IR') ? '2.4' : '1.5'}" />
+                <text x="62" y="123" text-anchor="middle" font-size="9.5" font-weight="700" fill="#B45309">IR (指令盒)</text>
+                <text x="62" y="144" text-anchor="middle" font-size="11" font-weight="700" fill="#0F172A" class="mono">${st.ir}</text>
+
+                <!-- 4. MDR (中转箱) -->
+                <rect x="124" y="106" width="96" height="52" rx="9" fill="${isAct('MDR') ? '#ECFEFF' : '#FFFFFF'}" stroke="${isAct('MDR') ? '#0891B2' : '#CBD5E1'}" stroke-width="${isAct('MDR') ? '2.4' : '1.5'}" />
+                <text x="172" y="123" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0E7490">MDR (中转箱)</text>
+                <text x="172" y="144" text-anchor="middle" font-size="11" font-weight="700" fill="#0F172A" class="mono">${st.mdr}</text>
+
+                <!-- 5. CU (总指挥) -->
+                <rect x="14" y="180" width="96" height="50" rx="9" fill="${isAct('CU') ? '#FFF1F2' : '#FFFFFF'}" stroke="${isAct('CU') ? '#E11D48' : '#CBD5E1'}" stroke-width="${isAct('CU') ? '2.4' : '1.5'}" />
+                <text x="62" y="198" text-anchor="middle" font-size="9.5" font-weight="700" fill="#BE123C">CU (总指挥)</text>
+                <text x="62" y="217" text-anchor="middle" font-size="10.5" font-weight="700" fill="#881337" class="mono">${st.cu}</text>
+
+                <!-- 6. ACC (随身草稿纸) -->
+                <rect x="124" y="180" width="96" height="50" rx="9" fill="${isAct('ACC') ? '#EEF2FF' : '#FFFFFF'}" stroke="${isAct('ACC') ? '#4F46E5' : '#CBD5E1'}" stroke-width="${isAct('ACC') ? '2.4' : '1.5'}" />
+                <text x="172" y="198" text-anchor="middle" font-size="9.5" font-weight="700" fill="#4338CA">ACC (草稿纸)</text>
+                <text x="172" y="219" text-anchor="middle" font-size="13.5" font-weight="700" fill="${cycleStep === 5 ? '#059669' : '#0F172A'}" class="mono">${st.acc}</text>
+
+                <!-- 7. ALU (纯计算器) -->
+                <rect x="54" y="254" width="136" height="52" rx="10" fill="${isAct('ALU') ? '#ECFDF5' : '#FFFFFF'}" stroke="${isAct('ALU') ? '#059669' : '#CBD5E1'}" stroke-width="${isAct('ALU') ? '2.4' : '1.5'}" />
+                <text x="122" y="272" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">ALU (纯计算器)</text>
+                <text x="122" y="292" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065F46" class="mono">${st.alu}</text>
+
+                <!-- 右侧：主存大仓库 (Memory) -->
+                <rect x="256" y="6" width="98" height="312" rx="14" fill="#FFFBEB" stroke="${isAct('MEM') ? '#D97706' : '#FCD34D'}" stroke-width="2" />
+                <text x="305" y="24" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400E">主存大仓库</text>
+
+                <!-- 0号房间 -->
+                <rect x="264" y="38" width="82" height="58" rx="8" fill="${(cycleStep === 1 || cycleStep === 2) ? '#FEF3C7' : '#FFFFFF'}" stroke="${(cycleStep === 1 || cycleStep === 2) ? '#D97706' : '#FDE68A'}" stroke-width="1.8" />
+                <text x="305" y="55" text-anchor="middle" font-size="9.5" font-weight="700" fill="#B45309" class="mono">[0 号房间]</text>
+                <text x="305" y="75" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F172A" class="mono">ADD [100]</text>
+                <text x="305" y="89" text-anchor="middle" font-size="8.5" font-weight="600" fill="#64748B">(存放指令)</text>
+
+                <!-- 省略号 -->
+                <text x="305" y="118" text-anchor="middle" font-size="12" font-weight="700" fill="#D97706">⋮</text>
+
+                <!-- 100号房间 -->
+                <rect x="264" y="132" width="82" height="62" rx="8" fill="${(cycleStep === 3 || cycleStep === 4) ? '#D1FAE5' : '#FFFFFF'}" stroke="${(cycleStep === 3 || cycleStep === 4) ? '#059669' : '#FDE68A'}" stroke-width="1.8" />
+                <text x="305" y="150" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857" class="mono">[100 号房间]</text>
+                <text x="305" y="172" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A" class="mono">25</text>
+                <text x="305" y="187" text-anchor="middle" font-size="8.5" font-weight="600" fill="#64748B">(存放数据)</text>
+
+                <!-- 其他房间 -->
+                <rect x="264" y="212" width="82" height="94" rx="8" fill="#FFFFFF" stroke="#FDE68A" stroke-dasharray="3,2" />
+                <text x="305" y="255" text-anchor="middle" font-size="9.5" font-weight="600" fill="#94A3B8">其他存储单元</text>
+                <text x="305" y="272" text-anchor="middle" font-size="9" font-weight="600" fill="#CBD5E1">101 ~ 65535</text>
+            `;
+
+            // ==================== 动态数据流连线 ====================
+            if (hasArr('pc_mar')) {
+                svg += `<path d="M 102 58 L 128 58" fill="none" stroke="#2563EB" stroke-width="2.5" marker-end="url(#c-blue)" class="animate-flow" />`;
+            }
+            if (hasArr('mar_mem')) {
+                svg += `<path d="M 220 58 L 252 58" fill="none" stroke="#2563EB" stroke-width="2.5" marker-end="url(#c-blue)" class="animate-flow" />`;
+            }
+            if (hasArr('mem_mdr')) {
+                svg += `<path d="M 254 132 L 224 132" fill="none" stroke="#059669" stroke-width="2.5" marker-end="url(#c-emerald)" class="animate-flow" />`;
+            }
+            if (hasArr('mdr_ir')) {
+                svg += `<path d="M 124 132 L 114 132" fill="none" stroke="#D97706" stroke-width="2.5" marker-end="url(#c-amber)" class="animate-flow" />`;
+            }
+            if (hasArr('ir_cu')) {
+                svg += `<path d="M 62 158 L 62 176" fill="none" stroke="#E11D48" stroke-width="2.5" marker-end="url(#c-rose)" class="animate-flow" />`;
+            }
+            if (hasArr('ir_mar')) {
+                svg += `<path d="M 92 106 L 146 84" fill="none" stroke="#2563EB" stroke-width="2.3" marker-end="url(#c-blue)" class="animate-flow" />`;
+            }
+            if (hasArr('acc_alu')) {
+                svg += `<path d="M 155 230 L 145 250" fill="none" stroke="#059669" stroke-width="2.5" marker-end="url(#c-emerald)" class="animate-flow" />`;
+            }
+            if (hasArr('mdr_alu')) {
+                svg += `<path d="M 220 144 C 242 144, 242 280, 194 280" fill="none" stroke="#059669" stroke-width="2.3" marker-end="url(#c-emerald)" class="animate-flow" />`;
+            }
+            if (hasArr('alu_acc')) {
+                svg += `<path d="M 172 254 L 182 234" fill="none" stroke="#E11D48" stroke-width="2.5" marker-end="url(#c-rose)" class="animate-flow" />`;
+            }
+
+            document.getElementById('svg-cycle').innerHTML = svg;
+        }
+
+        // ==================== Tab 3 渲染：汇编 ↔ 机器码 ↔ 硬件三层翻译 ====================
+        function renderDecodeMode() {
+            const ins = DECODE_INSTRS[decodeIdx];
+
+            [0, 1, 2].forEach(i => {
+                const btn = document.getElementById(`ins-btn-${i}`);
+                if (i === decodeIdx) {
+                    btn.className = "py-1.5 px-1 rounded-xl border-2 border-purple-600 bg-purple-600 text-white transition shadow-sm";
+                } else {
+                    btn.className = "py-1.5 px-1 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition";
+                }
+            });
+
+            document.getElementById('decode-explain').innerHTML = ins.explain;
+
+            const svg = `
+                <defs>
+                    <marker id="d-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48" />
+                    </marker>
+                    <marker id="d-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                    </marker>
+                    <marker id="d-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                    </marker>
+                </defs>
+
+                <!-- 第1层：程序员写的汇编语言 -->
+                <rect x="24" y="6" width="312" height="52" rx="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.8" />
+                <text x="180" y="23" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">① 人类可读的汇编指令 (助记符)</text>
+                <text x="180" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="#0F172A" class="mono">${ins.asm}  <tspan font-size="10.5" fill="#475569">(${ins.meaning})</tspan></text>
+
+                <!-- 向下翻译箭头 -->
+                <path d="M 180 58 L 180 82" fill="none" stroke="#7C3AED" stroke-width="2.5" marker-end="url(#d-purple)" class="animate-flow" />
+                <rect x="126" y="61" width="108" height="16" rx="5" fill="#7C3AED" />
+                <text x="180" y="72" text-anchor="middle" font-size="9" font-weight="700" fill="#FFFFFF">汇编器翻译成 0/1</text>
+
+                <!-- 第2层：指令寄存器 IR 里的 0/1 机器码 -->
+                <rect x="14" y="86" width="332" height="74" rx="12" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2" />
+                <text x="180" y="103" text-anchor="middle" font-size="10" font-weight="700" fill="#B45309">② 存入指令盒 IR 的 0/1 机器指令 (自动劈成两半)</text>
+
+                <!-- 左半边：操作码 OP -->
+                <rect x="24" y="110" width="136" height="42" rx="8" fill="#FFF1F2" stroke="#E11D48" stroke-width="1.8" />
+                <text x="92" y="127" text-anchor="middle" font-size="13" font-weight="700" fill="#BE123C" class="mono">${ins.opBin}</text>
+                <text x="92" y="144" text-anchor="middle" font-size="9" font-weight="700" fill="#9F1239">${ins.opDesc}</text>
+
+                <!-- 右半边：地址码 Addr -->
+                <rect x="172" y="110" width="164" height="42" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8" />
+                <text x="254" y="127" text-anchor="middle" font-size="13" font-weight="700" fill="#1D4ED8" class="mono">${ins.addrBin}</text>
+                <text x="254" y="144" text-anchor="middle" font-size="9" font-weight="700" fill="#1E40AF">${ins.addrDesc}</text>
+
+                <!-- 分叉控制信号箭头 -->
+                <path d="M 92 152 L 92 184" fill="none" stroke="#E11D48" stroke-width="2.6" marker-end="url(#d-rose)" class="animate-flow" />
+                <path d="M 254 152 L 254 184" fill="none" stroke="#2563EB" stroke-width="2.6" marker-end="url(#d-blue)" class="animate-flow" />
+
+                <!-- 第3层：硬件电路实体动作 -->
+                <!-- 左边：总指挥 CU -->
+                <rect x="14" y="188" width="158" height="104" rx="12" fill="#FFF1F2" stroke="#E11D48" stroke-width="2" />
+                <text x="93" y="207" text-anchor="middle" font-size="11" font-weight="700" fill="#BE123C">③ 总指挥 CU (控制电路)</text>
+                <foreignObject x="22" y="214" width="142" height="72">
+                    <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:10.5px; line-height:1.4; color:#881337; font-weight:600;">
+                        ${ins.cuAction}
+                    </div>
+                </foreignObject>
+
+                <!-- 右边：地址框 MAR -->
+                <rect x="184" y="188" width="162" height="104" rx="12" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+                <text x="265" y="207" text-anchor="middle" font-size="11" font-weight="700" fill="#1D4ED8">③ 地址框 MAR (寻址电路)</text>
+                <foreignObject x="192" y="214" width="146" height="72">
+                    <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:10.5px; line-height:1.4; color:#1E3A8A; font-weight:600;">
+                        ${ins.marAction}
+                    </div>
+                </foreignObject>
+            `;
+
+            document.getElementById('svg-decode').innerHTML = svg;
+        }
+
+        function nextStep() {
+            stopAutoPlay();
+            if (currentMode === 'parts') {
+                selectedPartIdx = (selectedPartIdx < CPU_PARTS.length - 1) ? selectedPartIdx + 1 : 0;
+            } else if (currentMode === 'cycle') {
+                cycleStep = (cycleStep < CYCLE_STEPS.length - 1) ? cycleStep + 1 : 0;
+            } else {
+                decodeIdx = (decodeIdx < DECODE_INSTRS.length - 1) ? decodeIdx + 1 : 0;
+            }
+            render();
+        }
+
+        function prevStep() {
+            stopAutoPlay();
+            if (currentMode === 'parts' && selectedPartIdx > 0) selectedPartIdx--;
+            else if (currentMode === 'cycle' && cycleStep > 0) cycleStep--;
+            else if (currentMode === 'decode' && decodeIdx > 0) decodeIdx--;
+            render();
+        }
+
+        function resetDemo() {
+            stopAutoPlay();
+            selectedPartIdx = 0;
+            cycleStep = 0;
+            decodeIdx = 0;
+            render();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => render());
+    </script>
+</body>
+</html>

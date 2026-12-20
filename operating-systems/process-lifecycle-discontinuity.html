@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>进程生命周期间断性（不连续性）演示动画</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 16px 14px 44px;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #dc2626;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-size: 18.5px;
+      font-weight: 800;
+      color: #111827;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      appearance: none;
+      border: 1.5px solid #111827;
+      background: #111827;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: #374151;
+    }
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .btn-outline {
+      background: #ffffff;
+      color: #111827;
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: #f3f4f6;
+    }
+    .step-badge {
+      font-size: 12.5px;
+      font-weight: 800;
+      background: #f3f4f6;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    /* 结论条 */
+    .verdict {
+      background: #fef2f2;
+      border: 1.5px solid #fecaca;
+      border-left: 5px solid #dc2626;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #7f1d1d;
+      margin-bottom: 12px;
+    }
+
+    /* 时间轴卡片 */
+    .card {
+      background: #fafafa;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #111827;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .timeline-track {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+    @media (max-width: 600px) {
+      .timeline-track {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+    .t-slot {
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 7px 5px;
+      text-align: center;
+      background: #ffffff;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .t-slot.current {
+      outline: 2.5px solid #111827;
+      transform: translateY(-2px);
+    }
+    .t-time {
+      font-size: 11px;
+      font-weight: 800;
+      color: #6b7280;
+    }
+    .t-state {
+      font-size: 12px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .t-sub {
+      font-size: 10.5px;
+      color: #4b5563;
+      margin-top: 1px;
+    }
+    .slot-run {
+      background: #dcfce7;
+      border-color: #4ade80;
+      color: #14532d;
+    }
+    .slot-ready {
+      background: #fef9c3;
+      border-color: #facc15;
+      color: #713f12;
+    }
+    .slot-block {
+      background: #fee2e2;
+      border-color: #f87171;
+      color: #7f1d1d;
+    }
+    .slot-none {
+      background: #f3f4f6;
+      border-color: #d1d5db;
+      color: #4b5563;
+    }
+
+    /* 动画舞台：左侧三态圆圈 + 右侧硬件队列 */
+    .anim-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 680px) {
+      .anim-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .fsm-box {
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 12px 10px;
+      position: relative;
+      min-height: 215px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .fsm-top-row {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .fsm-bot-row {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+    .state-node {
+      width: 112px;
+      padding: 10px 6px;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      background: #f9fafb;
+      text-align: center;
+      position: relative;
+      transition: all 0.25s ease;
+    }
+    .state-node strong {
+      display: block;
+      font-size: 13px;
+    }
+    .state-node span {
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .state-node.active-node {
+      transform: scale(1.05);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    .node-ready.active-node {
+      border-color: #eab308;
+      background: #fefce8;
+    }
+    .node-run.active-node {
+      border-color: #16a34a;
+      background: #f0fdf4;
+    }
+    .node-block.active-node {
+      border-color: #dc2626;
+      background: #fef2f2;
+    }
+
+    .proc-puck {
+      display: inline-block;
+      margin-top: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #111827;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      animation: popIn 0.3s ease;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.7); }
+      100% { transform: scale(1); }
+    }
+
+    .arrow-hint {
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #4b5563;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 7px;
+      padding: 5px 8px;
+    }
+
+    /* 右侧硬件槽位 */
+    .hw-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hw-slot {
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 9px;
+      padding: 8px 10px;
+      min-height: 62px;
+      transition: all 0.25s ease;
+    }
+    .hw-slot-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #6b7280;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .chip-a {
+      display: inline-block;
+      background: #111827;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .chip-b {
+      display: inline-block;
+      background: #e0e7ff;
+      color: #1e3a8a;
+      border: 1px solid #93c5fd;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .caption-box {
+      margin-top: 10px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #111827;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+      color: #1f2937;
+    }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <span class="badge">考研 408 易错辨析 · 动画演示</span>
+        <h1>为什么进程是“动态”的，但生命周期却“不连续”？</h1>
+      </div>
+      <div class="controls">
+        <button id="prevBtn" class="btn btn-outline" onclick="stepBy(-1)" disabled>◀ 上一步</button>
+        <span id="stepBadge" class="step-badge">t0 / 6</span>
+        <button id="nextBtn" class="btn" onclick="stepBy(1)">下一步 ▶</button>
+        <button id="playBtn" class="btn btn-outline" onclick="togglePlay()">▶ 自动连播</button>
+      </div>
+    </header>
+
+    <div class="verdict">
+      ❌ 错句：“进程是一个动态过程，其寿命周期是连续的。”<br />
+      ✅ 真相：进程确实是<strong>动态</strong>的，但因<strong>抢占切换</strong>与<strong>I/O 等待</strong>，其执行与状态流转是<strong>“走走停停、断断续续”</strong>的，不连续！
+    </div>
+
+    <!-- 分段生命周期时间轴 -->
+    <section class="card">
+      <div class="card-title">
+        <span>📊 进程 A 生命周期时间轴（看绿条中间的黄、红断档）</span>
+        <span style="font-size:11.5px; color:#6b7280;">点击任意时间格跳转</span>
+      </div>
+      <div id="timelineTrack" class="timeline-track"></div>
+    </section>
+
+    <!-- 三态流转 + 硬件队列 -->
+    <section class="card">
+      <div class="anim-grid">
+        <div class="fsm-box">
+          <div class="fsm-top-row">
+            <div id="node-ready" class="state-node node-ready">
+              <strong>🟡 就绪态</strong>
+              <span>万事俱备等 CPU</span>
+              <div id="puck-ready"></div>
+            </div>
+            <div id="node-run" class="state-node node-run">
+              <strong>🟢 运行态</strong>
+              <span>正在 CPU 执行</span>
+              <div id="puck-run"></div>
+            </div>
+          </div>
+
+          <div id="flowArrow" class="arrow-hint">① 进程 A 创建完成，进入就绪队列排队等调度</div>
+
+          <div class="fsm-bot-row">
+            <div id="node-block" class="state-node node-block">
+              <strong>🔴 阻塞态</strong>
+              <span>等慢速 I/O 睡觉</span>
+              <div id="puck-block"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hw-stack">
+          <div class="hw-slot">
+            <div class="hw-slot-title"><span>🖥️ 单核 CPU</span><span>同一时刻只能跑 1 个</span></div>
+            <div id="slot-cpu"></div>
+          </div>
+          <div class="hw-slot">
+            <div class="hw-slot-title"><span>📋 内存就绪队列</span><span>拿到 CPU 就能跑</span></div>
+            <div id="slot-ready"></div>
+          </div>
+          <div class="hw-slot">
+            <div class="hw-slot-title"><span>💤 内存阻塞队列</span><span>等磁盘/键盘事件</span></div>
+            <div id="slot-block"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="captionBox" class="caption-box"></div>
+    </section>
+  </div>
+
+  <script>
+    const FRAMES = [
+      {
+        t: 't0',
+        label: '未启动',
+        sub: '仅磁盘文件',
+        cls: 'slot-none',
+        active: null,
+        arrow: '进程 A 尚未创建，躺在硬盘里',
+        cpu: [],
+        ready: ['<span class="chip-b">进程 B（运行中）</span>'],
+        block: [],
+        text: '<strong>t0（尚未诞生）：</strong>进程 A 只是硬盘上的静态程序，还没有进入生命周期。'
+      },
+      {
+        t: 't1',
+        label: '就绪态',
+        sub: '入就绪队列',
+        cls: 'slot-ready',
+        active: 'ready',
+        arrow: '就绪态 ──(调度选中)──▶ 运行态',
+        cpu: ['<span class="chip-b">进程 B（占用 CPU）</span>'],
+        ready: ['<span class="chip-a">● 进程 A</span>'],
+        block: [],
+        text: '<strong>t1（第一次走走停停·等调度）：</strong>进程 A 创建好进入就绪态，但单核 CPU 还在跑进程 B，必须排队等调度。'
+      },
+      {
+        t: 't2',
+        label: '运行态',
+        sub: '跑第 1 段',
+        cls: 'slot-run',
+        active: 'run',
+        arrow: '🟢 进程 A 正在 CPU 上执行代码（第 1 段）',
+        cpu: ['<span class="chip-a">● 进程 A（运行中）</span>'],
+        ready: ['<span class="chip-b">进程 B（就绪）</span>'],
+        block: [],
+        text: '<strong>t2（执行第 1 段）：</strong>进程 A 拿到 CPU，开始动态执行指令。但时间片很快就会用完！'
+      },
+      {
+        t: 't3',
+        label: '就绪断档',
+        sub: '时间片到下台',
+        cls: 'slot-ready',
+        active: 'ready',
+        arrow: '运行态 ──(时间片完)──▶ 就绪态（被进程 B 顶替）',
+        cpu: ['<span class="chip-b">进程 B（抢到 CPU）</span>'],
+        ready: ['<span class="chip-a">● 进程 A（停下排队）</span>'],
+        block: [],
+        text: '<strong>t3（第 1 次断档·时间片耗尽）：</strong>时钟中断到，进程 A 被迫下 CPU 回到就绪态，进程 B 上台。进程 A 的执行不是连续的！'
+      },
+      {
+        t: 't4',
+        label: '阻塞断层',
+        sub: '等硬盘 I/O',
+        cls: 'slot-block',
+        active: 'block',
+        arrow: '运行态 ──(发起读磁盘 I/O)──▶ 阻塞态',
+        cpu: ['<span class="chip-b">进程 B（继续运行）</span>'],
+        ready: [],
+        block: ['<span class="chip-a">● 进程 A（等磁盘读完）</span>'],
+        text: '<strong>t4（第 2 次断层·等待 I/O）：</strong>进程 A 再次上台后发起“读磁盘”请求，因磁盘极慢，进程 A 主动进入<strong>阻塞态</strong>睡觉，完全停摆。'
+      },
+      {
+        t: 't5',
+        label: '回就绪队',
+        sub: 'I/O 完先排队',
+        cls: 'slot-ready',
+        active: 'ready',
+        arrow: '阻塞态 ──(I/O 完成)──▶ 就绪态（⚠️ 不是直接进运行态！）',
+        cpu: ['<span class="chip-b">进程 B（仍占着 CPU）</span>'],
+        ready: ['<span class="chip-a">● 进程 A（等再调度）</span>'],
+        block: [],
+        text: '<strong>t5（关键细节）：</strong>磁盘读完了！进程 A 从阻塞态回到<strong>就绪态</strong>排队，因为 CPU 还在忙，还得等下一次调度才能继续跑。'
+      },
+      {
+        t: 't6',
+        label: '运行态',
+        sub: '跑完收尾结束',
+        cls: 'slot-run',
+        active: 'run',
+        arrow: '🟢 进程 A 再次上 CPU 跑完剩余指令 → 终止消亡',
+        cpu: ['<span class="chip-a">● 进程 A（跑完结束）</span>'],
+        ready: [],
+        block: [],
+        text: '<strong>t6（跑完收尾）：</strong>进程 A 再次获得 CPU 执行完剩余代码后终止。整段生命周期被多次打断、切分，绝非连续。'
+      }
+    ];
+
+    let idx = 0;
+    let timer = null;
+
+    function renderTimeline() {
+      const track = document.getElementById('timelineTrack');
+      track.innerHTML = FRAMES.map((f, i) => `
+        <div class="t-slot ${f.cls} ${i === idx ? 'current' : ''}" onclick="jumpTo(${i})">
+          <div class="t-time">${f.t}</div>
+          <div class="t-state">${f.label}</div>
+          <div class="t-sub">${f.sub}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderStage() {
+      const f = FRAMES[idx];
+      document.getElementById('stepBadge').textContent = `${f.t} / 6`;
+      document.getElementById('prevBtn').disabled = idx === 0;
+      document.getElementById('nextBtn').disabled = idx === FRAMES.length - 1;
+
+      ['ready', 'run', 'block'].forEach(st => {
+        const node = document.getElementById('node-' + st);
+        const puck = document.getElementById('puck-' + st);
+        if (f.active === st) {
+          node.classList.add('active-node');
+          puck.innerHTML = '<span class="proc-puck">进程 A 在此</span>';
+        } else {
+          node.classList.remove('active-node');
+          puck.innerHTML = '';
+        }
+      });
+
+      document.getElementById('flowArrow').textContent = f.arrow;
+      document.getElementById('slot-cpu').innerHTML = f.cpu.length ? f.cpu.join(' ') : '<span style="font-size:11.5px; color:#9ca3af;">（空闲）</span>';
+      document.getElementById('slot-ready').innerHTML = f.ready.length ? f.ready.join(' ') : '<span style="font-size:11.5px; color:#9ca3af;">（空）</span>';
+      document.getElementById('slot-block').innerHTML = f.block.length ? f.block.join(' ') : '<span style="font-size:11.5px; color:#9ca3af;">（空）</span>';
+      document.getElementById('captionBox').innerHTML = f.text;
+    }
+
+    function updateAll() {
+      renderTimeline();
+      renderStage();
+    }
+
+    function stepBy(delta) {
+      stopPlay();
+      const next = idx + delta;
+      if (next < 0 || next >= FRAMES.length) return;
+      idx = next;
+      updateAll();
+    }
+
+    function jumpTo(i) {
+      stopPlay();
+      idx = i;
+      updateAll();
+    }
+
+    function stopPlay() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        document.getElementById('playBtn').textContent = '▶ 自动连播';
+      }
+    }
+
+    function togglePlay() {
+      if (timer) {
+        stopPlay();
+        return;
+      }
+      document.getElementById('playBtn').textContent = '⏸ 暂停';
+      timer = setInterval(() => {
+        if (idx < FRAMES.length - 1) {
+          idx++;
+          updateAll();
+        } else {
+          stopPlay();
+        }
+      }, 1350);
+    }
+
+    updateAll();
+  </script>
+</body>
+</html>

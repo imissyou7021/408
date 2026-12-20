@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PDBR寄存器切换变化与408标准得分理由图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* SVG 动态虚线流动动画 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.7s linear infinite;
+        }
+        /* 多色脉冲呼吸灯高亮 */
+        @keyframes pulseBlue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0); }
+        }
+        @keyframes pulseRose {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(225, 29, 72, 0); }
+        }
+        @keyframes pulseEmerald {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(5, 150, 105, 0); }
+        }
+        @keyframes pulseAmber {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0); }
+        }
+        .hl-blue {
+            border-color: #2563EB !important;
+            background-color: #EFF6FF !important;
+            animation: pulseBlue 1.7s infinite;
+        }
+        .hl-rose {
+            border-color: #E11D48 !important;
+            background-color: #FFF1F2 !important;
+            animation: pulseRose 1.7s infinite;
+        }
+        .hl-emerald {
+            border-color: #059669 !important;
+            background-color: #ECFDF5 !important;
+            animation: pulseEmerald 1.7s infinite;
+        }
+        .hl-amber {
+            border-color: #D97706 !important;
+            background-color: #FFFBEB !important;
+            animation: pulseAmber 1.7s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 12px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* 考场关键词高亮标签 */
+        .kw-rose {
+            background-color: #FFE4E6;
+            color: #BE123C;
+            font-weight: 700;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+        .kw-emerald {
+            background-color: #D1FAE5;
+            color: #047857;
+            font-weight: 700;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+        .kw-blue {
+            background-color: #DBEAFE;
+            color: #1D4ED8;
+            font-weight: 700;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+        /* 背诵自测遮罩状态 */
+        .cloze-masked {
+            background-color: #CBD5E1 !important;
+            color: transparent !important;
+            border-bottom: 1.5px dashed #64748B;
+            cursor: pointer;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">PDBR 变化规律与408得分理由</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="top-badge" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 mono">
+                        进程切换 · 会变
+                    </span>
+                    <span id="step-indicator" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        0 / 2
+                    </span>
+                </div>
+            </div>
+
+            <!-- 3 模式胶囊 Tab 切换 -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-proc" onclick="switchMode('proc')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all bg-white text-rose-600 shadow-sm truncate px-1">
+                    1. 进程切换(会变)
+                </button>
+                <button id="tab-thrd" onclick="switchMode('thrd')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. 线程切换(不变)
+                </button>
+                <button id="tab-quiz" onclick="switchMode('quiz')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. 物理地址与自测
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main id="canvas-container" class="relative max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col justify-center">
+        
+        <!-- SVG 动态虚线连线层 -->
+        <svg id="connector-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                </marker>
+                <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48" />
+                </marker>
+                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                </marker>
+            </defs>
+            <g id="svg-paths-layer"></g>
+        </svg>
+
+        <!-- ==================== Tab 1：进程切换（会变）==================== -->
+        <div id="view-proc" class="flex flex-col gap-2.5">
+            
+            <!-- 左右并排布局：左侧动作演示 + 右侧408标准得分理由 -->
+            <div class="grid grid-cols-12 gap-2 items-stretch">
+                
+                <!-- 左侧 7 列：CPU PDBR 与 两个进程页目录 -->
+                <div class="col-span-7 flex flex-col justify-between gap-2.5">
+                    
+                    <!-- CPU 核心与 PDBR 寄存器 -->
+                    <section id="pr-cpu-card" class="card-base p-2">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[11px] font-bold text-slate-900">CPU 硬件寄存器</span>
+                            <span id="pr-running-tag" class="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">
+                                运行: 进程A
+                            </span>
+                        </div>
+                        <div class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between mono">
+                            <span class="text-[10.5px] font-bold text-slate-600">PDBR:</span>
+                            <span id="pr-pdbr-val" class="text-xs font-bold text-blue-700">0x1000</span>
+                        </div>
+                    </section>
+
+                    <!-- 主存中的两个独立页目录 -->
+                    <div class="flex flex-col gap-2">
+                        <!-- 进程 A (微信) 页目录 -->
+                        <section id="pr-dir-a" class="card-base p-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-800">进程A (微信)</span>
+                                <span class="mono text-[9.5px] font-bold text-blue-600">物理始址 0x1000</span>
+                            </div>
+                            <div class="mt-1 px-1.5 py-1 rounded bg-slate-50 border border-slate-200/80 text-[10px] text-slate-600 font-semibold">
+                                进程A 独立页目录 & 页表
+                            </div>
+                        </section>
+
+                        <!-- 进程 B (音乐) 页目录 -->
+                        <section id="pr-dir-b" class="card-base p-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-800">进程B (音乐)</span>
+                                <span class="mono text-[9.5px] font-bold text-rose-600">物理始址 0x3000</span>
+                            </div>
+                            <div class="mt-1 px-1.5 py-1 rounded bg-slate-50 border border-slate-200/80 text-[10px] text-slate-600 font-semibold">
+                                进程B 独立页目录 & 页表
+                            </div>
+                        </section>
+                    </div>
+
+                </div>
+
+                <!-- 右侧 5 列：考场简答题标准理由框（并排对照） -->
+                <section id="pr-reason-box" class="col-span-5 card-base p-2 bg-rose-50/40 border-rose-200 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-rose-200/70 pb-1 mb-1.5">
+                            <span class="text-[10.5px] font-bold text-rose-800">408得分理由</span>
+                            <span class="text-[9px] font-bold px-1 py-0.5 rounded bg-rose-600 text-white">必背</span>
+                        </div>
+                        <p class="text-[11px] leading-relaxed text-slate-800">
+                            <span class="kw-rose">会变化</span>。因为每个进程都有<span class="kw-rose">独立的虚拟地址空间</span>，拥有<span class="kw-rose">各自独立的页目录</span>，切换进程时必须将新进程页目录的<span class="kw-rose">物理始址重新装入</span> PDBR。
+                        </p>
+                    </div>
+                    <div class="mt-2 pt-1.5 border-t border-rose-200/70 text-[9.5px] text-rose-700 font-bold">
+                        口诀：换进程 = 换空间 = 换页目录
+                    </div>
+                </section>
+
+            </div>
+
+        </div>
+
+        <!-- ==================== Tab 2：同进程线程切换（不变）==================== -->
+        <div id="view-thrd" class="hidden flex-col gap-2.5">
+            
+            <!-- 左右并排布局：左侧动作演示 + 右侧408标准得分理由 -->
+            <div class="grid grid-cols-12 gap-2 items-stretch">
+                
+                <!-- 左侧 7 列：CPU 寄存器 + 线程切换 + 共用页目录 -->
+                <div class="col-span-7 flex flex-col justify-between gap-2.5">
+                    
+                    <!-- CPU 核心：PC/SP 变，PDBR 锁定不变 -->
+                    <section id="th-cpu-card" class="card-base p-2">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[11px] font-bold text-slate-900">CPU 硬件寄存器</span>
+                            <span id="th-running-tag" class="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                                线程 A1 运行中
+                            </span>
+                        </div>
+                        <div class="space-y-1 mono text-[10px]">
+                            <div class="px-1.5 py-1 rounded border border-amber-200 bg-amber-50/70 flex justify-between">
+                                <span class="text-slate-600">PC / 栈SP:</span>
+                                <span id="th-pc-val" class="font-bold text-amber-700">线程A1上下文</span>
+                            </div>
+                            <div id="th-pdbr-row" class="px-1.5 py-1 rounded border-2 border-emerald-500 bg-emerald-50 flex justify-between items-center">
+                                <span class="font-bold text-emerald-900">PDBR:</span>
+                                <span class="font-bold text-emerald-700">0x1000 (锁定不变)</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 进程 A 内部空间：线程 A1 / A2 共用同一页目录 -->
+                    <section id="th-proc-box" class="card-base p-2">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[11px] font-bold text-slate-800">同属 进程A (微信)</span>
+                            <span class="mono text-[9.5px] font-bold text-emerald-600">始址 0x1000</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5 mb-1.5 text-center text-[10px] font-bold">
+                            <div id="th-t1-pill" class="py-1 rounded border border-emerald-500 bg-emerald-100 text-emerald-900">
+                                线程 A1 (界面)
+                            </div>
+                            <div id="th-t2-pill" class="py-1 rounded border border-slate-200 bg-slate-50 text-slate-500">
+                                线程 A2 (下载)
+                            </div>
+                        </div>
+                        <div id="th-shared-dir" class="p-1.5 rounded-lg border border-emerald-300 bg-emerald-50/60 text-center text-[10px] font-bold text-emerald-900">
+                            进程A 同一套页目录 & 页表 (0x1000)
+                        </div>
+                    </section>
+
+                </div>
+
+                <!-- 右侧 5 列：考场简答题标准理由框（并排对照） -->
+                <section id="th-reason-box" class="col-span-5 card-base p-2 bg-emerald-50/40 border-emerald-200 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-emerald-200/70 pb-1 mb-1.5">
+                            <span class="text-[10.5px] font-bold text-emerald-800">408得分理由</span>
+                            <span class="text-[9px] font-bold px-1 py-0.5 rounded bg-emerald-600 text-white">必背</span>
+                        </div>
+                        <p class="text-[11px] leading-relaxed text-slate-800">
+                            <span class="kw-emerald">不会变化</span>。因为同一进程内的所有线程<span class="kw-emerald">共享该进程的虚拟地址空间</span>，即<span class="kw-emerald">共用同一套页目录和页表</span>，因此无需修改 PDBR。
+                        </p>
+                    </div>
+                    <div class="mt-2 pt-1.5 border-t border-emerald-200/70 text-[9.5px] text-emerald-700 font-bold">
+                        口诀：同进程换线程 = 空间不变 = PDBR不变
+                    </div>
+                </section>
+
+            </div>
+
+        </div>
+
+        <!-- ==================== Tab 3：物理地址与背诵自测 ==================== -->
+        <div id="view-quiz" class="hidden flex-col gap-2">
+            
+            <!-- 顶部背诵自测开关栏 -->
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-bold text-slate-800">考场简答题三问模板</span>
+                <button id="btn-cloze" onclick="toggleCloze()" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10.5px] font-bold shadow-sm active:scale-95 transition">
+                    遮盖关键词自测
+                </button>
+            </div>
+
+            <!-- 问答 1：PDBR 存物理地址还是虚拟地址 -->
+            <section id="qz-card-0" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-blue-800">Q1: PDBR 存物理地址还是虚拟地址？为什么？</span>
+                </div>
+                <p class="text-[11px] leading-relaxed text-slate-800">
+                    答：保存的是<span class="cloze-item kw-blue" onclick="revealSingle(this)">物理地址</span>。因为 MMU 硬件必须直接根据 PDBR 访问主存中的页目录；若保存虚拟地址，则还需要查页表来翻译该地址本身，从而<span class="cloze-item kw-blue" onclick="revealSingle(this)">陷入死循环</span>。
+                </p>
+            </section>
+
+            <!-- 问答 2：进程切换时 PDBR 是否变化 -->
+            <section id="qz-card-1" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-rose-800">Q2: 进程切换时，PDBR 的内容是否变化？</span>
+                </div>
+                <p class="text-[11px] leading-relaxed text-slate-800">
+                    答：<span class="cloze-item kw-rose" onclick="revealSingle(this)">会变化</span>。不同进程拥有<span class="cloze-item kw-rose" onclick="revealSingle(this)">独立的虚拟地址空间</span>和各自的页目录，进程切换时操作系统必须将新进程页目录的<span class="cloze-item kw-rose" onclick="revealSingle(this)">物理始址装入</span> PDBR。
+                </p>
+            </section>
+
+            <!-- 问答 3：同一进程的线程切换时 PDBR 是否变化 -->
+            <section id="qz-card-2" class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-emerald-800">Q3: 同一进程的线程切换时，PDBR 是否变化？</span>
+                </div>
+                <p class="text-[11px] leading-relaxed text-slate-800">
+                    答：<span class="cloze-item kw-emerald" onclick="revealSingle(this)">不会变化</span>。同一进程内的线程<span class="cloze-item kw-emerald" onclick="revealSingle(this)">共享该进程的虚拟地址空间</span>，共用同一套页目录和页表，无需修改 PDBR。
+                </p>
+            </section>
+
+        </div>
+
+    </main>
+
+    <!-- 底部固定操作栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3.5 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-rose-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简步骤解说文字 (严格 <= 22字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    初始：CPU运行进程A，PDBR指向A的页目录0x1000
+                </p>
+            </div>
+
+            <!-- 控制按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button id="btn-reset" onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const MODES = {
+            proc: {
+                steps: [
+                    { caption: "初始：CPU运行进程A，PDBR指向A的页目录0x1000", badge: "进程A运行", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "发生进程切换：挂起进程A，调度进程B上CPU", badge: "触发进程切换", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "PDBR改写为0x3000！指向进程B独立页目录", badge: "PDBR已改变", dot: "bg-rose-600", btn: "bg-rose-600" }
+                ]
+            },
+            thrd: {
+                steps: [
+                    { caption: "初始：进程A的线程A1运行，PDBR锁定0x1000", badge: "线程A1运行", dot: "bg-emerald-600", btn: "bg-emerald-600" },
+                    { caption: "发生线程切换：切换到同进程的线程A2，PC改变", badge: "触发线程切换", dot: "bg-amber-600", btn: "bg-emerald-600" },
+                    { caption: "共享同一地址空间与页目录，PDBR保持0x1000不变", badge: "PDBR锁定不变", dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            },
+            quiz: {
+                steps: [
+                    { caption: "Q1核心：PDBR存物理地址，避免MMU查表死循环", badge: "物理地址", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "Q2核心：进程切换必变，因虚拟地址空间独立", badge: "进程切换变", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "Q3核心：线程切换不变，因同进程共享地址空间", badge: "线程切换不变", dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            }
+        };
+
+        let currentMode = 'proc';
+        let currentStep = 0;
+        let isClozeOn = false;
+
+        // 获取元素锚点相对容器坐标
+        function getAnchor(elId, anchor = 'center') {
+            const container = document.getElementById('canvas-container').getBoundingClientRect();
+            const el = document.getElementById(elId);
+            if (!el || el.offsetParent === null) return { x: 0, y: 0 };
+            const rect = el.getBoundingClientRect();
+            const x = rect.left - container.left;
+            const y = rect.top - container.top;
+            const w = rect.width;
+            const h = rect.height;
+
+            if (anchor === 'top') return { x: x + w / 2, y: y };
+            if (anchor === 'bottom') return { x: x + w / 2, y: y + h };
+            if (anchor === 'left') return { x: x, y: y + h / 2 };
+            if (anchor === 'right') return { x: x + w, y: y + h / 2 };
+            return { x: x + w / 2, y: y + h / 2 };
+        }
+
+        function addSvgPath(d, color) {
+            const layer = document.getElementById('svg-paths-layer');
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const colorMap = {
+                blue: '#2563EB',
+                rose: '#E11D48',
+                emerald: '#059669'
+            };
+            path.setAttribute('d', d);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', colorMap[color] || '#2563EB');
+            path.setAttribute('stroke-width', '2.5');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('marker-end', `url(#arrow-${color})`);
+            path.classList.add('animate-flow');
+            layer.appendChild(path);
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                proc: { id: 'tab-proc', activeText: 'text-rose-600' },
+                thrd: { id: 'tab-thrd', activeText: 'text-emerald-600' },
+                quiz: { id: 'tab-quiz', activeText: 'text-blue-600' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                const view = document.getElementById(`view-${k}`);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].activeText} shadow-sm truncate px-1`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            renderStep();
+        }
+
+        function renderStep() {
+            document.getElementById('svg-paths-layer').innerHTML = '';
+
+            const cfg = MODES[currentMode];
+            const maxStep = cfg.steps.length - 1;
+            const st = cfg.steps[currentStep];
+
+            document.getElementById('top-badge').textContent = st.badge;
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = st.caption;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${st.dot}`;
+
+            const progBar = document.getElementById('progress-bar');
+            progBar.style.width = `${(currentStep / maxStep) * 100}%`;
+            progBar.className = `h-full transition-all duration-300 ${st.btn}`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${st.btn}`;
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            if (currentMode === 'proc') renderProc();
+            else if (currentMode === 'thrd') renderThrd();
+            else renderQuiz();
+        }
+
+        // ==================== Tab 1：进程切换（会变）渲染 ====================
+        function renderProc() {
+            const cpuCard = document.getElementById('pr-cpu-card');
+            const dirA = document.getElementById('pr-dir-a');
+            const dirB = document.getElementById('pr-dir-b');
+            const reasonBox = document.getElementById('pr-reason-box');
+            const runTag = document.getElementById('pr-running-tag');
+            const pdbrVal = document.getElementById('pr-pdbr-val');
+
+            [cpuCard, dirA, dirB, reasonBox].forEach(el => {
+                el.classList.remove('hl-blue', 'hl-rose');
+            });
+
+            if (currentStep === 0) {
+                cpuCard.classList.add('hl-blue');
+                dirA.classList.add('hl-blue');
+                runTag.textContent = "运行: 进程A";
+                runTag.className = "text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700";
+                pdbrVal.textContent = "0x1000";
+                pdbrVal.className = "text-xs font-bold text-blue-700";
+
+                const p1 = getAnchor('pr-cpu-card', 'bottom');
+                const p2 = getAnchor('pr-dir-a', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'blue');
+            } else if (currentStep === 1) {
+                cpuCard.classList.add('hl-rose');
+                runTag.textContent = "切换: A → B";
+                runTag.className = "text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700";
+                pdbrVal.textContent = "0x1000 → 0x3000";
+                pdbrVal.className = "text-[11px] font-bold text-rose-600";
+            } else if (currentStep === 2) {
+                cpuCard.classList.add('hl-rose');
+                dirB.classList.add('hl-rose');
+                reasonBox.classList.add('hl-rose');
+                runTag.textContent = "运行: 进程B";
+                runTag.className = "text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white";
+                pdbrVal.textContent = "0x3000 (已变!)";
+                pdbrVal.className = "text-xs font-bold text-rose-600";
+
+                const p1 = getAnchor('pr-cpu-card', 'left');
+                const p2 = getAnchor('pr-dir-b', 'left');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x - 14} ${p1.y + 45}, ${p2.x - 14} ${p2.y - 45}, ${p2.x} ${p2.y}`, 'rose');
+            }
+        }
+
+        // ==================== Tab 2：线程切换（不变）渲染 ====================
+        function renderThrd() {
+            const cpuCard = document.getElementById('th-cpu-card');
+            const sharedDir = document.getElementById('th-shared-dir');
+            const reasonBox = document.getElementById('th-reason-box');
+            const runTag = document.getElementById('th-running-tag');
+            const pcVal = document.getElementById('th-pc-val');
+            const t1Pill = document.getElementById('th-t1-pill');
+            const t2Pill = document.getElementById('th-t2-pill');
+
+            [cpuCard, sharedDir, reasonBox].forEach(el => {
+                el.classList.remove('hl-emerald', 'hl-amber');
+            });
+
+            if (currentStep === 0) {
+                cpuCard.classList.add('hl-emerald');
+                sharedDir.classList.add('hl-emerald');
+                runTag.textContent = "线程 A1 运行中";
+                runTag.className = "text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700";
+                pcVal.textContent = "线程A1上下文";
+                t1Pill.className = "py-1 rounded border border-emerald-500 bg-emerald-100 text-emerald-900";
+                t2Pill.className = "py-1 rounded border border-slate-200 bg-slate-50 text-slate-500";
+            } else if (currentStep === 1) {
+                cpuCard.classList.add('hl-amber');
+                runTag.textContent = "切换: A1 → A2";
+                runTag.className = "text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800";
+                pcVal.textContent = "已换线程A2上下文";
+                t1Pill.className = "py-1 rounded border border-slate-200 bg-slate-50 text-slate-500";
+                t2Pill.className = "py-1 rounded border border-amber-500 bg-amber-100 text-amber-900";
+            } else if (currentStep === 2) {
+                cpuCard.classList.add('hl-emerald');
+                sharedDir.classList.add('hl-emerald');
+                reasonBox.classList.add('hl-emerald');
+                runTag.textContent = "线程 A2 运行中";
+                runTag.className = "text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white";
+                pcVal.textContent = "线程A2上下文";
+                t1Pill.className = "py-1 rounded border border-slate-200 bg-slate-50 text-slate-500";
+                t2Pill.className = "py-1 rounded border border-emerald-500 bg-emerald-100 text-emerald-900";
+            }
+
+            const p1 = getAnchor('th-cpu-card', 'bottom');
+            const p2 = getAnchor('th-proc-box', 'top');
+            addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'emerald');
+        }
+
+        // ==================== Tab 3：物理地址与自测渲染 ====================
+        function renderQuiz() {
+            ['qz-card-0', 'qz-card-1', 'qz-card-2'].forEach(id => {
+                document.getElementById(id).classList.remove('hl-blue', 'hl-rose', 'hl-emerald');
+            });
+
+            if (currentStep === 0) document.getElementById('qz-card-0').classList.add('hl-blue');
+            else if (currentStep === 1) document.getElementById('qz-card-1').classList.add('hl-rose');
+            else if (currentStep === 2) document.getElementById('qz-card-2').classList.add('hl-emerald');
+        }
+
+        function toggleCloze() {
+            isClozeOn = !isClozeOn;
+            const btn = document.getElementById('btn-cloze');
+            const items = document.querySelectorAll('.cloze-item');
+
+            if (isClozeOn) {
+                btn.textContent = "显示全部关键词";
+                btn.className = "px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[10.5px] font-bold shadow-sm active:scale-95 transition";
+                items.forEach(el => el.classList.add('cloze-masked'));
+            } else {
+                btn.textContent = "遮盖关键词自测";
+                btn.className = "px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10.5px] font-bold shadow-sm active:scale-95 transition";
+                items.forEach(el => el.classList.remove('cloze-masked'));
+            }
+        }
+
+        function revealSingle(el) {
+            if (el.classList.contains('cloze-masked')) {
+                el.classList.remove('cloze-masked');
+            }
+        }
+
+        function nextStep() {
+            const maxStep = MODES[currentMode].steps.length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                renderStep();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+            }
+        }
+
+        function resetDemo() {
+            currentStep = 0;
+            renderStep();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => renderStep());
+        window.addEventListener('resize', () => renderStep());
+    </script>
+</body>
+</html>

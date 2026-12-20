@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OS I/O设备管理数据结构与工作流程</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比卡片 */
+        .node-card {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 当前步骤高亮 - 科技蓝 */
+        .node-card.state-active {
+            background-color: #f8fbff;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), 0 4px 12px rgba(37, 99, 235, 0.08);
+        }
+
+        /* 已通过并分配 - 翡翠绿 */
+        .node-card.state-passed {
+            background-color: #f6fef9;
+            border-color: #10b981;
+        }
+
+        /* 阻塞卡住 - 警示红脉冲 */
+        .node-card.state-blocked {
+            background-color: #fff8f8;
+            border-color: #ef4444;
+            animation: pulse-red 1.6s infinite;
+        }
+
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.24); }
+            50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.08); }
+        }
+
+        /* 向下指针传输光点动画 */
+        @keyframes pointer-flow {
+            0% { transform: translateY(-2px); opacity: 0.4; }
+            50% { transform: translateY(2px); opacity: 1; }
+            100% { transform: translateY(-2px); opacity: 0.4; }
+        }
+        .pointer-pulse {
+            animation: pointer-flow 1.2s infinite ease-in-out;
+        }
+
+        /* 队列芯片入场动画 */
+        @keyframes pop-in {
+            0% { opacity: 0; transform: scale(0.85); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .queue-chip {
+            animation: pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 连接线 */
+        .arrow-stem {
+            width: 2px;
+            height: 6px;
+            background-color: #cbd5e1;
+            transition: background-color 0.25s ease;
+        }
+        .arrow-stem.active { background-color: #2563eb; }
+        .arrow-stem.passed { background-color: #10b981; }
+        .arrow-stem.blocked { background-color: #ef4444; }
+        .arrow-disabled { opacity: 0.28; }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏居中容器 (最大宽度 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3.5">
+
+        <!-- 1. 顶部栏：标题 + 字母由来速记按钮 + 故障模拟开关 -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <h1 class="text-[15px] font-black text-slate-900 tracking-tight">I/O 设备管理工作流</h1>
+                    <button onclick="toggleOriginDrawer()" id="btn-origin" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 active:scale-95 transition-all flex items-center gap-1">
+                        <span>📖 字母由来速记</span>
+                    </button>
+                </div>
+                <span id="step-pill" class="font-mono-code text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    步骤 0/6
+                </span>
+            </div>
+
+            <!-- 可折叠：英文全称与命名规律速记抽屉 -->
+            <div id="origin-drawer" class="hidden mb-2 bg-slate-50 border border-slate-200 rounded-2xl p-2.5 text-[11.5px] leading-relaxed shadow-sm">
+                <div class="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-200/80">
+                    <span class="font-black text-slate-800">💡 命名规律：除第一个外，全以 <code class="text-blue-600 font-mono-code font-bold">T (Table 表)</code> 结尾</span>
+                    <button onclick="toggleOriginDrawer()" class="text-slate-400 hover:text-slate-700 font-bold px-1">✕</button>
+                </div>
+                <ul class="space-y-1 text-slate-700">
+                    <li><strong class="font-mono-code text-slate-900">PCB</strong> = <span class="font-mono-code text-blue-700">P</span>rocess <span class="font-mono-code text-blue-700">C</span>ontrol <span class="font-mono-code text-blue-700">B</span>lock（进程控制块）</li>
+                    <li><strong class="font-mono-code text-slate-900">SDT</strong> = <span class="font-mono-code text-blue-700">S</span>ystem <span class="font-mono-code text-blue-700">D</span>evice <span class="font-mono-code text-blue-700">T</span>able（系统设备表）</li>
+                    <li><strong class="font-mono-code text-slate-900">DCT</strong> = <span class="font-mono-code text-blue-700">D</span>evice <span class="font-mono-code text-blue-700">C</span>ontrol <span class="font-mono-code text-blue-700">T</span>able（设备控制表）</li>
+                    <li><strong class="font-mono-code text-slate-900">COCT</strong> = <span class="font-mono-code text-rose-600">CO</span>ntroller <span class="font-mono-code text-blue-700">C</span>ontrol <span class="font-mono-code text-blue-700">T</span>able（取前两字母防重名）</li>
+                    <li><strong class="font-mono-code text-slate-900">CHCT</strong> = <span class="font-mono-code text-rose-600">CH</span>annel <span class="font-mono-code text-blue-700">C</span>ontrol <span class="font-mono-code text-blue-700">T</span>able（取前两字母防重名）</li>
+                </ul>
+            </div>
+
+            <!-- 独立忙/闲故障模拟开关 (随时点击即时生效) -->
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 text-[11px] font-bold">
+                <button id="toggle-DCT" onclick="toggleBusy('DCT')" class="py-1.5 px-1 rounded-lg bg-white text-slate-600 border border-slate-200/60 shadow-xs transition-all flex items-center justify-center gap-1">
+                    <span id="dot-DCT" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>设 DCT 为忙</span>
+                </button>
+                <button id="toggle-COCT" onclick="toggleBusy('COCT')" class="py-1.5 px-1 rounded-lg bg-white text-slate-600 border border-slate-200/60 shadow-xs transition-all flex items-center justify-center gap-1">
+                    <span id="dot-COCT" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>设 COCT 为忙</span>
+                </button>
+                <button id="toggle-CHCT" onclick="toggleBusy('CHCT')" class="py-1.5 px-1 rounded-lg bg-white text-slate-600 border border-slate-200/60 shadow-xs transition-all flex items-center justify-center gap-1">
+                    <span id="dot-CHCT" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>设 CHCT 为忙</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. 五层数据结构拓扑与内部表项实时模拟 -->
+        <main class="my-auto py-1.5 flex flex-col">
+
+            <!-- Node 1: PCB -->
+            <div id="node-1" class="node-card rounded-2xl px-3 py-2">
+                <div class="flex items-start justify-between gap-1">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-mono-code font-black text-[13.5px] text-slate-900">PCB</span>
+                            <span class="text-[12px] font-bold text-slate-700">进程控制块</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200/80">顾客</span>
+                        </div>
+                        <div class="font-mono-code text-[10px] text-slate-400 leading-tight">Process Control Block</div>
+                    </div>
+                    <span id="badge-1" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        就绪/运行
+                    </span>
+                </div>
+                <!-- 内部字段模拟条 -->
+                <div id="fields-1" class="mt-1.5 bg-slate-50 border border-slate-200/70 rounded-xl px-2.5 py-1 font-mono-code text-[11px] text-slate-600 flex items-center justify-between">
+                    <span>进程: <strong>P1</strong></span>
+                    <span id="pcb-req" class="text-slate-500">待发起 I/O 请求</span>
+                </div>
+            </div>
+
+            <!-- Arrow 1->2 -->
+            <div id="arrow-2" class="flex flex-col items-center my-0.5">
+                <div class="arrow-stem" id="stem-2a"></div>
+                <span id="tag-2" class="px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200">↓ 递交设备名 "打印机1"</span>
+                <div class="arrow-stem" id="stem-2b"></div>
+            </div>
+
+            <!-- Node 2: SDT -->
+            <div id="node-2" class="node-card rounded-2xl px-3 py-2">
+                <div class="flex items-start justify-between gap-1">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-mono-code font-black text-[13.5px] text-slate-900">SDT</span>
+                            <span class="text-[12px] font-bold text-slate-700">系统设备表</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200/80">总前台</span>
+                        </div>
+                        <div class="font-mono-code text-[10px] text-slate-400 leading-tight">System Device Table (全系统唯一)</div>
+                    </div>
+                    <span id="badge-2" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                        已登记
+                    </span>
+                </div>
+                <div class="mt-1.5 bg-slate-50 border border-slate-200/70 rounded-xl px-2.5 py-1 font-mono-code text-[11px] text-slate-600 flex items-center justify-between">
+                    <span>设备名: <strong>打印机1</strong></span>
+                    <span id="sdt-ptr" class="text-slate-500 font-semibold">指针: → DCT_1</span>
+                </div>
+            </div>
+
+            <!-- Arrow 2->3 -->
+            <div id="arrow-3" class="flex flex-col items-center my-0.5">
+                <div class="arrow-stem" id="stem-3a"></div>
+                <span id="tag-3" class="px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200">↓ 1 : 多 (顺指针找 DCT_1)</span>
+                <div class="arrow-stem" id="stem-3b"></div>
+            </div>
+
+            <!-- Node 3: DCT -->
+            <div id="node-3" class="node-card rounded-2xl px-3 py-2">
+                <div class="flex items-start justify-between gap-1">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-mono-code font-black text-[13.5px] text-slate-900">DCT</span>
+                            <span class="text-[12px] font-bold text-slate-700">设备控制表</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200/80">设备主管</span>
+                        </div>
+                        <div class="font-mono-code text-[10px] text-slate-400 leading-tight">Device Control Table (一设备一表)</div>
+                    </div>
+                    <span id="badge-3" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        闲
+                    </span>
+                </div>
+                <div class="mt-1.5 bg-slate-50 border border-slate-200/70 rounded-xl px-2.5 py-1 font-mono-code text-[11px] text-slate-600 flex items-center justify-between gap-1">
+                    <span id="occ-3">占用: 无</span>
+                    <span id="ptr-3" class="text-slate-500">下级: → COCT_1</span>
+                    <div class="flex items-center gap-1">
+                        <span>队列:</span>
+                        <span id="queue-3" class="text-slate-400">空</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Arrow 3->4 -->
+            <div id="arrow-4" class="flex flex-col items-center my-0.5">
+                <div class="arrow-stem" id="stem-4a"></div>
+                <span id="tag-4" class="px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200">↓ 多 : 1 (顺指针找 COCT_1)</span>
+                <div class="arrow-stem" id="stem-4b"></div>
+            </div>
+
+            <!-- Node 4: COCT -->
+            <div id="node-4" class="node-card rounded-2xl px-3 py-2">
+                <div class="flex items-start justify-between gap-1">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-mono-code font-black text-[13.5px] text-slate-900">COCT</span>
+                            <span class="text-[12px] font-bold text-slate-700">控制器控制表</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80">硬件组长</span>
+                        </div>
+                        <div class="font-mono-code text-[10px] text-slate-400 leading-tight">Controller Control Table</div>
+                    </div>
+                    <span id="badge-4" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        闲
+                    </span>
+                </div>
+                <div class="mt-1.5 bg-slate-50 border border-slate-200/70 rounded-xl px-2.5 py-1 font-mono-code text-[11px] text-slate-600 flex items-center justify-between gap-1">
+                    <span id="occ-4">占用: 无</span>
+                    <span id="ptr-4" class="text-slate-500">下级: → CHCT_1</span>
+                    <div class="flex items-center gap-1">
+                        <span>队列:</span>
+                        <span id="queue-4" class="text-slate-400">空</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Arrow 4->5 -->
+            <div id="arrow-5" class="flex flex-col items-center my-0.5">
+                <div class="arrow-stem" id="stem-5a"></div>
+                <span id="tag-5" class="px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200">↓ 多 : 1 (顺指针找 CHCT_1)</span>
+                <div class="arrow-stem" id="stem-5b"></div>
+            </div>
+
+            <!-- Node 5: CHCT -->
+            <div id="node-5" class="node-card rounded-2xl px-3 py-2">
+                <div class="flex items-start justify-between gap-1">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-mono-code font-black text-[13.5px] text-slate-900">CHCT</span>
+                            <span class="text-[12px] font-bold text-slate-700">通道控制表</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/80">区域经理</span>
+                        </div>
+                        <div class="font-mono-code text-[10px] text-slate-400 leading-tight">Channel Control Table</div>
+                    </div>
+                    <span id="badge-5" class="shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        闲
+                    </span>
+                </div>
+                <div class="mt-1.5 bg-slate-50 border border-slate-200/70 rounded-xl px-2.5 py-1 font-mono-code text-[11px] text-slate-600 flex items-center justify-between gap-1">
+                    <span id="occ-5">占用: 无</span>
+                    <span id="ptr-5" class="text-slate-500">硬件终点</span>
+                    <div class="flex items-center gap-1">
+                        <span>队列:</span>
+                        <span id="queue-5" class="text-slate-400">空</span>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- 3. 底部：具体工作过程解说框 + 步进控制按钮 -->
+        <footer class="shrink-0 pt-1">
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2.5 mb-2.5 transition-colors">
+                <div class="flex items-center justify-between mb-1">
+                    <span id="explain-title" class="text-[12px] font-black text-blue-600">准备阶段：初始就绪</span>
+                    <span id="explain-tag" class="font-mono-code text-[10px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">INIT</span>
+                </div>
+                <p id="explain-desc" class="text-[12px] text-slate-700 leading-snug">
+                    进程 <strong>P1</strong> 准备打印文件，此时设备、控制器、通道表项已初始化。点击 <strong>“下一步”</strong> 查看具体分配步骤。
+                </p>
+            </div>
+
+            <!-- 导航按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button onclick="resetSim()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (1/6)
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 状态机说明：
+         * step 0: 初始状态
+         * step 1: PCB 发起 I/O 请求 request("打印机1") -> 高亮 Node 1 (PCB)
+         * step 2: 查 SDT 总前台，获取 DCT_1 指针 -> 高亮 Node 2 (SDT)
+         * step 3: 查 DCT 设备主管 -> 高亮 Node 3 (DCT)
+         * step 4: 查 COCT 硬件组长 -> 高亮 Node 4 (COCT)
+         * step 5: 查 CHCT 区域经理 -> 高亮 Node 5 (CHCT)
+         * step 6: 全线贯通，启动通道程序传输 -> 全绿贯通
+         */
+        const state = {
+            step: 0,
+            busy: {
+                DCT: false,
+                COCT: false,
+                CHCT: false
+            },
+            originOpen: false
+        };
+
+        // 切换字母由来速记抽屉
+        function toggleOriginDrawer() {
+            state.originOpen = !state.originOpen;
+            const drawer = document.getElementById('origin-drawer');
+            const btn = document.getElementById('btn-origin');
+            if (state.originOpen) {
+                drawer.classList.remove('hidden');
+                btn.classList.add('bg-blue-600', 'text-white');
+                btn.classList.remove('bg-blue-50', 'text-blue-600');
+            } else {
+                drawer.classList.add('hidden');
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('bg-blue-50', 'text-blue-600');
+            }
+        }
+
+        // 随时切换某一张表为“忙”（由其他进程 P0 占用）
+        function toggleBusy(key) {
+            state.busy[key] = !state.busy[key];
+            // 如果当前已经走过了被设为忙的节点，自动回退到该检查节点以便清晰观察阻塞效果
+            const nodeStepMap = { DCT: 3, COCT: 4, CHCT: 5 };
+            if (state.busy[key] && state.step > nodeStepMap[key]) {
+                state.step = nodeStepMap[key];
+            }
+            render();
+        }
+
+        function resetSim() {
+            state.step = 0;
+            render();
+        }
+
+        // 计算当前步骤是否被阻塞，以及阻塞在哪一步 (3=DCT, 4=COCT, 5=CHCT)
+        function getBlockedStep() {
+            if (state.step >= 3 && state.busy.DCT) return 3;
+            if (state.step >= 4 && state.busy.COCT) return 4;
+            if (state.step >= 5 && state.busy.CHCT) return 5;
+            return null;
+        }
+
+        function prevStep() {
+            if (state.step <= 0) return;
+            state.step -= 1;
+            render();
+        }
+
+        function nextStep() {
+            if (state.step >= 6 || getBlockedStep() !== null) return;
+            state.step += 1;
+            render();
+        }
+
+        function render() {
+            const blockedAt = getBlockedStep();
+
+            // 1. 更新顶部忙/闲开关按钮样式
+            ['DCT', 'COCT', 'CHCT'].forEach(key => {
+                const btn = document.getElementById(`toggle-${key}`);
+                const dot = document.getElementById(`dot-${key}`);
+                if (state.busy[key]) {
+                    btn.className = 'py-1.5 px-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-300 shadow-xs transition-all flex items-center justify-center gap-1';
+                    dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping';
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-lg bg-white text-slate-600 border border-slate-200/60 shadow-xs transition-all flex items-center justify-center gap-1';
+                    dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                }
+            });
+
+            // 2. 更新步骤指示与底部按钮
+            document.getElementById('step-pill').textContent = `步骤 ${state.step}/6`;
+
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = state.step === 0;
+            btnPrev.className = state.step === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (blockedAt !== null) {
+                btnNext.disabled = true;
+                btnNext.textContent = '流程中止 (已阻塞排队)';
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs border border-rose-200 cursor-not-allowed';
+            } else if (state.step === 6) {
+                btnNext.disabled = true;
+                btnNext.textContent = '全线贯通 · 传输中 ✓';
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = `下一步 (${state.step + 1}/6)`;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+
+            // 3. 更新 5 个节点卡片外框样式 (node-1 .. node-5)
+            for (let i = 1; i <= 5; i++) {
+                const card = document.getElementById(`node-${i}`);
+                card.classList.remove('state-active', 'state-passed', 'state-blocked');
+
+                if (state.step === 6) {
+                    card.classList.add('state-passed');
+                } else if (blockedAt === i) {
+                    card.classList.add('state-blocked');
+                } else if (state.step === i) {
+                    card.classList.add('state-active');
+                } else if (state.step > i && (blockedAt === null || i < blockedAt)) {
+                    card.classList.add('state-passed');
+                }
+            }
+
+            // 4. 更新向下指针连接线 (arrow-2 .. arrow-5)
+            for (let a = 2; a <= 5; a++) {
+                const wrap = document.getElementById(`arrow-${a}`);
+                const stemA = document.getElementById(`stem-${a}a`);
+                const stemB = document.getElementById(`stem-${a}b`);
+                const tag = document.getElementById(`tag-${a}`);
+
+                wrap.classList.remove('arrow-disabled');
+                stemA.className = 'arrow-stem';
+                stemB.className = 'arrow-stem';
+                tag.className = 'px-2 py-0.2 rounded-full text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200';
+
+                if (blockedAt !== null && a > blockedAt) {
+                    wrap.classList.add('arrow-disabled');
+                } else if (blockedAt === a) {
+                    stemA.classList.add('blocked');
+                    stemB.classList.add('blocked');
+                    tag.className = 'px-2 py-0.2 rounded-full text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200';
+                } else if (state.step === a) {
+                    stemA.classList.add('active');
+                    stemB.classList.add('active');
+                    tag.className = 'px-2 py-0.2 rounded-full text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-200 pointer-pulse';
+                } else if (state.step > a) {
+                    stemA.classList.add('passed');
+                    stemB.classList.add('passed');
+                    tag.className = 'px-2 py-0.2 rounded-full text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200';
+                }
+            }
+
+            // 5. 更新 Node 1 (PCB) 内部字段
+            const badge1 = document.getElementById('badge-1');
+            const pcbReq = document.getElementById('pcb-req');
+            if (blockedAt !== null) {
+                const tableNames = { 3: 'DCT_1', 4: 'COCT_1', 5: 'CHCT_1' };
+                badge1.textContent = '阻塞态';
+                badge1.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-600 text-white';
+                pcbReq.innerHTML = `<span class="text-rose-600 font-bold">已挂入 ${tableNames[blockedAt]} 队列</span>`;
+            } else if (state.step === 6) {
+                badge1.textContent = 'I/O 传输中';
+                badge1.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-600 text-white';
+                pcbReq.innerHTML = `<span class="text-emerald-700 font-bold">正在打印输出...</span>`;
+            } else if (state.step >= 1) {
+                badge1.textContent = '请求中';
+                badge1.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-600 text-white';
+                pcbReq.innerHTML = `<span class="text-blue-700 font-bold">request("打印机1")</span>`;
+            } else {
+                badge1.textContent = '就绪/运行';
+                badge1.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                pcbReq.innerHTML = `<span class="text-slate-500">待发起 I/O 请求</span>`;
+            }
+
+            // 6. 更新 Node 2 (SDT) 内部字段
+            const badge2 = document.getElementById('badge-2');
+            const sdtPtr = document.getElementById('sdt-ptr');
+            if (state.step >= 2) {
+                badge2.textContent = '命中表目';
+                badge2.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200';
+                sdtPtr.innerHTML = `<span class="text-blue-700 font-bold">指针: → DCT_1 ✓</span>`;
+            } else {
+                badge2.textContent = '已登记';
+                badge2.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200';
+                sdtPtr.innerHTML = `<span class="text-slate-500">指针: → DCT_1</span>`;
+            }
+
+            // 7. 更新三张控制表 (3=DCT, 4=COCT, 5=CHCT)
+            renderControlTable(3, 'DCT', 'COCT_1');
+            renderControlTable(4, 'COCT', 'CHCT_1');
+            renderControlTable(5, 'CHCT', null);
+
+            // 8. 更新底部具体工作过程解说框
+            renderExplanation(blockedAt);
+        }
+
+        function renderControlTable(nodeIdx, key, nextPtrName) {
+            const badge = document.getElementById(`badge-${nodeIdx}`);
+            const occ = document.getElementById(`occ-${nodeIdx}`);
+            const ptr = document.getElementById(`ptr-${nodeIdx}`);
+            const queue = document.getElementById(`queue-${nodeIdx}`);
+
+            const isPresetBusy = state.busy[key];
+            const blockedAt = getBlockedStep();
+            const isBlockedHere = (blockedAt === nodeIdx);
+            const isAllocatedToP1 = (state.step >= nodeIdx && !isPresetBusy && (blockedAt === null || nodeIdx < blockedAt));
+
+            if (isBlockedHere) {
+                badge.textContent = '忙 (阻塞在此)';
+                badge.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-600 text-white';
+                occ.innerHTML = `占用: <strong class="text-rose-600">P0</strong>`;
+                if (nextPtrName) ptr.innerHTML = `<span class="text-slate-400">下级: → ${nextPtrName}</span>`;
+                queue.innerHTML = `<span class="queue-chip inline-block px-1.5 py-0.2 rounded bg-rose-600 text-white font-bold text-[10px]">P1(PCB)</span>`;
+            } else if (isPresetBusy) {
+                badge.textContent = '忙';
+                badge.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-50 text-rose-600 border border-rose-200';
+                occ.innerHTML = `占用: <strong class="text-rose-600">P0</strong>`;
+                if (nextPtrName) ptr.innerHTML = `<span class="text-slate-400">下级: → ${nextPtrName}</span>`;
+                queue.innerHTML = `<span class="text-slate-400">空</span>`;
+            } else if (isAllocatedToP1) {
+                badge.textContent = '忙 (已分给P1)';
+                badge.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                occ.innerHTML = `占用: <strong class="text-emerald-700">P1</strong>`;
+                if (nextPtrName) {
+                    const highlightPtr = (state.step === nodeIdx);
+                    ptr.innerHTML = highlightPtr
+                        ? `<span class="text-blue-700 font-bold">下级: → ${nextPtrName} ✓</span>`
+                        : `<span class="text-emerald-700">下级: → ${nextPtrName}</span>`;
+                }
+                queue.innerHTML = `<span class="text-slate-400">空</span>`;
+            } else {
+                badge.textContent = '闲';
+                badge.className = 'shrink-0 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                occ.innerHTML = `占用: 无`;
+                if (nextPtrName) ptr.innerHTML = `<span class="text-slate-500">下级: → ${nextPtrName}</span>`;
+                queue.innerHTML = `<span class="text-slate-400">空</span>`;
+            }
+        }
+
+        function renderExplanation(blockedAt) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            const tag = document.getElementById('explain-tag');
+            const desc = document.getElementById('explain-desc');
+
+            if (blockedAt !== null) {
+                box.className = 'bg-rose-50 border border-rose-200 rounded-2xl px-3 py-2.5 mb-2.5 transition-colors';
+                title.className = 'text-[12px] font-black text-rose-600';
+                tag.className = 'font-mono-code text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-600 text-white';
+
+                if (blockedAt === 3) {
+                    title.textContent = '第 3 步：查 DCT 设备主管 → 发现“忙”！';
+                    tag.textContent = 'BLOCKED @ DCT';
+                    desc.innerHTML = '系统顺指针检查 <strong>DCT_1</strong>，发现打印机正被 P0 占用。系统直接把 <strong>P1 的 PCB 挂入 DCT_1 等待队列</strong>，P1 转为阻塞态，不再往下找控制器。';
+                } else if (blockedAt === 4) {
+                    title.textContent = '第 4 步：查 COCT 硬件组长 → 发现“忙”！';
+                    tag.textContent = 'BLOCKED @ COCT';
+                    desc.innerHTML = '虽然打印机空闲（已锁给 P1），但共用的控制器 <strong>COCT_1</strong> 正忙。系统把 <strong>P1(PCB) 挂入 COCT_1 等待队列</strong>（已锁定的 DCT 不释放），P1 阻塞。';
+                } else if (blockedAt === 5) {
+                    title.textContent = '第 5 步：查 CHCT 区域经理 → 发现“忙”！';
+                    tag.textContent = 'BLOCKED @ CHCT';
+                    desc.innerHTML = '设备和控制器都已分配给 P1，但数据通道 <strong>CHCT_1</strong> 正忙。系统把 <strong>P1(PCB) 挂入 CHCT_1 等待队列</strong>，等待通道空闲后再唤醒传输。';
+                }
+                return;
+            }
+
+            const stepsInfo = [
+                {
+                    style: 'bg-slate-50 border-slate-200',
+                    tColor: 'text-slate-800',
+                    tag: 'STEP 0 · INIT',
+                    title: '初始状态：各级管理表已就绪',
+                    desc: '进程 <strong>P1</strong> 准备打印文件。顶部可随时点击按钮把某级设为“忙”，体验卡在哪一层就在哪一层排队。'
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 1 · PCB',
+                    title: '第 1 步：顾客 (PCB) 发起 I/O 申请',
+                    desc: '进程 <strong>P1</strong> 执行系统调用 <code class="font-mono-code font-bold text-blue-700">request("打印机1")</code>，将逻辑设备名和自己的 <strong>PCB 地址</strong>交给操作系统内核。'
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 2 · SDT',
+                    title: '第 2 步：查总前台 (SDT) 定位设备表',
+                    desc: '内核检索全系统唯一的 <strong>SDT</strong>，根据“打印机1”匹配到对应表目，取出指向设备控制表 <strong>DCT_1</strong> 的指针。'
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 3 · DCT',
+                    title: '第 3 步：查设备主管 (DCT_1) → 空闲可分配',
+                    desc: '顺指针找到 <strong>DCT_1</strong>，状态为“闲”！内核将其改为<strong>“忙(P1)”</strong>，并从表中读取所连控制器 <strong>COCT_1</strong> 的指针继续向下。'
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 4 · COCT',
+                    title: '第 4 步：查硬件组长 (COCT_1) → 空闲可分配',
+                    desc: '顺指针找到 <strong>COCT_1</strong>，状态为“闲”！内核将其改为<strong>“忙(P1)”</strong>，并读取上级通道 <strong>CHCT_1</strong> 的指针继续向下。'
+                },
+                {
+                    style: 'bg-blue-50/70 border-blue-200',
+                    tColor: 'text-blue-700',
+                    tag: 'STEP 5 · CHCT',
+                    title: '第 5 步：查区域经理 (CHCT_1) → 空闲可分配',
+                    desc: '顺指针找到 <strong>CHCT_1</strong>，状态为“闲”！内核将其改为<strong>“忙(P1)”</strong>。至此整条 I/O 链路全部锁定归 P1 使用。'
+                },
+                {
+                    style: 'bg-emerald-50 border-emerald-200',
+                    tColor: 'text-emerald-700',
+                    tag: 'STEP 6 · DONE',
+                    title: '第 6 步：全线贯通，启动硬件数据传输',
+                    desc: '设备、控制器、通道全部就位！<strong>CHCT</strong> 独立执行通道程序，指挥 <strong>COCT</strong> 驱动打印机完成打印，结束后依次释放三张表。'
+                }
+            ];
+
+            const cur = stepsInfo[state.step];
+            box.className = `${cur.style} border rounded-2xl px-3 py-2.5 mb-2.5 transition-colors`;
+            title.className = `text-[12px] font-black ${cur.tColor}`;
+            title.textContent = cur.title;
+            tag.className = 'font-mono-code text-[10px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-600 border border-slate-200';
+            tag.textContent = cur.tag;
+            desc.innerHTML = cur.desc;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

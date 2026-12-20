@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>皮特森算法 (Peterson's Algorithm) - 408 交互动画</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #F8FAFC;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --p0: #2563EB; --p0-bg: #EFF6FF;
+    --p1: #16A34A; --p1-bg: #F0FDF4;
+    --warn: #D97706; --warn-bg: #FEF3C7;
+    --accent: #0F172A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding: 12px 12px 86px 12px;
+    max-width: 540px;
+    margin: 0 auto;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .title { font-size: 16px; font-weight: 800; }
+  .subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .step-badge {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .tab-btn {
+    padding: 8px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+  }
+  .section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  /* Shared Variables */
+  .vars-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .var-card {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 6px;
+    text-align: center;
+    transition: all 0.25s;
+  }
+  .var-card.changed {
+    border-color: #D97706;
+    background: #FFFBEB;
+    transform: translateY(-1px);
+  }
+  .var-name { font-size: 11px; font-weight: 800; color: var(--muted); margin-bottom: 3px; }
+  .var-val { font-size: 14px; font-weight: 800; }
+  .var-desc { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* Critical Section Box */
+  .cs-box {
+    background: #fff;
+    border: 2px dashed #94A3B8;
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+    margin-bottom: 8px;
+    transition: all 0.25s;
+  }
+  .cs-box.occupied-p0 { border-style: solid; border-color: var(--p0); background: var(--p0-bg); }
+  .cs-box.occupied-p1 { border-style: solid; border-color: var(--p1); background: var(--p1-bg); }
+  .cs-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .cs-status { font-size: 14px; font-weight: 800; margin-top: 2px; }
+
+  /* Dual Code View */
+  .code-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .proc-col {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+  }
+  .proc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pid { font-size: 12px; font-weight: 800; padding: 1px 6px; border-radius: 5px; }
+  .p0-tag { color: var(--p0); background: var(--p0-bg); }
+  .p1-tag { color: var(--p1); background: var(--p1-bg); }
+  .p-state { font-size: 10px; font-weight: 700; color: var(--muted); }
+  .code-line {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    padding: 4px 5px;
+    border-radius: 5px;
+    margin-bottom: 3px;
+    color: #334155;
+    line-height: 1.3;
+    border-left: 2.5px solid transparent;
+  }
+  .code-line:last-child { margin-bottom: 0; }
+  .code-line.active-p0 {
+    background: var(--p0-bg);
+    color: var(--p0);
+    font-weight: 800;
+    border-left-color: var(--p0);
+  }
+  .code-line.active-p1 {
+    background: var(--p1-bg);
+    color: var(--p1);
+    font-weight: 800;
+    border-left-color: var(--p1);
+  }
+  .code-line.spin {
+    background: var(--warn-bg);
+    color: #B45309;
+    font-weight: 800;
+    border-left-color: #D97706;
+  }
+
+  /* Explain Box */
+  .explain-box {
+    background: #fff;
+    border-left: 3.5px solid var(--accent);
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  .explain-step { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 4px;
+    background: #FEF3C7;
+    color: #92400E;
+  }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(255,255,255,0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex;
+    justify-content: center;
+    z-index: 100;
+  }
+  .bar-inner {
+    width: 100%;
+    max-width: 540px;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr 0.8fr;
+    gap: 8px;
+  }
+  .nav-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .nav-btn:active { transform: scale(0.97); }
+  .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="title">皮特森算法 (Peterson's Algorithm)</div>
+    <div class="subtitle">纯软件双进程互斥 ｜ flag[] 表达意愿 + turn 谦让</div>
+  </div>
+  <div class="step-badge" id="stepBadge">1 / 8</div>
+</div>
+
+<!-- 场景切换 -->
+<div class="tabs">
+  <button class="tab-btn active" id="tab0" onclick="switchScene(0)">场景一：并发竞争与谦让</button>
+  <button class="tab-btn" id="tab1" onclick="switchScene(1)">场景二：单方申请直接进入</button>
+</div>
+
+<!-- 共享变量区 -->
+<div class="section">
+  <div class="section-title">
+    <span>共享内存变量状态</span>
+    <span>核心口诀：先举手、再谦让</span>
+  </div>
+  <div class="vars-grid">
+    <div class="var-card" id="cardF0">
+      <div class="var-name">flag[0]</div>
+      <div class="var-val" id="valF0" style="color:var(--p0);">false</div>
+      <div class="var-desc">P₀ 想进临界区?</div>
+    </div>
+    <div class="var-card" id="cardF1">
+      <div class="var-name">flag[1]</div>
+      <div class="var-val" id="valF1" style="color:var(--p1);">false</div>
+      <div class="var-desc">P₁ 想进临界区?</div>
+    </div>
+    <div class="var-card" id="cardTurn">
+      <div class="var-name">turn</div>
+      <div class="var-val" id="valTurn" style="color:#0F172A;">0</div>
+      <div class="var-desc" id="descTurn">当前轮到谁</div>
+    </div>
+  </div>
+</div>
+
+<!-- 临界区状态 -->
+<div class="section">
+  <div class="section-title">
+    <span>临界区 (Critical Section) 与代码执行跟踪</span>
+    <span>绝不死锁、绝不冲突</span>
+  </div>
+  <div class="cs-box" id="csBox">
+    <div class="cs-label">临界区状态（同一时刻最多 1 个进程）</div>
+    <div class="cs-status" id="csStatus">空闲（无进程访问）</div>
+  </div>
+
+  <div class="code-grid">
+    <!-- P0 -->
+    <div class="proc-col">
+      <div class="proc-head">
+        <span class="pid p0-tag">进程 P₀</span>
+        <span class="p-state" id="stateP0">就绪</span>
+      </div>
+      <div class="code-line" id="p0_0">1. flag[0] = true;</div>
+      <div class="code-line" id="p0_1">2. turn = 1;</div>
+      <div class="code-line" id="p0_2">3. while(flag[1] && turn==1);</div>
+      <div class="code-line" id="p0_3">4. 【访问临界区】</div>
+      <div class="code-line" id="p0_4">5. flag[0] = false;</div>
+    </div>
+    <!-- P1 -->
+    <div class="proc-col">
+      <div class="proc-head">
+        <span class="pid p1-tag">进程 P₁</span>
+        <span class="p-state" id="stateP1">就绪</span>
+      </div>
+      <div class="code-line" id="p1_0">1. flag[1] = true;</div>
+      <div class="code-line" id="p1_1">2. turn = 0;</div>
+      <div class="code-line" id="p1_2">3. while(flag[0] && turn==0);</div>
+      <div class="code-line" id="p1_3">4. 【访问临界区】</div>
+      <div class="code-line" id="p1_4">5. flag[1] = false;</div>
+    </div>
+  </div>
+</div>
+
+<!-- 原理解析 -->
+<div class="section" style="margin-bottom:0;">
+  <div class="explain-box">
+    <div class="explain-step" id="explainTitle"></div>
+    <div id="explainText"></div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="bar-inner">
+    <button class="nav-btn" id="prevBtn" onclick="prevStep()">◀ 上一步</button>
+    <button class="nav-btn btn-primary" id="playBtn" onclick="togglePlay()">▶ 自动播放</button>
+    <button class="nav-btn" id="nextBtn" onclick="nextStep()">下一步 ▶</button>
+    <button class="nav-btn" onclick="resetSteps()">重置</button>
+  </div>
+</div>
+
+<script>
+const scenes = [
+  // 场景0：并发竞争（最经典考验互斥与防死锁）
+  [
+    {
+      title: '步骤 1 ｜ 初始状态',
+      badge: '空闲状态',
+      text: 'P₀ 和 P₁ 都还没申请进入临界区：flag[0] = false，flag[1] = false，临界区空闲。',
+      f0: false, f1: false, turn: 0, turnDesc: '初始值', changed: [],
+      csClass: '', csText: '空闲（无进程访问）',
+      p0Line: -1, p0Spin: false, p0State: '未申请',
+      p1Line: -1, p1Spin: false, p1State: '未申请'
+    },
+    {
+      title: '步骤 2 ｜ P₀ 举手表达意愿',
+      badge: '表达意愿',
+      text: 'P₀ 想进临界区，先执行 flag[0] = true（相当于举手示意“我想用”），随后发生线程切换，轮到 P₁ 执行！',
+      f0: true, f1: false, turn: 0, turnDesc: '初始值', changed: ['f0'],
+      csClass: '', csText: '空闲（P₀刚举手）',
+      p0Line: 0, p0Spin: false, p0State: '已举手',
+      p1Line: -1, p1Spin: false, p1State: '未申请'
+    },
+    {
+      title: '步骤 3 ｜ P₁ 也同时举手表达意愿',
+      badge: '双双举手',
+      text: 'P₁ 此时也想进临界区，执行 flag[1] = true。现在双方都举手了！如果只有 flag 变量，两边都会死等对方，所以必须靠下一句 turn 谦让。',
+      f0: true, f1: true, turn: 0, turnDesc: '初始值', changed: ['f1'],
+      csClass: '', csText: '空闲（双方均已举手）',
+      p0Line: 0, p0Spin: false, p0State: '等待谦让',
+      p1Line: 0, p1Spin: false, p1State: '已举手'
+    },
+    {
+      title: '步骤 4 ｜ P₀ 抢先谦让：turn = 1',
+      badge: 'P₀谦让',
+      text: '切回 P₀，P₀ 执行 turn = 1（客气地说“你先请”）。此时 turn 被改成了 1。紧接着又切回 P₁！',
+      f0: true, f1: true, turn: 1, turnDesc: 'P₀让给P₁', changed: ['turn'],
+      csClass: '', csText: '空闲（turn = 1）',
+      p0Line: 1, p0Spin: false, p0State: '已谦让',
+      p1Line: 0, p1Spin: false, p1State: '准备谦让'
+    },
+    {
+      title: '步骤 5 ｜ P₁ 后手谦让：turn = 0（关键覆盖！）',
+      badge: '后谦让者覆盖',
+      text: 'P₁ 执行 turn = 0（客气地说“还是你先请”），把 turn 覆盖成了 0！核心奥妙就在这里：turn 只有一个变量，最后写 turn 的人（P₁）把进入机会让给了对方（P₀）！',
+      f0: true, f1: true, turn: 0, turnDesc: 'P₁覆盖为0→让给P₀', changed: ['turn'],
+      csClass: '', csText: '空闲（turn 被覆盖为 0）',
+      p0Line: 1, p0Spin: false, p0State: '准备检查',
+      p1Line: 1, p1Spin: false, p1State: '已谦让'
+    },
+    {
+      title: '步骤 6 ｜ P₁ 检查条件，原地忙等（自旋）',
+      badge: 'P₁忙等阻塞',
+      text: 'P₁ 执行 while(flag[0] && turn==0)：此时 flag[0] 为 true 且 turn 确实为 0，条件成立，P₁ 礼貌地卡在 while 循环里原地等待！',
+      f0: true, f1: true, turn: 0, turnDesc: 'turn==0，P₁须等待', changed: [],
+      csClass: '', csText: '空闲（P₁在门外自旋等待）',
+      p0Line: 1, p0Spin: false, p0State: '准备检查',
+      p1Line: 2, p1Spin: true, p1State: '忙等中...'
+    },
+    {
+      title: '步骤 7 ｜ P₀ 检查条件通过，成功进入临界区！',
+      badge: 'P₀独占进入',
+      text: 'P₀ 执行 while(flag[1] && turn==1)：虽然 flag[1] 为 true，但 turn 等于 0（不等于 1），条件不成立！P₀ 跳出循环，独占进入临界区执行！',
+      f0: true, f1: true, turn: 0, turnDesc: 'turn!=1，P₀放行', changed: [],
+      csClass: 'occupied-p0', csText: '🔒 P₀ 正在临界区内安全执行',
+      p0Line: 3, p0Spin: false, p0State: '临界区内',
+      p1Line: 2, p1Spin: true, p1State: '忙等中...'
+    },
+    {
+      title: '步骤 8 ｜ P₀ 退出放下手，P₁ 立刻进入临界区！',
+      badge: '释放与交接',
+      text: 'P₀ 离开临界区并执行 flag[0] = false（放下手）。正在忙等的 P₁ 立刻检测到 flag[0] 变为 false，跳出循环进入临界区，实现完美互斥！',
+      f0: false, f1: true, turn: 0, turnDesc: 'flag[0]=false，P₁放行', changed: ['f0'],
+      csClass: 'occupied-p1', csText: '🔒 P₁ 接力进入临界区执行',
+      p0Line: 4, p0Spin: false, p0State: '已退出',
+      p1Line: 3, p1Spin: false, p1State: '临界区内'
+    }
+  ],
+  // 场景1：只有 P0 想进，P1 不想进（演示“空闲让进”）
+  [
+    {
+      title: '步骤 1 ｜ 初始状态（P₁ 无意愿）',
+      badge: '空闲状态',
+      text: '假设只有 P₀ 想访问临界区，P₁ 正在干别的活（flag[1] 始终为 false）。',
+      f0: false, f1: false, turn: 0, turnDesc: '初始值', changed: [],
+      csClass: '', csText: '空闲（无进程访问）',
+      p0Line: -1, p0Spin: false, p0State: '未申请',
+      p1Line: -1, p1Spin: false, p1State: '无关任务'
+    },
+    {
+      title: '步骤 2 ｜ P₀ 举手：flag[0] = true',
+      badge: '表达意愿',
+      text: 'P₀ 准备进入临界区，先置 flag[0] = true。',
+      f0: true, f1: false, turn: 0, turnDesc: '初始值', changed: ['f0'],
+      csClass: '', csText: '空闲',
+      p0Line: 0, p0Spin: false, p0State: '已举手',
+      p1Line: -1, p1Spin: false, p1State: '无关任务'
+    },
+    {
+      title: '步骤 3 ｜ P₀ 依然礼貌谦让：turn = 1',
+      badge: '礼貌谦让',
+      text: '即使 P₁ 没申请，P₀ 仍按固定流程执行 turn = 1，把名义上的优先权让给 P₁。',
+      f0: true, f1: false, turn: 1, turnDesc: '让给P₁(但P₁没举手)', changed: ['turn'],
+      csClass: '', csText: '空闲',
+      p0Line: 1, p0Spin: false, p0State: '已谦让',
+      p1Line: -1, p1Spin: false, p1State: '无关任务'
+    },
+    {
+      title: '步骤 4 ｜ P₀ 检查 while 条件，直接通过！',
+      badge: '空闲让进',
+      text: 'P₀ 检查 while(flag[1] && turn==1)：虽然 turn==1，但 flag[1] 为 false！只要对方没举手，就不会傻等，满足“空闲让进”原则，P₀ 直接进入临界区！',
+      f0: true, f1: false, turn: 1, turnDesc: 'flag[1]==false 直接放行', changed: [],
+      csClass: 'occupied-p0', csText: '🔒 P₀ 无需等待，直接进入临界区',
+      p0Line: 3, p0Spin: false, p0State: '临界区内',
+      p1Line: -1, p1Spin: false, p1State: '无关任务'
+    },
+    {
+      title: '步骤 5 ｜ P₀ 执行完毕退出：flag[0] = false',
+      badge: '释放临界区',
+      text: 'P₀ 完成临界区操作后执行 flag[0] = false，恢复空闲状态。',
+      f0: false, f1: false, turn: 1, turnDesc: '恢复空闲', changed: ['f0'],
+      csClass: '', csText: '空闲（P₀已安全退出）',
+      p0Line: 4, p0Spin: false, p0State: '已退出',
+      p1Line: -1, p1Spin: false, p1State: '无关任务'
+    }
+  ]
+];
+
+let sceneIdx = 0;
+let stepIdx = 0;
+let timer = null;
+
+function switchScene(sIdx) {
+  stopPlay();
+  sceneIdx = sIdx;
+  stepIdx = 0;
+  document.getElementById('tab0').classList.toggle('active', sIdx === 0);
+  document.getElementById('tab1').classList.toggle('active', sIdx === 1);
+  render();
+}
+
+function render() {
+  const list = scenes[sceneIdx];
+  const s = list[stepIdx];
+
+  document.getElementById('stepBadge').textContent = `${stepIdx + 1} / ${list.length}`;
+  document.getElementById('valF0').textContent = s.f0;
+  document.getElementById('valF1').textContent = s.f1;
+  document.getElementById('valTurn').textContent = s.turn;
+  document.getElementById('descTurn').textContent = s.turnDesc;
+
+  ['f0', 'f1', 'turn'].forEach(k => {
+    const cardId = k === 'f0' ? 'cardF0' : (k === 'f1' ? 'cardF1' : 'cardTurn');
+    document.getElementById(cardId).classList.toggle('changed', s.changed.includes(k));
+  });
+
+  const csBox = document.getElementById('csBox');
+  csBox.className = 'cs-box ' + s.csClass;
+  document.getElementById('csStatus').textContent = s.csText;
+
+  document.getElementById('stateP0').textContent = s.p0State;
+  document.getElementById('stateP1').textContent = s.p1State;
+
+  for (let i = 0; i < 5; i++) {
+    const el0 = document.getElementById('p0_' + i);
+    el0.className = 'code-line';
+    if (i === s.p0Line) el0.classList.add(s.p0Spin ? 'spin' : 'active-p0');
+
+    const el1 = document.getElementById('p1_' + i);
+    el1.className = 'code-line';
+    if (i === s.p1Line) el1.classList.add(s.p1Spin ? 'spin' : 'active-p1');
+  }
+
+  document.getElementById('explainTitle').innerHTML = `${s.title}<span class="badge">${s.badge}</span>`;
+  document.getElementById('explainText').textContent = s.text;
+
+  document.getElementById('prevBtn').disabled = stepIdx === 0;
+  document.getElementById('nextBtn').disabled = stepIdx === list.length - 1;
+}
+
+function nextStep() {
+  const list = scenes[sceneIdx];
+  if (stepIdx < list.length - 1) { stepIdx++; render(); }
+  else stopPlay();
+}
+function prevStep() {
+  if (stepIdx > 0) { stepIdx--; render(); }
+}
+function resetSteps() {
+  stopPlay();
+  stepIdx = 0;
+  render();
+}
+function togglePlay() {
+  if (timer) stopPlay();
+  else {
+    const list = scenes[sceneIdx];
+    if (stepIdx === list.length - 1) stepIdx = 0;
+    render();
+    document.getElementById('playBtn').textContent = '⏸ 暂停';
+    timer = setInterval(() => {
+      if (stepIdx < scenes[sceneIdx].length - 1) { stepIdx++; render(); }
+      else stopPlay();
+    }, 2000);
+  }
+}
+function stopPlay() {
+  if (timer) { clearInterval(timer); timer = null; }
+  document.getElementById('playBtn').textContent = '▶ 自动播放';
+}
+
+render();
+</script>
+</body>
+</html>

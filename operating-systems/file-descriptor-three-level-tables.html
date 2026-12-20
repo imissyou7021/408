@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>文件描述符(fd)与内核三级打开文件表机制（考研408专业版）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.7s linear infinite;
+        }
+        @keyframes cardHighlight {
+            0% { transform: translateY(2px); opacity: 0.85; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .detail-animate {
+            animation: cardHighlight 0.25s ease-out;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 14px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
+                    fd 与内核三级打开文件表（408专业版）
+                </h1>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="top-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 mono">
+                        三级表寻址
+                    </span>
+                    <span id="step-indicator" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        0 / 6
+                    </span>
+                </div>
+            </div>
+
+            <!-- 3 胶囊 Tab 切换 -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-flow" onclick="switchMode('flow')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all bg-white text-blue-700 shadow-sm truncate px-1">
+                    1. 三级表与open/read
+                </button>
+                <button id="tab-share" onclick="switchMode('share')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. fork共享 vs 两次open
+                </button>
+                <button id="tab-table" onclick="switchMode('table')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. 408考场三表对比
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main class="max-w-md w-full mx-auto px-3 pt-2 pb-2 flex-1 flex flex-col gap-2.5">
+
+        <!-- ==================== Tab 1：三级表与 open/read/lseek/close 流程 ==================== -->
+        <div id="view-flow" class="flex flex-col gap-2.5">
+            <!-- 用户态系统调用代码条 -->
+            <div class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-slate-100 flex items-center justify-between mono text-[10.5px]">
+                <span id="syscall-code" class="text-emerald-400 font-bold truncate">int fd = open("/408/note.pdf", O_RDONLY);</span>
+                <span id="syscall-ret" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9.5px] shrink-0 ml-1">用户态调用</span>
+            </div>
+
+            <!-- SVG 动态三级打开文件表架构舞台 -->
+            <section class="card-base p-2 flex flex-col items-center">
+                <svg id="svg-flow" viewBox="0 0 360 355" class="w-full h-auto overflow-visible"></svg>
+            </section>
+        </div>
+
+        <!-- ==================== Tab 2：fork/dup 共享 vs 两次独立 open ==================== -->
+        <div id="view-share" class="hidden flex-col gap-2.5">
+            <!-- 场景切换指示条 -->
+            <div class="grid grid-cols-2 gap-1.5 text-center text-[10.5px] font-bold">
+                <div id="sh-badge-1" class="py-1 px-2 rounded-lg border-2 border-emerald-500 bg-emerald-50 text-emerald-800">
+                    情况A：fork() / dup() 共享表项
+                </div>
+                <div id="sh-badge-2" class="py-1 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-500">
+                    情况B：两次独立 open() 建双表项
+                </div>
+            </div>
+
+            <!-- 共享机制对比 SVG -->
+            <section class="card-base p-2 flex flex-col items-center">
+                <svg id="svg-share" viewBox="0 0 360 315" class="w-full h-auto overflow-visible"></svg>
+            </section>
+        </div>
+
+        <!-- ==================== 专属同步解析卡片（位于 Tab 1 & Tab 2 SVG 正下方，完整不截断） ==================== -->
+        <section id="pro-detail-card" class="card-base p-3 border-blue-200 bg-slate-50/70 flex flex-col gap-2 detail-animate">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-1.5">
+                <div class="flex items-center gap-1.5">
+                    <span id="detail-step-pill" class="mono text-[10px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white shrink-0">
+                        STEP 0
+                    </span>
+                    <h2 id="detail-title" class="text-xs font-bold text-slate-900">
+                        进程控制块 (PCB) 与默认标准 I/O 文件描述符
+                    </h2>
+                </div>
+                <span class="text-[10px] font-semibold text-slate-400 shrink-0">408专业解析</span>
+            </div>
+
+            <!-- 多条分点专业原理文字（支持自动换行，完整展示） -->
+            <div id="detail-points" class="flex flex-col gap-1.5 text-[11.5px] leading-relaxed text-slate-700 select-text">
+                <!-- JS 动态填充 -->
+            </div>
+
+            <!-- 关键内核数据结构/字段变化提示条 -->
+            <div id="detail-struct-bar" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 mono text-[10.5px] font-bold text-blue-800 leading-snug">
+                <!-- JS 动态填充 -->
+            </div>
+        </section>
+
+        <!-- ==================== Tab 3：408 考场三表对比速记 ==================== -->
+        <div id="view-table" class="hidden flex-col gap-2.5">
+            
+            <!-- 1. 三级表核心字段与存放位置对照表 -->
+            <section class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-900">内核三级打开文件表核心字段对照</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">必背结构</span>
+                </div>
+                <div class="overflow-hidden rounded-xl border border-slate-200 text-[10.5px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="py-1.5 px-2 w-24">表名称</th>
+                                <th class="py-1.5 px-1.5 w-16">作用范围</th>
+                                <th class="py-1.5 px-2">核心保存字段与考点</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            <tr>
+                                <td class="py-2 px-2 font-bold text-blue-700">① 进程打开文件表<br><span class="text-[9px] font-normal text-slate-400">(位于进程 PCB)</span></td>
+                                <td class="py-2 px-1.5 font-semibold">每个进程<br>各自独立</td>
+                                <td class="py-2 px-2">
+                                    • <b>文件描述符 fd</b>（非负整数数组下标 0,1,2...）<br>
+                                    • <b>指向系统打开文件表表项的指针</b><br>
+                                    • 文件描述符标志（如 <span class="mono">FD_CLOEXEC</span>）
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-2 font-bold text-purple-700">② 系统打开文件表<br><span class="text-[9px] font-normal text-slate-400">(内核全局共享)</span></td>
+                                <td class="py-2 px-1.5 font-semibold">全系统<br>仅 1 张</td>
+                                <td class="py-2 px-2">
+                                    • <b class="text-rose-600">当前文件读写偏移量 f_pos</b>（核心！）<br>
+                                    • 打开方式标志（<span class="mono">O_RDONLY / O_WRONLY / O_APPEND</span>）<br>
+                                    • <b>引用计数 count</b>、指向内存 inode 的指针
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-2 font-bold text-emerald-700">③ 内存活跃 inode 表<br><span class="text-[9px] font-normal text-slate-400">(活动索引节点)</span></td>
+                                <td class="py-2 px-1.5 font-semibold">全系统<br>仅 1 张</td>
+                                <td class="py-2 px-2">
+                                    • <b>文件元数据</b>（文件大小、属主、访问权限、时间戳）<br>
+                                    • <b class="text-emerald-700">物理盘块地址映射表</b>（直接/多级索引）<br>
+                                    • 内存引用计数 <span class="mono">i_count</span>、修改脏标志
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 2. 408 考场四大高频易错辨析 -->
+            <section class="card-base p-2.5 bg-slate-50/70 flex flex-col gap-2 text-[11px] leading-relaxed">
+                <div class="text-xs font-bold text-slate-900">⚡ 408 选择题四大高频易错辨析</div>
+                <div class="p-2 rounded-xl bg-white border border-slate-200">
+                    <b class="text-blue-700">1. 为什么必须设置中间层“系统打开文件表”？</b><br>
+                    实现<b>动态属性与静态属性分离</b>。若将读写指针 <span class="mono font-bold text-rose-600">f_pos</span> 放入 inode 中，多进程并发读取同一文件时偏移量会互相覆盖；若将 <span class="mono font-bold">f_pos</span> 直接放入进程 PCB 中，则父子进程通过 <span class="mono font-bold">fork()</span> 共享文件偏移量的语义无法实现。
+                </div>
+                <div class="p-2 rounded-xl bg-white border border-slate-200">
+                    <b class="text-emerald-700">2. fork()/dup() 与两次独立 open() 的指针拓扑差异：</b><br>
+                    • <b>fork() / dup() / dup2()</b>：仅复制进程 PCB 中的描述符指针 $\rightarrow$ <b>共享同一个系统打开文件表项</b>（读写指针 <span class="mono">f_pos</span> 同步推进，系统表 <span class="mono">count=2</span>，内存 inode <span class="mono">i_count=1</span>）。<br>
+                    • <b>两次独立 open()</b>：两次触发内核分配 $\rightarrow$ <b>建立两个独立的系统打开文件表项</b>（各自维护独立的 <span class="mono">f_pos</span>，两个系统表 <span class="mono">count=1</span>，但均指向同一个内存 inode，故 <span class="mono">i_count=2</span>）。
+                </div>
+                <div class="p-2 rounded-xl bg-white border border-slate-200">
+                    <b class="text-amber-700">3. 易错陷阱：文件描述符 fd 是否全局唯一？</b><br>
+                    <b>错误！</b><span class="mono">fd</span> 是进程私有的局部数组下标，不同进程完全可以拥有数值相同的 <span class="mono">fd=3</span>，但它们分别指向各自 PCB 打开文件表中的第 3 项，进而映射到不同的文件。
+                </div>
+                <div class="p-2 rounded-xl bg-white border border-slate-200">
+                    <b class="text-purple-700">4. close(fd) 系统调用的引用计数递减规则：</b><br>
+                    调用 <span class="mono">close(fd)</span> 立即回收当前进程 PCB 的 <span class="mono">fd</span> 槽位，并将对应系统打开文件表项的 <span class="mono">count</span> 减 1；<b>只有当 <span class="mono">count == 0</span> 时</b>才释放该系统表项，并将内存 inode 的 <span class="mono">i_count</span> 减 1；当 <span class="mono">i_count == 0</span> 时才将修改过的元数据写回磁盘并回收内存 inode。
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- 底部固定单手操作控制栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 4 键控制栏 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="resetDemo()" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+                <button id="btn-auto" onclick="toggleAutoPlay()" class="py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-xs font-bold active:scale-95 transition">
+                    自动播放
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ==================== Tab 1: 6 步完整生命周期与专业原理详解 ====================
+        const FLOW_STEPS = [
+            {
+                badge: "初始状态",
+                code: 'int fd = open("/408/note.pdf", O_RDONLY);',
+                ret: "准备陷入内核",
+                retStyle: "bg-slate-800 text-slate-400",
+                hasInode: false,
+                hasSys: false,
+                hasFd3: false,
+                fPos: 0,
+                sysCount: 0,
+                inodeCount: 0,
+                isReadPhase: false,
+                readDone: false,
+                isClosed: false,
+                activeLayer: 0,
+                detailTitle: "进程控制块 (PCB) 与默认标准 I/O 文件描述符",
+                detailPoints: [
+                    "• <b>数据结构定位：</b>操作系统为每个进程在内核空间的 <b>PCB（进程控制块）</b> 中维护一张私有的<b>进程打开文件表</b>（又称文件描述符表），文件描述符 <code>fd</code> 本质上是该指针数组的非负整数下标。",
+                    "• <b>默认占用规则：</b>新进程创建时，内核自动打开三个标准 I/O 流并分配最小下标：<code>fd=0</code>（标准输入 stdin）、<code>fd=1</code>（标准输出 stdout）、<code>fd=2</code>（标准错误 stderr），当前最小空闲下标为 <b>3</b>。"
+                ],
+                structBar: "内核状态变化：PCB.fd_table[0..2] 已占用 → 最小可用空闲下标 = 3"
+            },
+            {
+                badge: "① 加载inode",
+                code: 'int fd = open("/408/note.pdf", O_RDONLY);',
+                ret: "磁盘→内存inode",
+                retStyle: "bg-emerald-900/60 text-emerald-300",
+                hasInode: true,
+                hasSys: false,
+                hasFd3: false,
+                fPos: 0,
+                sysCount: 0,
+                inodeCount: 1,
+                isReadPhase: false,
+                readDone: false,
+                isClosed: false,
+                activeLayer: 3,
+                detailTitle: "用户态陷入内核：路径解析与加载内存活跃 inode",
+                detailPoints: [
+                    "• <b>上下文切换与目录检索：</b>进程执行 <code>open()</code> 系统调用由用户态陷入内核态，文件系统根据路径 <code>/408/note.pdf</code> 逐级检索目录项（FCB），查得该文件的外存索引节点号 <code>inode#205</code>。",
+                    "• <b>调入内存活跃 inode 表：</b>内核检查全局<b>内存活跃 inode 表</b>，若未命中则通过磁盘 I/O 将磁盘上的 inode 读入内存（如图中绿色箭头所示），记录文件大小及物理盘块地址（物理块 8），并将内存引用计数 <code>i_count</code> 置为 <b>1</b>。"
+                ],
+                structBar: "内核状态变化：Disk(inode#205) ──读入──▶ 内存活跃 inode 表 [i_count = 1]"
+            },
+            {
+                badge: "② 建系统表项",
+                code: 'int fd = open("/408/note.pdf", O_RDONLY);',
+                ret: "初始化f_pos=0",
+                retStyle: "bg-purple-900/60 text-purple-300",
+                hasInode: true,
+                hasSys: true,
+                hasFd3: false,
+                fPos: 0,
+                sysCount: 1,
+                inodeCount: 1,
+                isReadPhase: false,
+                readDone: false,
+                isClosed: false,
+                activeLayer: 2,
+                detailTitle: "在全局系统打开文件表中分配表项并初始化 f_pos",
+                detailPoints: [
+                    "• <b>建立动态访问上下文：</b>内核在全系统唯一的<b>系统打开文件表</b>中申请一个空闲表项（如图中<code>[表项 #4]</code>），将其内部指针指向刚刚加载的内存 <code>inode#205</code>。",
+                    "• <b>核心字段初始化：</b>记录本次打开模式标志 <code>O_RDONLY</code>，将<b>当前文件读写偏移量 <code>f_pos</code> 初始化为 0</b>（若带 <code>O_APPEND</code> 标志则在写前设为文件末尾），并将该系统表项的引用计数 <code>count</code> 设为 <b>1</b>。"
+                ],
+                structBar: "内核状态变化：系统打开文件表[#4] 创建 → { flag=O_RDONLY, f_pos=0, count=1, ptr=inode#205 }"
+            },
+            {
+                badge: "③ 返回 fd=3",
+                code: 'int fd = open("/408/note.pdf", O_RDONLY);',
+                ret: "返回值 fd = 3",
+                retStyle: "bg-blue-600 text-white font-bold",
+                hasInode: true,
+                hasSys: true,
+                hasFd3: true,
+                fPos: 0,
+                sysCount: 1,
+                inodeCount: 1,
+                isReadPhase: false,
+                readDone: false,
+                isClosed: false,
+                activeLayer: 1,
+                detailTitle: "分配进程最小空闲描述符 fd=3 并返回用户态",
+                detailPoints: [
+                    "• <b>绑定进程私有指针：</b>内核扫描当前进程 PCB 的进程打开文件表，找到最小未使用下标 <code>fd=3</code>，将其指针字段填为<b>系统打开文件表 <code>[表项 #4]</code> 的地址</b>。",
+                    "• <b>系统调用返回：</b><code>open()</code> 切回用户态并将整数 <code>3</code> 作为返回值赋给变量 <code>fd</code>。此后用户程序无需再传入长路径字符串，仅凭整数 <code>3</code> 即可完成所有后续 I/O 操作。"
+                ],
+                structBar: "内核状态变化：PCB.fd_table[3] ──指向──▶ 系统打开文件表[#4] | open() 返回 3"
+            },
+            {
+                badge: "④ read三级寻址",
+                code: 'read(3, buf, 100); // 凭fd=3三级表寻址并推进f_pos',
+                ret: "f_pos: 0 → 100",
+                retStyle: "bg-amber-600 text-white font-bold",
+                hasInode: true,
+                hasSys: true,
+                hasFd3: true,
+                fPos: 100,
+                sysCount: 1,
+                inodeCount: 1,
+                isReadPhase: true,
+                readDone: true,
+                isClosed: false,
+                activeLayer: 4,
+                detailTitle: "read(3, buf, 100) 三级表联查寻址与 f_pos 自动推进",
+                detailPoints: [
+                    "• <b>三级表顺链寻址：</b>内核根据传入的 <code>fd=3</code> 查 PCB 表找到<code>系统表项 #4</code> $\rightarrow$ 读取当前偏移量 <code>f_pos=0</code> 并沿指针找到内存 <code>inode#205</code> $\rightarrow$ 查盘块映射表定位外存<b>物理块 8</b>。",
+                    "• <b>磁盘 I/O 与指针更新：</b>发起磁盘读操作将物理块 8 中的 100 字节拷贝至用户缓冲区 <code>buf</code>，同时自动将系统表项 #4 中的读写指针 <b><code>f_pos</code> 从 0 推进至 100</b>，供下次顺序读取。"
+                ],
+                structBar: "内核状态变化：fd=3 → 表项#4 → inode#205 → 块8读100B | 系统表 f_pos: 0 ──▶ 100"
+            },
+            {
+                badge: "⑤ lseek随机定位",
+                code: 'lseek(3, 50, SEEK_SET); // 直接修改系统表 f_pos',
+                ret: "f_pos: 100 → 50",
+                retStyle: "bg-purple-600 text-white font-bold",
+                hasInode: true,
+                hasSys: true,
+                hasFd3: true,
+                fPos: 50,
+                sysCount: 1,
+                inodeCount: 1,
+                isReadPhase: false,
+                readDone: true,
+                isClosed: false,
+                activeLayer: 2,
+                detailTitle: "lseek() 随机定位：纯内存修改 f_pos（0 次磁盘 I/O）",
+                detailPoints: [
+                    "• <b>不触发磁盘读写：</b>调用 <code>lseek(3, 50, SEEK_SET)</code> 时，内核仅通过 <code>fd=3</code> 找到系统打开文件表<code>[表项 #4]</code>，直接将其中的 <code>f_pos</code> 字段改写为 <b>50</b>，<b>全程不产生任何外存磁盘 I/O</b>。",
+                    "• <b>408 高频考点：</b><code>lseek()</code> 改变的是位于内核<b>系统打开文件表</b>中的文件偏移量指针，不会修改磁盘上的文件内容或 inode 大小（除非向后越界定位并执行写入操作）。"
+                ],
+                structBar: "内核状态变化：系统打开文件表[#4].f_pos: 100 ──改写──▶ 50 (磁盘 I/O 次数 = 0)"
+            },
+            {
+                badge: "⑥ close逐级释放",
+                code: 'close(3); // 回收fd=3并逐级递减引用计数',
+                ret: "count=0 资源释放",
+                retStyle: "bg-rose-600 text-white font-bold",
+                hasInode: false,
+                hasSys: false,
+                hasFd3: false,
+                fPos: 50,
+                sysCount: 0,
+                inodeCount: 0,
+                isReadPhase: false,
+                readDone: false,
+                isClosed: true,
+                activeLayer: 5,
+                detailTitle: "close(3) 系统调用：释放描述符与两级引用计数递减",
+                detailPoints: [
+                    "• <b>第一步回收进程槽位：</b>立即清空当前进程 PCB 打开文件表中 <code>fd=3</code> 的指针，使下标 <code>3</code> 重新变为空闲状态可供后续 <code>open()</code> 复用。",
+                    "• <b>第二步两级引用计数归零释放：</b>将系统表项 #4 的 <code>count</code> 减 1；因 <code>count</code> 变为 <b>0</b>，内核回收该系统表项并将内存 <code>inode#205</code> 的 <code>i_count</code> 减 1；由于 <code>i_count</code> 也减为 <b>0</b>，内核同步元数据后释放该内存 inode。"
+                ],
+                structBar: "内核状态变化：PCB.fd_table[3]=NULL → 表项#4(count:1→0释放) → inode#205(i_count:1→0释放)"
+            }
+        ];
+
+        // ==================== Tab 2: 4 步 fork/dup vs 两次 open 详解 ====================
+        const SHARE_STEPS = [
+            {
+                badge: "情况A·fork前",
+                scenario: 1,
+                stepSub: 0,
+                detailTitle: "情况 A（初始）：父进程 P1 打开文件建立三级映射链",
+                detailPoints: [
+                    "• <b>初始打开状态：</b>父进程 P1 调用 <code>open()</code> 打开文件后，其 PCB 描述符表的 <code>fd=3</code> 指向内核<b>系统打开文件表 <code>[表项 #4]</code></b>，此时偏移量 <code>f_pos=0</code>，系统表引用计数 <code>count=1</code>。",
+                    "• <b>内存 inode 引用：</b>由于全局系统打开文件表中仅有一个表项指向内存 <code>inode#205</code>，因此该活跃 inode 的内存引用计数 <code>i_count</code> 为 <b>1</b>。"
+                ],
+                structBar: "当前拓扑：P1(fd=3) ──▶ 系统表项#4 [f_pos=0, count=1] ──▶ 内存 inode#205 [i_count=1]"
+            },
+            {
+                badge: "情况A·共享f_pos",
+                scenario: 1,
+                stepSub: 1,
+                detailTitle: "情况 A（fork/dup 后）：共享同一系统表项，f_pos 同步推进",
+                detailPoints: [
+                    "• <b>浅拷贝描述符表：</b>父进程执行 <code>fork()</code> 创建子进程 P2（或同进程调用 <code>dup(3)</code>）时，内核<b>直接复制进程 PCB 中的打开文件表项</b>，不会创建新的系统打开文件表项，因此 <code>P1(fd=3)</code> 与 <code>P2(fd=3)</code> 指向<b>同一个系统表项 #4</b>。",
+                    "• <b>引用计数与指针联动：</b>系统表项 #4 的引用计数增为 <code>count=2</code>（注意内存 inode 的 <code>i_count</code> 仍为 <b>1</b>）。父进程读取 50B 使 <code>f_pos</code> 变为 50 后，子进程紧接着读取将<b>直接从偏移量 50 处继续</b>，实现读写进度同步。"
+                ],
+                structBar: "当前拓扑：P1(fd=3) & P2(fd=3) ══共享══▶ 系统表项#4 [f_pos同步联动, count=2] ──▶ inode#205 [i_count=1]"
+            },
+            {
+                badge: "情况B·双open",
+                scenario: 2,
+                stepSub: 0,
+                detailTitle: "情况 B（初始）：两进程各自独立调用 open() 打开同一文件",
+                detailPoints: [
+                    "• <b>触发两次独立分配：</b>进程 P1 与进程 P2（或同一进程先后两次调用 <code>open()</code>）分别执行系统调用打开同一个文件时，内核会在<b>系统打开文件表</b>中分别为它们分配<b>两个完全独立的表项</b>（<code>表项 #4</code> 与 <code>表项 #5</code>）。",
+                    "• <b>全局唯一 inode 汇聚：</b>虽然系统打开文件表项各自独立（各自 <code>count=1</code>），但路径解析指向磁盘同一文件，因此两个系统表项的指针最终<b>汇聚到同一个内存活跃 <code>inode#205</code></b>，使 <code>i_count</code> 变为 <b>2</b>。"
+                ],
+                structBar: "当前拓扑：P1→系统表项#4(count=1) & P2→系统表项#5(count=1) ══汇聚══▶ 内存 inode#205 [i_count=2]"
+            },
+            {
+                badge: "情况B·独立f_pos",
+                scenario: 2,
+                stepSub: 1,
+                detailTitle: "情况 B（并发读写）：各自维护独立 f_pos，读写位置互不干扰",
+                detailPoints: [
+                    "• <b>读写偏移量完全隔离：</b>进程 P1 读取 40 字节后，仅修改其专属的<code>系统表项 #4</code> 中的 <code>f_pos=40</code>；进程 P2 读取 120 字节后，仅修改<code>系统表项 #5</code> 中的 <code>f_pos=120</code>，二者读写指针互不覆盖。",
+                    "• <b>408 考场黄金法则：</b>判断两个描述符是否共享读写指针 <code>f_pos</code>，唯一标准是看它们<b>是否指向同一个系统打开文件表项</b>——<code>fork()/dup()</code> 共享（联动），多次 <code>open()</code> 不共享（独立）。"
+                ],
+                structBar: "当前拓扑：表项#4.f_pos = 40 (独立) ≠ 表项#5.f_pos = 120 (独立) | i_count = 2"
+            }
+        ];
+
+        let currentMode = 'flow'; // 'flow' | 'share' | 'table'
+        let currentStep = 0;
+        let autoTimer = null;
+
+        function stopAutoPlay() {
+            if (autoTimer) {
+                clearInterval(autoTimer);
+                autoTimer = null;
+            }
+            const btn = document.getElementById('btn-auto');
+            if (btn) btn.textContent = "自动播放";
+        }
+
+        function toggleAutoPlay() {
+            if (autoTimer) {
+                stopAutoPlay();
+                return;
+            }
+            document.getElementById('btn-auto').textContent = "暂停";
+            autoTimer = setInterval(() => {
+                const maxStep = getMaxStep();
+                if (currentStep < maxStep) {
+                    currentStep++;
+                    render();
+                } else {
+                    stopAutoPlay();
+                }
+            }, 2200);
+        }
+
+        function getMaxStep() {
+            if (currentMode === 'flow') return FLOW_STEPS.length - 1;
+            if (currentMode === 'share') return SHARE_STEPS.length - 1;
+            return 0;
+        }
+
+        function switchMode(mode) {
+            stopAutoPlay();
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                flow:  { id: 'tab-flow',  text: 'text-blue-700' },
+                share: { id: 'tab-share', text: 'text-emerald-700' },
+                table: { id: 'tab-table', text: 'text-purple-700' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                const view = document.getElementById(`view-${k}`);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].text} shadow-sm truncate px-1`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            // Tab 3 隐藏底部解析卡片，展示完整三表对照
+            document.getElementById('pro-detail-card').classList.toggle('hidden', mode === 'table');
+
+            render();
+        }
+
+        function updateDetailCard(stepIdx, dataObj, themeColor) {
+            const card = document.getElementById('pro-detail-card');
+            card.classList.remove('detail-animate');
+            void card.offsetWidth; // 触发重绘动画
+            card.classList.add('detail-animate');
+
+            const borderMap = {
+                blue: "border-blue-200 bg-blue-50/30",
+                emerald: "border-emerald-200 bg-emerald-50/30"
+            };
+            const pillMap = {
+                blue: "bg-blue-600 text-white",
+                emerald: "bg-emerald-600 text-white"
+            };
+            const barMap = {
+                blue: "border-blue-200 text-blue-800 bg-white",
+                emerald: "border-emerald-200 text-emerald-800 bg-white"
+            };
+
+            card.className = `card-base p-3 flex flex-col gap-2 detail-animate ${borderMap[themeColor]}`;
+            document.getElementById('detail-step-pill').className = `mono text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${pillMap[themeColor]}`;
+            document.getElementById('detail-step-pill').textContent = `STEP ${stepIdx}`;
+            document.getElementById('detail-title').textContent = dataObj.detailTitle;
+
+            document.getElementById('detail-points').innerHTML = dataObj.detailPoints
+                .map(p => `<p class="text-[11.5px] leading-relaxed text-slate-700">${p}</p>`)
+                .join('');
+
+            const sBar = document.getElementById('detail-struct-bar');
+            sBar.className = `px-2.5 py-1.5 rounded-xl border mono text-[10.5px] font-bold leading-snug ${barMap[themeColor]}`;
+            sBar.textContent = dataObj.structBar;
+        }
+
+        function render() {
+            const maxStep = getMaxStep();
+            document.getElementById('step-indicator').textContent = currentMode === 'table' ? "考场速记" : `${currentStep} / ${maxStep}`;
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            document.getElementById('btn-next').textContent = (currentStep === maxStep) ? "重播" : "下一步";
+
+            const progBar = document.getElementById('progress-bar');
+            const btnNext = document.getElementById('btn-next');
+
+            if (currentMode === 'flow') {
+                const st = FLOW_STEPS[currentStep];
+                document.getElementById('top-badge').textContent = st.badge;
+                progBar.className = "h-full bg-blue-600 transition-all duration-300";
+                progBar.style.width = `${(currentStep / maxStep) * 100}%`;
+                btnNext.className = "py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                renderFlowSvg(st);
+                updateDetailCard(currentStep, st, 'blue');
+            } else if (currentMode === 'share') {
+                const st = SHARE_STEPS[currentStep];
+                document.getElementById('top-badge').textContent = st.badge;
+                progBar.className = "h-full bg-emerald-600 transition-all duration-300";
+                progBar.style.width = `${(currentStep / maxStep) * 100}%`;
+                btnNext.className = "py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                renderShareSvg(st);
+                updateDetailCard(currentStep, st, 'emerald');
+            } else {
+                document.getElementById('top-badge').textContent = "三表对比";
+                progBar.className = "h-full bg-purple-600 transition-all duration-300";
+                progBar.style.width = "100%";
+                btnNext.className = "py-2 rounded-xl bg-purple-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+            }
+        }
+
+        // ==================== Tab 1: 三级打开文件表 SVG ====================
+        function renderFlowSvg(st) {
+            document.getElementById('syscall-code').textContent = st.code;
+            const retEl = document.getElementById('syscall-ret');
+            retEl.textContent = st.ret;
+            retEl.className = `px-1.5 py-0.5 rounded text-[9.5px] shrink-0 ml-1 ${st.retStyle}`;
+
+            let svg = `
+                <defs>
+                    <marker id="arr-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                    </marker>
+                    <marker id="arr-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                    </marker>
+                    <marker id="arr-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                    </marker>
+                    <marker id="arr-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                    </marker>
+                </defs>
+
+                <!-- 第1层：进程 PCB 打开文件表 -->
+                <rect x="8" y="6" width="344" height="72" rx="12" fill="#EFF6FF" stroke="${st.activeLayer === 1 || st.activeLayer === 4 || st.isClosed ? '#2563EB' : '#93C5FD'}" stroke-width="${st.activeLayer === 1 || st.isClosed ? '2.5' : '1.6'}" />
+                <text x="18" y="23" font-size="10.5" font-weight="700" fill="#1E40AF">① 进程 PCB · 进程打开文件表 (进程私有)</text>
+                <text x="342" y="23" text-anchor="end" font-size="9.5" font-weight="700" fill="#2563EB">fd = 数组下标</text>
+            `;
+
+            // 5 个描述符槽位 (0, 1, 2, 3, 4)
+            const slots = [
+                { fd: 0, txt: "stdin",  used: true },
+                { fd: 1, txt: "stdout", used: true },
+                { fd: 2, txt: "stderr", used: true },
+                { fd: 3, txt: st.hasFd3 ? "→表项#4" : (st.isClosed ? "已回收" : "空闲"), used: st.hasFd3, isTarget: true },
+                { fd: 4, txt: "空闲",   used: false }
+            ];
+
+            slots.forEach((s, i) => {
+                const sx = 16 + i * 66;
+                const isHighlight = (s.isTarget && (st.hasFd3 || st.isClosed));
+                const fill = st.hasFd3 && s.isTarget ? "#DBEAFE" : (st.isClosed && s.isTarget ? "#FFF1F2" : (s.used ? "#FFFFFF" : "#F8FAFC"));
+                const stroke = st.hasFd3 && s.isTarget ? "#2563EB" : (st.isClosed && s.isTarget ? "#E11D48" : (s.used ? "#94A3B8" : "#CBD5E1"));
+                svg += `
+                    <rect x="${sx}" y="30" width="60" height="40" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${isHighlight ? '2' : '1.2'}" ${!s.used ? 'stroke-dasharray="3,2"' : ''} />
+                    <text x="${sx + 30}" y="45" text-anchor="middle" font-size="9.5" font-weight="700" fill="${isHighlight ? (st.isClosed ? '#BE123C' : '#1D4ED8') : '#334155'}" class="mono">fd=${s.fd}</text>
+                    <text x="${sx + 30}" y="61" text-anchor="middle" font-size="9" font-weight="700" fill="${isHighlight ? (st.isClosed ? '#E11D48' : '#1E40AF') : '#64748B'}" class="mono">${s.txt}</text>
+                `;
+            });
+
+            // 第2层：系统打开文件表 (内核全局)
+            const sysStroke = st.hasSys ? (st.activeLayer === 2 || st.activeLayer === 4 ? "#7C3AED" : "#A78BFA") : (st.isClosed ? "#E11D48" : "#CBD5E1");
+            const sysFill = st.hasSys ? "#F5F3FF" : (st.isClosed ? "#FFF1F2" : "#F8FAFC");
+            svg += `
+                <rect x="8" y="102" width="344" height="72" rx="12" fill="${sysFill}" stroke="${sysStroke}" stroke-width="${st.activeLayer === 2 || st.isClosed ? '2.5' : '1.6'}" />
+                <text x="18" y="119" font-size="10.5" font-weight="700" fill="${st.hasSys ? '#5B21B6' : (st.isClosed ? '#BE123C' : '#94A3B8')}">② 内核全局 · 系统打开文件表 (全系统1张)</text>
+                <text x="342" y="119" text-anchor="end" font-size="9.5" font-weight="700" fill="${st.hasSys ? '#7C3AED' : '#94A3B8'}">存偏移量 f_pos</text>
+            `;
+
+            if (st.hasSys) {
+                svg += `
+                    <rect x="18" y="126" width="324" height="40" rx="8" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.5" />
+                    <text x="28" y="143" font-size="9.5" font-weight="700" fill="#5B21B6" class="mono">[表项 #4] O_RDONLY | 引用计数 count = ${st.sysCount}</text>
+                    <text x="28" y="158" font-size="10" font-weight="700" fill="#E11D48" class="mono">当前读写偏移量 f_pos = ${st.fPos}</text>
+                    <text x="332" y="151" text-anchor="end" font-size="9.5" font-weight="700" fill="#059669" class="mono">→inode#205</text>
+                `;
+            } else {
+                svg += `
+                    <rect x="18" y="126" width="324" height="40" rx="8" fill="#FFFFFF" stroke="${st.isClosed ? '#FDA4AF' : '#CBD5E1'}" stroke-dasharray="4,3" />
+                    <text x="180" y="150" text-anchor="middle" font-size="10" font-weight="700" fill="${st.isClosed ? '#E11D48' : '#94A3B8'}">
+                        ${st.isClosed ? '[表项 #4] 引用计数 count 减为 0 → 已回收表项！' : '等待 open() 分配系统打开文件表项...'}
+                    </text>
+                `;
+            }
+
+            // 第3层（左侧）：内存活跃 inode 表
+            const inoStroke = st.hasInode ? (st.activeLayer === 3 || st.activeLayer === 4 ? "#059669" : "#34D399") : (st.isClosed ? "#E11D48" : "#CBD5E1");
+            const inoFill = st.hasInode ? "#ECFDF5" : (st.isClosed ? "#FFF1F2" : "#F8FAFC");
+            svg += `
+                <rect x="8" y="198" width="194" height="82" rx="12" fill="${inoFill}" stroke="${inoStroke}" stroke-width="${st.activeLayer === 3 ? '2.5' : '1.6'}" />
+                <text x="18" y="215" font-size="10.5" font-weight="700" fill="${st.hasInode ? '#065F46' : (st.isClosed ? '#BE123C' : '#94A3B8')}">③ 内存活跃 inode 表</text>
+            `;
+
+            if (st.hasInode) {
+                svg += `
+                    <rect x="16" y="223" width="178" height="48" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.4" />
+                    <text x="24" y="240" font-size="9.5" font-weight="700" fill="#047857" class="mono">inode#205 | i_count=${st.inodeCount}</text>
+                    <text x="24" y="256" font-size="9.5" font-weight="700" fill="#1E293B" class="mono">盘块映射: 逻辑0 → 物理块8</text>
+                `;
+            } else {
+                svg += `
+                    <rect x="16" y="223" width="178" height="48" rx="8" fill="#FFFFFF" stroke="${st.isClosed ? '#FDA4AF' : '#CBD5E1'}" stroke-dasharray="4,3" />
+                    <text x="105" y="251" text-anchor="middle" font-size="9.5" font-weight="700" fill="${st.isClosed ? '#E11D48' : '#94A3B8'}">
+                        ${st.isClosed ? 'i_count 减为 0 → 已释放' : '尚未调入内存 inode'}
+                    </text>
+                `;
+            }
+
+            // 第4层（右侧）：外存磁盘物理块
+            svg += `
+                <rect x="214" y="198" width="138" height="82" rx="12" fill="#FFFBEB" stroke="${st.isReadPhase ? '#D97706' : '#FCD34D'}" stroke-width="${st.isReadPhase ? '2.4' : '1.6'}" />
+                <text x="283" y="215" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400E">④ 磁盘外存 (Disk)</text>
+                <rect x="222" y="223" width="122" height="48" rx="8" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.4" />
+                <text x="283" y="240" text-anchor="middle" font-size="9.5" font-weight="700" fill="#B45309" class="mono">/408/note.pdf</text>
+                <text x="283" y="256" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0F172A" class="mono">物理块 8 (数据区)</text>
+            `;
+
+            // 底部：用户态缓冲区 (buf)
+            svg += `
+                <rect x="8" y="294" width="344" height="54" rx="12" fill="${st.readDone ? '#ECFDF5' : '#F8FAFC'}" stroke="${st.readDone ? '#059669' : '#CBD5E1'}" stroke-width="1.8" />
+                <text x="20" y="314" font-size="10.5" font-weight="700" fill="${st.readDone ? '#065F46' : '#475569'}">用户空间内存缓冲区：char buf[100]</text>
+                <text x="20" y="333" font-size="9.5" font-weight="700" fill="${st.readDone ? '#047857' : '#94A3B8'}" class="mono">
+                    ${st.isClosed ? '文件已关闭，资源已归还操作系统内核' : (st.readDone ? `✓ buf 中已保存 100B 数据 | 当前 f_pos = ${st.fPos}` : '等待 read(3, buf, 100) 将磁盘块8数据拷贝至此...')}
+                </text>
+            `;
+
+            // ==================== 动态连接箭头 ====================
+            if (st.hasInode) {
+                svg += `<path d="M 214 247 L 204 247" fill="none" stroke="#059669" stroke-width="2.4" marker-end="url(#arr-emerald)" ${st.activeLayer === 3 ? 'class="animate-flow"' : ''} />`;
+            }
+
+            if (st.hasSys) {
+                const flowCls = (st.activeLayer === 2 || st.activeLayer === 4) ? 'class="animate-flow"' : '';
+                const strokeCol = st.activeLayer === 4 ? '#D97706' : '#7C3AED';
+                const markerCol = st.activeLayer === 4 ? 'arr-amber' : 'arr-purple';
+                svg += `<path d="M 110 174 L 110 194" fill="none" stroke="${strokeCol}" stroke-width="2.5" marker-end="url(#${markerCol})" ${flowCls} />`;
+            }
+
+            if (st.hasFd3) {
+                const fd3CenterX = 16 + 3 * 66 + 30; // 244
+                const flowCls = (st.activeLayer === 1 || st.activeLayer === 4) ? 'class="animate-flow"' : '';
+                const strokeCol = st.activeLayer === 4 ? '#D97706' : '#2563EB';
+                const markerCol = st.activeLayer === 4 ? 'arr-amber' : 'arr-blue';
+                svg += `<path d="M ${fd3CenterX} 70 L ${fd3CenterX} 98" fill="none" stroke="${strokeCol}" stroke-width="2.5" marker-end="url(#${markerCol})" ${flowCls} />`;
+            }
+
+            if (st.isReadPhase) {
+                svg += `<path d="M 202 238 L 218 238" fill="none" stroke="#D97706" stroke-width="2.5" marker-end="url(#arr-amber)" class="animate-flow" />`;
+                svg += `<path d="M 283 280 L 283 291" fill="none" stroke="#059669" stroke-width="2.5" marker-end="url(#arr-emerald)" class="animate-flow" />`;
+            }
+
+            document.getElementById('svg-flow').innerHTML = svg;
+        }
+
+        // ==================== Tab 2: fork/dup 共享 vs 两次 open SVG ====================
+        function renderShareSvg(st) {
+            const b1 = document.getElementById('sh-badge-1');
+            const b2 = document.getElementById('sh-badge-2');
+            if (st.scenario === 1) {
+                b1.className = "py-1 px-2 rounded-lg border-2 border-emerald-500 bg-emerald-50 text-emerald-800";
+                b2.className = "py-1 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-500";
+            } else {
+                b1.className = "py-1 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-500";
+                b2.className = "py-1 px-2 rounded-lg border-2 border-blue-500 bg-blue-50 text-blue-800";
+            }
+
+            let svg = `
+                <defs>
+                    <marker id="s-em" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                    </marker>
+                    <marker id="s-bl" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                    </marker>
+                    <marker id="s-pu" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                    </marker>
+                </defs>
+            `;
+
+            if (st.scenario === 1) {
+                const isForked = (st.stepSub === 1);
+                svg += `
+                    <!-- 父进程 P1 -->
+                    <rect x="12" y="8" width="156" height="66" rx="11" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+                    <text x="90" y="27" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065F46">父进程 P1 (PCB描述符表)</text>
+                    <rect x="24" y="36" width="132" height="28" rx="6" fill="#FFFFFF" stroke="#6EE7B7" />
+                    <text x="90" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="#047857" class="mono">fd=3 → 系统表项#4</text>
+
+                    <!-- 子进程 P2 -->
+                    <rect x="192" y="8" width="156" height="66" rx="11" fill="${isForked ? '#ECFDF5' : '#F8FAFC'}" stroke="${isForked ? '#059669' : '#CBD5E1'}" stroke-width="2" ${!isForked ? 'stroke-dasharray="4,3"' : ''} />
+                    <text x="270" y="27" text-anchor="middle" font-size="10.5" font-weight="700" fill="${isForked ? '#065F46' : '#94A3B8'}">子进程 P2 (fork克隆PCB)</text>
+                    <rect x="204" y="36" width="132" height="28" rx="6" fill="#FFFFFF" stroke="${isForked ? '#6EE7B7' : '#E2E8F0'}" />
+                    <text x="270" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="${isForked ? '#047857' : '#94A3B8'}" class="mono">
+                        ${isForked ? 'fd=3 → 系统表项#4' : '尚未执行 fork()'}
+                    </text>
+
+                    <!-- 共享的系统打开文件表项 #4 -->
+                    <rect x="34" y="112" width="292" height="82" rx="12" fill="#FFFBEB" stroke="#D97706" stroke-width="2.4" />
+                    <text x="180" y="133" text-anchor="middle" font-size="11" font-weight="700" fill="#92400E">系统打开文件表 · 共享同一个 [表项 #4]</text>
+                    <text x="180" y="155" text-anchor="middle" font-size="10.5" font-weight="700" fill="#E11D48" class="mono">
+                        ${isForked ? 'f_pos: 0 → 50(父读) → 120(子接力读)!' : 'f_pos = 0 (初始偏移量)'}
+                    </text>
+                    <text x="180" y="177" text-anchor="middle" font-size="10" font-weight="700" fill="#B45309" class="mono">
+                        引用计数 count = ${isForked ? '2 (父进程 + 子进程)' : '1'}
+                    </text>
+
+                    <!-- 内存活跃 inode -->
+                    <rect x="44" y="228" width="272" height="72" rx="12" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+                    <text x="180" y="251" text-anchor="middle" font-size="11" font-weight="700" fill="#065F46">内存活跃 inode 表 · inode#205 (i_count = 1)</text>
+                    <text x="180" y="272" text-anchor="middle" font-size="10" font-weight="600" fill="#047857">
+                        ${isForked ? '共享同一系统表项 → 读写偏移量 f_pos 联动同步！' : '仅有一个系统表项指向此 inode，故 i_count 仍为 1'}
+                    </text>
+
+                    <path d="M 90 74 L 135 108" fill="none" stroke="#059669" stroke-width="2.5" marker-end="url(#s-em)" class="animate-flow" />
+                    <path d="M 180 194 L 180 224" fill="none" stroke="#059669" stroke-width="2.5" marker-end="url(#s-em)" />
+                `;
+
+                if (isForked) {
+                    svg += `<path d="M 270 74 L 225 108" fill="none" stroke="#059669" stroke-width="2.5" marker-end="url(#s-em)" class="animate-flow" />`;
+                }
+            } else {
+                const isBothRead = (st.stepSub === 1);
+                svg += `
+                    <!-- 进程 P1 -->
+                    <rect x="12" y="8" width="156" height="62" rx="11" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+                    <text x="90" y="26" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E40AF">进程 P1 (open第1次)</text>
+                    <rect x="24" y="34" width="132" height="26" rx="6" fill="#FFFFFF" stroke="#93C5FD" />
+                    <text x="90" y="51" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8" class="mono">fd=3 → 系统表项#4</text>
+
+                    <!-- 进程 P2 -->
+                    <rect x="192" y="8" width="156" height="62" rx="11" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2" />
+                    <text x="270" y="26" text-anchor="middle" font-size="10.5" font-weight="700" fill="#5B21B6">进程 P2 (open第2次)</text>
+                    <rect x="204" y="34" width="132" height="26" rx="6" fill="#FFFFFF" stroke="#C4B5FD" />
+                    <text x="270" y="51" text-anchor="middle" font-size="10" font-weight="700" fill="#6D28D9" class="mono">fd=3 → 系统表项#5</text>
+
+                    <!-- 独立系统表项 #4 -->
+                    <rect x="12" y="106" width="156" height="82" rx="11" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+                    <text x="90" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="#1E40AF">系统打开文件表项 #4</text>
+                    <text x="90" y="148" text-anchor="middle" font-size="10" font-weight="700" fill="#E11D48" class="mono">
+                        ${isBothRead ? 'f_pos = 40 (独立!)' : 'f_pos = 0'}
+                    </text>
+                    <text x="90" y="170" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569" class="mono">count = 1</text>
+
+                    <!-- 独立系统表项 #5 -->
+                    <rect x="192" y="106" width="156" height="82" rx="11" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2" />
+                    <text x="270" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="#5B21B6">系统打开文件表项 #5</text>
+                    <text x="270" y="148" text-anchor="middle" font-size="10" font-weight="700" fill="#E11D48" class="mono">
+                        ${isBothRead ? 'f_pos = 120 (独立!)' : 'f_pos = 0'}
+                    </text>
+                    <text x="270" y="170" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569" class="mono">count = 1</text>
+
+                    <!-- 底部合并指向同一个内存 inode -->
+                    <rect x="34" y="224" width="292" height="76" rx="12" fill="#ECFDF5" stroke="#059669" stroke-width="2.2" />
+                    <text x="180" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#065F46">内存活跃 inode 表 · 唯一 inode#205 (i_count = 2)</text>
+                    <text x="180" y="266" text-anchor="middle" font-size="10" font-weight="600" fill="#047857">两个系统表项最终指向同一文件 inode，故 i_count = 2</text>
+                    <text x="180" y="284" text-anchor="middle" font-size="10" font-weight="700" fill="#065F46">两进程各自维护独立 f_pos，读写位置互不干扰！</text>
+
+                    <path d="M 90 70 L 90 102" fill="none" stroke="#2563EB" stroke-width="2.4" marker-end="url(#s-bl)" class="animate-flow" />
+                    <path d="M 270 70 L 270 102" fill="none" stroke="#7C3AED" stroke-width="2.4" marker-end="url(#s-pu)" class="animate-flow" />
+                    <path d="M 90 188 L 130 220" fill="none" stroke="#2563EB" stroke-width="2.4" marker-end="url(#s-bl)" />
+                    <path d="M 270 188 L 230 220" fill="none" stroke="#7C3AED" stroke-width="2.4" marker-end="url(#s-pu)" />
+                `;
+            }
+
+            document.getElementById('svg-share').innerHTML = svg;
+        }
+
+        function nextStep() {
+            stopAutoPlay();
+            const maxStep = getMaxStep();
+            if (currentStep < maxStep) {
+                currentStep++;
+                render();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            stopAutoPlay();
+            if (currentStep > 0) {
+                currentStep--;
+                render();
+            }
+        }
+
+        function resetDemo() {
+            stopAutoPlay();
+            currentStep = 0;
+            render();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => render());
+    </script>
+</body>
+</html>

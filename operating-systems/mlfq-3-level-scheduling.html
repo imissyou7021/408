@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>三级反馈队列调度算法 (MLFQ-3) - 408 交互动画</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #F8FAFC;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --p1: #2563EB;
+    --p1-bg: #EFF6FF;
+    --p2: #16A34A;
+    --p2-bg: #F0FDF4;
+    --p3: #EA580C;
+    --p3-bg: #FFF7ED;
+    --accent: #0F172A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding: 12px 12px 86px 12px;
+    max-width: 540px;
+    margin: 0 auto;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .title { font-size: 16px; font-weight: 800; }
+  .subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .time-badge {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .proc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .proc-card {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    transition: all 0.2s;
+  }
+  .proc-card.running { box-shadow: 0 2px 8px rgba(15,23,42,0.08); transform: translateY(-1px); }
+  .proc-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .pid { font-weight: 800; font-size: 13px; padding: 1px 6px; border-radius: 6px; }
+  .p1-tag { color: var(--p1); background: var(--p1-bg); }
+  .p2-tag { color: var(--p2); background: var(--p2-bg); }
+  .p3-tag { color: var(--p3); background: var(--p3-bg); }
+  .state-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #F1F5F9;
+    color: var(--muted);
+  }
+  .state-run { background: #FEF3C7; color: #B45309; }
+  .state-done { background: #DCFCE7; color: #15803D; }
+  .proc-meta { font-size: 10px; color: var(--muted); margin-bottom: 5px; }
+  .bar-bg { height: 6px; background: #E2E8F0; border-radius: 999px; overflow: hidden; margin-bottom: 4px; }
+  .bar-fill { height: 100%; transition: width 0.25s; }
+  .proc-foot { font-size: 10px; color: var(--text); font-weight: 600; }
+
+  .cpu-box {
+    background: #fff;
+    border: 1.5px dashed #94A3B8;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .cpu-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .cpu-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .cpu-val { font-size: 13px; font-weight: 800; }
+  .slice-row {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+  }
+  .slice-blocks { display: flex; gap: 4px; align-items: center; }
+  .s-block {
+    width: 18px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1.5px solid #CBD5E1;
+    background: #F8FAFC;
+  }
+  .s-block.used { border-color: transparent; }
+
+  .queue-row {
+    display: flex;
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+    min-height: 35px;
+  }
+  .queue-row:last-child { margin-bottom: 0; }
+  .q-name { font-size: 11px; font-weight: 800; width: 92px; flex-shrink: 0; }
+  .q-slots { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .chip { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 6px; color: #fff; }
+  .empty-txt { font-size: 11px; color: #94A3B8; }
+
+  /* 10-slot Gantt */
+  .gantt-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
+  .g-cell {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 5px;
+    height: 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .g-cell.active { color: #fff; border-color: transparent; }
+  .g-sub { font-size: 8px; font-weight: 600; opacity: 0.9; }
+  .g-time {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 2px;
+    margin-top: 3px;
+    font-size: 9px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .explain-box {
+    background: #fff;
+    border-left: 3.5px solid var(--accent);
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  .explain-step { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+  .tag-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 4px;
+    background: #FEF3C7;
+    color: #92400E;
+  }
+  .summary-banner {
+    margin-top: 8px;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    color: #166534;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    display: none;
+  }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(255,255,255,0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex;
+    justify-content: center;
+    z-index: 100;
+  }
+  .bar-inner {
+    width: 100%;
+    max-width: 540px;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr 0.8fr;
+    gap: 8px;
+  }
+  button {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="title">三级反馈队列调度 (MLFQ-3)</div>
+    <div class="subtitle">Q₀(q=1) ＞ Q₁(q=2) ＞ Q₂(q=4) ｜ 逐级降级与跨级抢占</div>
+  </div>
+  <div class="time-badge" id="timeBadge">t = 0</div>
+</div>
+
+<div class="section">
+  <div class="section-title">
+    <span>进程状态（演示 Q₀→Q₁→Q₂ 完整三级降级）</span>
+    <span id="stepCounter">1 / 12</span>
+  </div>
+  <div class="proc-grid" id="procGrid"></div>
+</div>
+
+<div class="section">
+  <div class="section-title"><span>CPU 时间片与三级就绪队列</span><span>越往下时间片越长</span></div>
+  <div class="cpu-box">
+    <div class="cpu-top">
+      <span class="cpu-label">当前执行</span>
+      <span class="cpu-val" id="cpuStatus">空闲</span>
+    </div>
+    <div class="slice-row">
+      <span id="sliceLabel" style="color:var(--muted);font-weight:600;">时间片配额：-</span>
+      <div class="slice-blocks" id="sliceBlocks"></div>
+    </div>
+  </div>
+  <div class="queue-row">
+    <span class="q-name" style="color:#2563EB;">Q₀ 最高 (q=1)</span>
+    <div class="q-slots" id="q0Slots"></div>
+  </div>
+  <div class="queue-row">
+    <span class="q-name" style="color:#0D9488;">Q₁ 中优 (q=2)</span>
+    <div class="q-slots" id="q1Slots"></div>
+  </div>
+  <div class="queue-row">
+    <span class="q-name" style="color:#64748B;">Q₂ 底层 (q=4)</span>
+    <div class="q-slots" id="q2Slots"></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title"><span>CPU 甘特图 (0 ~ 10)</span><span>每格标注队列层级</span></div>
+  <div class="gantt-grid" id="ganttGrid"></div>
+  <div class="g-time">
+    <span>0-1</span><span>1-2</span><span>2-3</span><span>3-4</span><span>4-5</span><span>5-6</span><span>6-7</span><span>7-8</span><span>8-9</span><span>9-10</span>
+  </div>
+</div>
+
+<div class="section" style="margin-bottom:0;">
+  <div class="explain-box">
+    <div class="explain-step" id="explainTitle"></div>
+    <div id="explainText"></div>
+  </div>
+  <div class="summary-banner" id="summaryBanner">
+    全部完成！周转时间：P1=10，P2=6，P3=1 ｜ 平均周转时间 = (10 + 6 + 1) / 3 = 5.67
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="bar-inner">
+    <button id="prevBtn" onclick="prevStep()">◀ 上一步</button>
+    <button id="playBtn" class="btn-primary" onclick="togglePlay()">▶ 自动播放</button>
+    <button id="nextBtn" onclick="nextStep()">下一步 ▶</button>
+    <button onclick="resetSteps()">重置</button>
+  </div>
+</div>
+
+<script>
+const procsMeta = {
+  P1: { name: 'P1', arr: 0, total: 6, type: '长任务', color: '#2563EB', tag: 'p1-tag' },
+  P2: { name: 'P2', arr: 2, total: 3, type: '中任务', color: '#16A34A', tag: 'p2-tag' },
+  P3: { name: 'P3', arr: 5, total: 1, type: '短任务', color: '#EA580C', tag: 'p3-tag' }
+};
+
+const steps = [
+  {
+    t: 't = 0',
+    title: 't = 0 ｜ P1 到达最高优 Q₀ (q=1)',
+    badge: '新进程进Q₀',
+    text: '长任务 P1（需 6）到达，进入最高优 Q₀（时间片仅 q=1），立即开始试跑。',
+    cpu: 'P1 (运行于 Q₀)',
+    sliceText: 'Q₀ 配额 q=1：已用 0 / 1',
+    sliceTotal: 1, sliceUsed: 0, sliceColor: '#2563EB',
+    q0: [], q1: [], q2: [],
+    gantt: [],
+    procs: {
+      P1: { rem: 6, state: '运行(Q₀)', cls: 'state-run', ta: '-' },
+      P2: { rem: 3, state: '未到达', cls: '', ta: '-' },
+      P3: { rem: 1, state: '未到达', cls: '', ta: '-' }
+    }
+  },
+  {
+    t: 't = 1',
+    title: 't = 1 ｜ P1 用完 Q₀ 时间片，降入 Q₁ (q=2)',
+    badge: '第1次降级',
+    text: 'P1 用光 Q₀ 的 q=1 仍剩 5 单位，降级入 Q₁！此时 Q₀ 为空，调度器从 Q₁ 取出 P1 运行（时间片扩大为 q=2）。',
+    cpu: 'P1 (运行于 Q₁)',
+    sliceText: 'Q₁ 配额 q=2：已用 0 / 2',
+    sliceTotal: 2, sliceUsed: 0, sliceColor: '#2563EB',
+    q0: [], q1: [], q2: [],
+    gantt: [{p:'P1',q:'Q₀'}],
+    procs: {
+      P1: { rem: 5, state: '运行(Q₁)', cls: 'state-run', ta: '-' },
+      P2: { rem: 3, state: '未到达', cls: '', ta: '-' },
+      P3: { rem: 1, state: '未到达', cls: '', ta: '-' }
+    }
+  },
+  {
+    t: 't = 2',
+    title: 't = 2 ｜ P2 到达 Q₀，立即抢占 Q₁ 的 P1！',
+    badge: '高优抢占',
+    text: 'P1 在 Q₁ 刚跑 1/2 时间片，新进程 P2（需 3）到达高优 Q₀！Q₀ 非空立刻抢占，P1 退回 Q₁ 队尾，P2 上 CPU（q=1）。',
+    cpu: 'P2 (运行于 Q₀)',
+    sliceText: 'Q₀ 配额 q=1：已用 0 / 1',
+    sliceTotal: 1, sliceUsed: 0, sliceColor: '#16A34A',
+    q0: [], q1: ['P1'], q2: [],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'}],
+    procs: {
+      P1: { rem: 4, state: '被抢占→Q₁', cls: '', ta: '-' },
+      P2: { rem: 3, state: '运行(Q₀)', cls: 'state-run', ta: '-' },
+      P3: { rem: 1, state: '未到达', cls: '', ta: '-' }
+    }
+  },
+  {
+    t: 't = 3',
+    title: 't = 3 ｜ P2 耗尽 Q₀ 降入 Q₁ 队尾，P1 恢复运行',
+    badge: '同级排队',
+    text: 'P2 用完 Q₀ 的 q=1（剩 2），降级排入 Q₁ 队尾（排在 P1 后面！）。Q₀ 空，Q₁ 队头 P1 重新上 CPU 获得完整 q=2 配额。',
+    cpu: 'P1 (运行于 Q₁)',
+    sliceText: 'Q₁ 配额 q=2：已用 0 / 2',
+    sliceTotal: 2, sliceUsed: 0, sliceColor: '#2563EB',
+    q0: [], q1: ['P2'], q2: [],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'}],
+    procs: {
+      P1: { rem: 4, state: '运行(Q₁)', cls: 'state-run', ta: '-' },
+      P2: { rem: 2, state: '降级→Q₁', cls: '', ta: '-' },
+      P3: { rem: 1, state: '未到达', cls: '', ta: '-' }
+    }
+  },
+  {
+    t: 't = 4',
+    title: 't = 4 ｜ P1 在 Q₁ 继续运行第 2 单位',
+    badge: 'Q₁时间片内',
+    text: 'P1 在 Q₁ 已用 1/2 时间片（还剩 3 单位），继续占用 CPU，P2 在 Q₁ 等待。',
+    cpu: 'P1 (运行于 Q₁)',
+    sliceText: 'Q₁ 配额 q=2：已用 1 / 2',
+    sliceTotal: 2, sliceUsed: 1, sliceColor: '#2563EB',
+    q0: [], q1: ['P2'], q2: [],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'},{p:'P1',q:'Q₁'}],
+    procs: {
+      P1: { rem: 3, state: '运行(Q₁)', cls: 'state-run', ta: '-' },
+      P2: { rem: 2, state: 'Q₁等待', cls: '', ta: '-' },
+      P3: { rem: 1, state: '未到达', cls: '', ta: '-' }
+    }
+  },
+  {
+    t: 't = 5',
+    title: 't = 5 ｜ P1 耗尽 Q₁ 降入最底层 Q₂！P3 到达 Q₀',
+    badge: '第2次降级→Q₂',
+    text: 'P1 用光 Q₁ 的 q=2 仍剩 2 单位，被降级入最底层 Q₂（q=4）！同时短任务 P3（需 1）到达最高优 Q₀，立即抢占执行！',
+    cpu: 'P3 (运行于 Q₀)',
+    sliceText: 'Q₀ 配额 q=1：已用 0 / 1',
+    sliceTotal: 1, sliceUsed: 0, sliceColor: '#EA580C',
+    q0: [], q1: ['P2'], q2: ['P1'],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P1',q:'Q₁'}],
+    procs: {
+      P1: { rem: 2, state: '降级→Q₂', cls: '', ta: '-' },
+      P2: { rem: 2, state: 'Q₁等待', cls: '', ta: '-' },
+      P3: { rem: 1, state: '运行(Q₀)', cls: 'state-run', ta: '-' }
+    }
+  },
+  {
+    t: 't = 6',
+    title: 't = 6 ｜ P3 在 Q₀ 秒完！按级调度 Q₁ 的 P2',
+    badge: '短任务极速完成',
+    text: 'P3 在 Q₀ 仅用 1 单位直接完成（周转 = 6 - 5 = 1）！此时 Q₀ 空，系统先看中间层 Q₁（非空），调度 P2 运行（q=2）。',
+    cpu: 'P2 (运行于 Q₁)',
+    sliceText: 'Q₁ 配额 q=2：已用 0 / 2',
+    sliceTotal: 2, sliceUsed: 0, sliceColor: '#16A34A',
+    q0: [], q1: [], q2: ['P1'],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P1',q:'Q₁'},{p:'P3',q:'Q₀'}],
+    procs: {
+      P1: { rem: 2, state: 'Q₂等待', cls: '', ta: '-' },
+      P2: { rem: 2, state: '运行(Q₁)', cls: 'state-run', ta: '-' },
+      P3: { rem: 0, state: '已完成', cls: 'state-done', ta: '1' }
+    }
+  },
+  {
+    t: 't = 7',
+    title: 't = 7 ｜ P2 在 Q₁ 继续运行最后 1 单位',
+    badge: 'Q₁时间片内',
+    text: 'P2 在 Q₁ 已跑 1/2 时间片（剩 1 单位），继续执行；Q₂ 的 P1 需等 Q₀ 和 Q₁ 都空了才能上。',
+    cpu: 'P2 (运行于 Q₁)',
+    sliceText: 'Q₁ 配额 q=2：已用 1 / 2',
+    sliceTotal: 2, sliceUsed: 1, sliceColor: '#16A34A',
+    q0: [], q1: [], q2: ['P1'],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P1',q:'Q₁'},{p:'P3',q:'Q₀'},{p:'P2',q:'Q₁'}],
+    procs: {
+      P1: { rem: 2, state: 'Q₂等待', cls: '', ta: '-' },
+      P2: { rem: 1, state: '运行(Q₁)', cls: 'state-run', ta: '-' },
+      P3: { rem: 0, state: '已完成', cls: 'state-done', ta: '1' }
+    }
+  },
+  {
+    t: 't = 8',
+    title: 't = 8 ｜ P2 完成！Q₀、Q₁ 均空，调度底层 Q₂ 的 P1',
+    badge: '底层Q₂兜底',
+    text: 'P2 在 Q₁ 完成（周转 = 8 - 2 = 6）。此时 Q₀、Q₁ 都空了，终于轮到最底层 Q₂ 的 P1（大时间片 q=4，足够跑完剩 2 单位）。',
+    cpu: 'P1 (运行于 Q₂)',
+    sliceText: 'Q₂ 配额 q=4：已用 0 / 4',
+    sliceTotal: 4, sliceUsed: 0, sliceColor: '#2563EB',
+    q0: [], q1: [], q2: [],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P1',q:'Q₁'},{p:'P3',q:'Q₀'},{p:'P2',q:'Q₁'},{p:'P2',q:'Q₁'}],
+    procs: {
+      P1: { rem: 2, state: '运行(Q₂)', cls: 'state-run', ta: '-' },
+      P2: { rem: 0, state: '已完成', cls: 'state-done', ta: '6' },
+      P3: { rem: 0, state: '已完成', cls: 'state-done', ta: '1' }
+    }
+  },
+  {
+    t: 't = 9',
+    title: 't = 9 ｜ P1 在 Q₂ 冲刺最后 1 单位',
+    badge: 'Q₂大时间片',
+    text: 'P1 在 Q₂ 已跑 1/4 时间片，还剩最后 1 单位时间，继续执行。',
+    cpu: 'P1 (运行于 Q₂)',
+    sliceText: 'Q₂ 配额 q=4：已用 1 / 4',
+    sliceTotal: 4, sliceUsed: 1, sliceColor: '#2563EB',
+    q0: [], q1: [], q2: [],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P1',q:'Q₁'},{p:'P3',q:'Q₀'},{p:'P2',q:'Q₁'},{p:'P2',q:'Q₁'},{p:'P1',q:'Q₂'}],
+    procs: {
+      P1: { rem: 1, state: '运行(Q₂)', cls: 'state-run', ta: '-' },
+      P2: { rem: 0, state: '已完成', cls: 'state-done', ta: '6' },
+      P3: { rem: 0, state: '已完成', cls: 'state-done', ta: '1' }
+    }
+  },
+  {
+    t: 't = 10',
+    title: 't = 10 ｜ P1 完成，三级调度全部结束！',
+    badge: '全部完成',
+    text: 'P1 在 t=10 全部执行完毕（周转 = 10 - 0 = 10）。平均周转时间 = (10 + 6 + 1) / 3 = 5.67。',
+    cpu: '空闲（全部完成）',
+    sliceText: '时间片配额：已全部结束',
+    sliceTotal: 0, sliceUsed: 0, sliceColor: '#2563EB',
+    q0: [], q1: [], q2: [],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P1',q:'Q₁'},{p:'P3',q:'Q₀'},{p:'P2',q:'Q₁'},{p:'P2',q:'Q₁'},{p:'P1',q:'Q₂'},{p:'P1',q:'Q₂'}],
+    procs: {
+      P1: { rem: 0, state: '已完成', cls: 'state-done', ta: '10' },
+      P2: { rem: 0, state: '已完成', cls: 'state-done', ta: '6' },
+      P3: { rem: 0, state: '已完成', cls: 'state-done', ta: '1' }
+    },
+    done: true
+  },
+  {
+    t: '总结',
+    title: '三级反馈队列 408 核心复盘',
+    badge: '考场速记',
+    text: '① 长任务 P1 逐级下沉（Q₀→Q₁→Q₂），每次时间片翻倍（1→2→4）减少切换；② 中任务 P2 停在 Q₁ 结束；③ 短任务 P3 在 Q₀ 瞬间完成（周转仅 1）。',
+    cpu: '空闲（全部完成）',
+    sliceText: '层级越深，优先级越低，但单次时间片越长',
+    sliceTotal: 0, sliceUsed: 0, sliceColor: '#2563EB',
+    q0: [], q1: [], q2: [],
+    gantt: [{p:'P1',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P2',q:'Q₀'},{p:'P1',q:'Q₁'},{p:'P1',q:'Q₁'},{p:'P3',q:'Q₀'},{p:'P2',q:'Q₁'},{p:'P2',q:'Q₁'},{p:'P1',q:'Q₂'},{p:'P1',q:'Q₂'}],
+    procs: {
+      P1: { rem: 0, state: '已完成', cls: 'state-done', ta: '10' },
+      P2: { rem: 0, state: '已完成', cls: 'state-done', ta: '6' },
+      P3: { rem: 0, state: '已完成', cls: 'state-done', ta: '1' }
+    },
+    done: true
+  }
+];
+
+let idx = 0, timer = null;
+
+function render() {
+  const s = steps[idx];
+  document.getElementById('timeBadge').textContent = s.t;
+  document.getElementById('stepCounter').textContent = `${idx + 1} / ${steps.length}`;
+  document.getElementById('cpuStatus').textContent = s.cpu;
+  document.getElementById('sliceLabel').textContent = s.sliceText;
+  document.getElementById('explainTitle').innerHTML = `${s.title}<span class="tag-badge">${s.badge}</span>`;
+  document.getElementById('explainText').textContent = s.text;
+  document.getElementById('summaryBanner').style.display = s.done ? 'block' : 'none';
+
+  const sb = document.getElementById('sliceBlocks');
+  sb.innerHTML = '';
+  for (let i = 0; i < s.sliceTotal; i++) {
+    const used = i < s.sliceUsed;
+    sb.innerHTML += `<div class="s-block ${used ? 'used' : ''}" style="${used ? 'background:'+s.sliceColor : ''}"></div>`;
+  }
+
+  const pg = document.getElementById('procGrid');
+  pg.innerHTML = '';
+  ['P1','P2','P3'].forEach(pid => {
+    const m = procsMeta[pid];
+    const p = s.procs[pid];
+    const pct = ((m.total - p.rem) / m.total) * 100;
+    const isRun = p.cls === 'state-run';
+    pg.innerHTML += `
+      <div class="proc-card ${isRun ? 'running' : ''}" style="${isRun ? 'border-color:'+m.color : ''}">
+        <div class="proc-top">
+          <span class="pid ${m.tag}">${pid}</span>
+          <span class="state-pill ${p.cls}">${p.state}</span>
+        </div>
+        <div class="proc-meta">${m.type}｜到:${m.arr} 需:${m.total}</div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${m.color};"></div></div>
+        <div class="proc-foot">剩:${p.rem}｜周转:${p.ta}</div>
+      </div>`;
+  });
+
+  renderQueue('q0Slots', s.q0);
+  renderQueue('q1Slots', s.q1);
+  renderQueue('q2Slots', s.q2);
+
+  const gg = document.getElementById('ganttGrid');
+  gg.innerHTML = '';
+  for (let i = 0; i < 10; i++) {
+    const item = s.gantt[i];
+    if (item) {
+      gg.innerHTML += `<div class="g-cell active" style="background:${procsMeta[item.p].color};"><span>${item.p}</span><span class="g-sub">${item.q}</span></div>`;
+    } else {
+      gg.innerHTML += `<div class="g-cell" style="color:#CBD5E1;">-</div>`;
+    }
+  }
+
+  document.getElementById('prevBtn').disabled = idx === 0;
+  document.getElementById('nextBtn').disabled = idx === steps.length - 1;
+}
+
+function renderQueue(id, arr) {
+  const el = document.getElementById(id);
+  if (!arr.length) { el.innerHTML = '<span class="empty-txt">空</span>'; return; }
+  el.innerHTML = arr.map(pid => `<span class="chip" style="background:${procsMeta[pid].color};">${pid}</span>`).join('');
+}
+
+function nextStep() { if (idx < steps.length - 1) { idx++; render(); } else stopPlay(); }
+function prevStep() { if (idx > 0) { idx--; render(); } }
+function resetSteps() { stopPlay(); idx = 0; render(); }
+function togglePlay() {
+  if (timer) stopPlay();
+  else {
+    if (idx === steps.length - 1) idx = 0;
+    render();
+    document.getElementById('playBtn').textContent = '⏸ 暂停';
+    timer = setInterval(() => { if (idx < steps.length - 1) { idx++; render(); } else stopPlay(); }, 1800);
+  }
+}
+function stopPlay() { if (timer) { clearInterval(timer); timer = null; } document.getElementById('playBtn').textContent = '▶ 自动播放'; }
+
+render();
+</script>
+</body>
+</html>

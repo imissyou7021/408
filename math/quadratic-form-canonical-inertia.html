@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研线代：二次型 → 标准形 → 规范形 → 惯性定理 → 正定全图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 禁止画布触摸默认滚动以便顺畅拖动测试点 */
+        #canvas-tab-3 {
+            touch-action: none;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 3 个胶囊切换 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block shrink-0"></span>
+                    <h1 class="text-[13.5px] font-black text-slate-900 tracking-tight truncate">二次型 → 标准形 → 规范形 → 惯性 → 正定</h1>
+                </div>
+                <span id="header-badge" class="font-mono-code text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0 ml-1">
+                    步骤 0/3
+                </span>
+            </div>
+
+            <!-- 3 个胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    1. 标准形与规范形
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. 惯性定理怎么来
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. 正定二次型实验
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 标准形与规范形 ==================== -->
+        <section id="view-tab-1" class="my-auto py-1 flex-1 flex flex-col justify-between gap-1.5">
+
+            <!-- 方程与矩阵实时对照卡 -->
+            <div id="t1-formula-card" class="card-pure rounded-2xl p-2 bg-slate-50/70">
+                <div class="flex items-center justify-between mb-1">
+                    <span id="t1-stage-tag" class="px-2 py-0.2 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
+                        第0步 · 二次型起源
+                    </span>
+                    <span id="t1-transform-pill" class="font-mono-code text-[10px] font-bold text-slate-500">
+                        含交叉项 -4x₁x₂
+                    </span>
+                </div>
+
+                <!-- 左侧多项式 + 右侧实对称矩阵 -->
+                <div class="grid grid-cols-12 gap-1.5 items-center font-mono-code">
+                    <div class="col-span-7 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+                        <div class="text-[9px] font-sans font-bold text-slate-400">二次型方程 (=1 轨迹)</div>
+                        <div id="t1-poly-text" class="text-[11px] font-black text-slate-900 mt-0.5 leading-snug">
+                            5x₁² <span class="text-rose-600">- 4x₁x₂</span> + 2x₂² = 1
+                        </div>
+                        <div id="t1-poly-sub" class="text-[9.5px] font-sans text-slate-500 mt-0.5">
+                            平方项放对角，交叉项平分两半
+                        </div>
+                    </div>
+
+                    <div class="col-span-5 bg-white border border-blue-200 rounded-xl px-2 py-1 text-center">
+                        <div id="t1-mat-label" class="text-[9px] font-sans font-bold text-blue-700 mb-0.5">实对称矩阵 A</div>
+                        <div id="t1-mat-grid" class="grid grid-cols-2 gap-1 text-[11px] font-black">
+                            <div class="bg-blue-50 text-blue-800 rounded py-0.5">5</div>
+                            <div class="bg-rose-50 text-rose-700 rounded py-0.5">-2</div>
+                            <div class="bg-rose-50 text-rose-700 rounded py-0.5">-2</div>
+                            <div class="bg-blue-50 text-blue-800 rounded py-0.5">2</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas 几何变换舞台（歪椭圆 → 正交旋转摆正 → 伸缩变正圆） -->
+            <div id="t1-canvas-wrap" class="card-pure rounded-2xl p-1.5 relative flex-1 min-h-[210px] flex items-center justify-center overflow-hidden">
+                <canvas id="canvas-tab-1" class="w-full h-full block"></canvas>
+
+                <!-- 左上角几何属性标签 -->
+                <div class="absolute top-2 left-2 bg-white/95 border border-slate-200 rounded-xl px-2 py-1 text-[10px] font-bold pointer-events-none leading-tight">
+                    <div id="t1-geom-title" class="text-slate-900">几何形态：歪斜椭圆</div>
+                    <div id="t1-geom-sub" class="font-mono-code text-[9.5px] text-rose-600">交叉项导致主轴倾斜</div>
+                </div>
+
+                <!-- 右上角惯性指数徽章 -->
+                <div class="absolute top-2 right-2 bg-emerald-50/95 border border-emerald-200 rounded-xl px-2 py-1 font-mono-code text-[9.5px] font-black text-emerald-800 pointer-events-none">
+                    p=2, q=0
+                </div>
+            </div>
+
+            <!-- 第3步专属：三阶进化总览对比卡（默认折叠显示精简条，第3步高亮展开） -->
+            <div id="t1-summary-strip" class="card-pure rounded-2xl p-2 bg-white text-[10px]">
+                <div class="grid grid-cols-3 gap-1 text-center">
+                    <div id="sum-col-0" class="rounded-xl p-1.5 bg-amber-50/70 border border-amber-200">
+                        <div class="font-black text-amber-900">① 原二次型</div>
+                        <div class="font-mono-code text-[9px] text-slate-700 mt-0.5">一般对称阵 A</div>
+                        <div class="text-[9px] text-slate-500 mt-0.5">歪斜图形(含交叉项)</div>
+                    </div>
+                    <div id="sum-col-1" class="rounded-xl p-1.5 bg-slate-50 border border-slate-200">
+                        <div class="font-black text-blue-800">② 标准形</div>
+                        <div class="font-mono-code text-[9px] text-slate-700 mt-0.5">任意对角阵 Λ</div>
+                        <div class="text-[9px] text-slate-500 mt-0.5">正交旋转摆正(特征值)</div>
+                    </div>
+                    <div id="sum-col-2" class="rounded-xl p-1.5 bg-slate-50 border border-slate-200">
+                        <div class="font-black text-emerald-800">③ 规范形</div>
+                        <div class="font-mono-code text-[9px] text-slate-700 mt-0.5">diag(Iₚ,-I_q,O)</div>
+                        <div class="text-[9px] text-slate-500 mt-0.5">伸缩归一(只留±1,0)</div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: 惯性定理怎么来的 ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 反证假设两组标准形对照卡 -->
+            <div class="card-pure rounded-2xl p-2 bg-slate-50/70">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-black text-slate-900">反证假设：同一 3 元二次型化出两组标准形</span>
+                    <span id="t2-contra-pill" class="font-mono-code text-[9.5px] font-black px-2 py-0.2 rounded-full bg-purple-100 text-purple-800">
+                        设 p=2 &gt; r=1
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 font-mono-code text-[10px]">
+                    <div id="t2-card-y" class="bg-white border border-emerald-200 rounded-xl px-2 py-1.5">
+                        <div class="font-sans font-black text-emerald-800 text-[10px]">变换① (正项 p = 2)</div>
+                        <div class="font-bold text-slate-800 mt-0.5">f = y₁² + y₂² - y₃²</div>
+                        <div class="text-[9px] font-sans text-emerald-700 mt-0.5">令 y₃=0 → 2维绿平面 V⁺</div>
+                    </div>
+                    <div id="t2-card-z" class="bg-white border border-rose-200 rounded-xl px-2 py-1.5">
+                        <div class="font-sans font-black text-rose-800 text-[10px]">变换② (正项 r = 1)</div>
+                        <div class="font-bold text-slate-800 mt-0.5">f = z₁² - z₂² - z₃²</div>
+                        <div class="text-[9px] font-sans text-rose-700 mt-0.5">令 z₁=0 → 2维红平面 V⁻</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3D 透视维度碰撞 Canvas 舞台 -->
+            <div id="t2-canvas-wrap" class="card-pure rounded-2xl p-1.5 relative flex-1 min-h-[218px] flex items-center justify-center overflow-hidden">
+                <canvas id="canvas-tab-2" class="w-full h-full block"></canvas>
+
+                <!-- 左上角维度公式 HUD -->
+                <div class="absolute top-2 left-2 bg-white/95 border border-slate-200 rounded-xl px-2 py-1 font-mono-code text-[9.5px] leading-tight pointer-events-none">
+                    <div class="font-bold text-slate-700">三维空间 ℝ³ 维数碰撞：</div>
+                    <div id="t2-dim-hud" class="font-black text-blue-700 mt-0.5">dim V⁺(2) + dim V⁻(2) = 4 &gt; 3</div>
+                </div>
+
+                <!-- 右上角方程组自由度提示 -->
+                <div class="absolute top-2 right-2 bg-amber-50/95 border border-amber-200 rounded-xl px-2 py-1 text-[9.5px] font-bold text-amber-900 pointer-events-none text-right leading-tight">
+                    <div>2个方程 · 3个未知数</div>
+                    <div class="font-mono-code text-[9px] text-rose-600">{ y₃=0, z₁=0 } 必有非零解</div>
+                </div>
+            </div>
+
+            <!-- 大白话直觉总结条 -->
+            <div class="bg-blue-50/90 border border-blue-200 rounded-xl px-2.5 py-1.5 text-[11px] text-blue-950 leading-snug flex items-center gap-1.5">
+                <span class="text-base shrink-0">🥣</span>
+                <span><strong>大白话总结：</strong>你把一个碗斜着拉扁，<strong>碗还是碗（p=2, q=0）</strong>，绝不可能拉成马鞍（p=1, q=1）！</span>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 正定二次型实验室 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 4 个预设按钮网格 -->
+            <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[10px] font-bold">
+                <button id="pd-btn-0" onclick="selectPreset(0)" class="py-1.5 px-1 rounded-xl bg-emerald-600 text-white shadow-2xs transition-all leading-tight">
+                    <div>① 正定</div>
+                    <div class="font-mono-code text-[8.5px] opacity-90">开口向上碗</div>
+                </button>
+                <button id="pd-btn-1" onclick="selectPreset(1)" class="py-1.5 px-1 rounded-xl bg-white text-slate-700 transition-all leading-tight">
+                    <div>② 负定</div>
+                    <div class="font-mono-code text-[8.5px] text-slate-400">倒扣大碗</div>
+                </button>
+                <button id="pd-btn-2" onclick="selectPreset(2)" class="py-1.5 px-1 rounded-xl bg-white text-slate-700 transition-all leading-tight">
+                    <div>③ 不定</div>
+                    <div class="font-mono-code text-[8.5px] text-slate-400">马鞍面</div>
+                </button>
+                <button id="pd-btn-3" onclick="selectPreset(3)" class="py-1.5 px-1 rounded-xl bg-white text-slate-700 transition-all leading-tight">
+                    <div>④ 半正定</div>
+                    <div class="font-mono-code text-[8.5px] text-slate-400">U形槽</div>
+                </button>
+            </div>
+
+            <!-- 3D 曲面网格 + 可拖动测试点 Canvas -->
+            <div id="t3-canvas-wrap" class="card-pure rounded-2xl p-1.5 relative flex-1 min-h-[210px] flex items-center justify-center overflow-hidden">
+                <canvas id="canvas-tab-3" class="w-full h-full block"></canvas>
+
+                <!-- 左上角：实时测试点 P(x1, x2) 与函数值 f(x1, x2) -->
+                <div class="absolute top-2 left-2 bg-white/95 border border-slate-200 rounded-xl px-2 py-1 font-mono-code text-[10px] pointer-events-none leading-tight shadow-2xs">
+                    <div id="t3-eq-label" class="font-bold text-slate-600">f = 2x₁² + 2x₁x₂ + 2x₂²</div>
+                    <div id="t3-pt-val" class="font-black text-emerald-700 mt-0.5">P(0.8, 0.5) → f = +2.58 &gt; 0</div>
+                </div>
+
+                <!-- 右上角手指拖动提示 -->
+                <div class="absolute top-2 right-2 bg-blue-50/95 border border-blue-200 rounded-xl px-2 py-1 text-[9.5px] font-bold text-blue-800 pointer-events-none">
+                    👆 手指拖动红点测函数值
+                </div>
+            </div>
+
+            <!-- 考研两大判别法实时验算卡（特征值法 & 顺序主子式法） -->
+            <div class="grid grid-cols-2 gap-1.5 font-mono-code text-[10px]">
+                <div id="t3-eig-card" class="card-pure rounded-2xl p-2 bg-emerald-50/40 border-emerald-200">
+                    <div class="flex items-center justify-between font-sans font-black text-[10.5px] text-slate-900 mb-0.5">
+                        <span>判别法①：特征值</span>
+                        <span id="t3-eig-badge" class="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[9px]">全 &gt; 0 ✓</span>
+                    </div>
+                    <div id="t3-eig-vals" class="font-bold text-emerald-800">λ₁ = 3, λ₂ = 1</div>
+                    <div id="t3-eig-desc" class="font-sans text-[9.5px] text-slate-600 mt-0.5">正惯性指数 p = 2 = n</div>
+                </div>
+
+                <div id="t3-minor-card" class="card-pure rounded-2xl p-2 bg-emerald-50/40 border-emerald-200">
+                    <div class="flex items-center justify-between font-sans font-black text-[10.5px] text-slate-900 mb-0.5">
+                        <span>判别法②：顺序主子式</span>
+                        <span id="t3-minor-badge" class="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[9px]">全 &gt; 0 ✓</span>
+                    </div>
+                    <div id="t3-minor-vals" class="font-bold text-emerald-800">Δ₁ = 2, Δ₂ = 3</div>
+                    <div id="t3-minor-desc" class="font-sans text-[9.5px] text-slate-600 mt-0.5">各阶左上角行列式全正</div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 底部固定单手控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态简明解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-blue-700">第0步：二次型起源与对称矩阵构造</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">STEP 0</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    只有二次项的多项式叫<strong>二次型</strong>。为了享受实对称矩阵的优良性质，把交叉项系数 <code class="font-mono-code font-bold text-rose-600">-4</code> 平分成两个 <code class="font-mono-code font-bold">-2</code> 对称填入矩阵。
+                </p>
+            </div>
+
+            <!-- 步进按钮组 (Tab 1 & Tab 2) -->
+            <div id="step-controls" class="grid grid-cols-4 gap-2">
+                <button onclick="resetStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (1/3)
+                </button>
+            </div>
+
+            <!-- Tab 3 快捷按钮组 -->
+            <div id="tab3-controls" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 回看标准形与规范形
+                </button>
+                <button onclick="resetTestPoint()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    ↺ 复位测试点 P(0.8, 0.5)
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 全局状态
+         */
+        const state = {
+            tab: 1,
+            step1: 0, // Tab 1: 0..3
+            anim1Progress: 0, // 0 = 原歪斜椭圆, 1 = 正交旋转摆正(标准形), 2 = 伸缩变换压成正圆(规范形)
+            step2: 0, // Tab 2: 0..3
+            anim2Progress: 0, // 0..3 平滑动画插值
+            presetIdx: 0, // Tab 3: 0=正定, 1=负定, 2=不定, 3=半正定
+            testPt: { x: 0.8, y: 0.5 }, // Tab 3 可拖动测试点
+            isDragging: false
+        };
+
+        // Tab 1 4步说明配置
+        const TAB1_STEPS = [
+            {
+                tag: 'STEP 0 · 起源',
+                stageTag: '第0步 · 二次型起源',
+                stageCls: 'bg-amber-100 text-amber-800 border-amber-300',
+                pill: '含交叉项 -4x₁x₂',
+                poly: '5x₁² <span class="text-rose-600">- 4x₁x₂</span> + 2x₂² = 1',
+                polySub: '平方项放对角，交叉项平分两半',
+                matLabel: '实对称矩阵 A',
+                matVals: ['5', '-2', '-2', '2'],
+                matHighlight: 'origin',
+                geomTitle: '几何形态：歪斜椭圆',
+                geomSub: '交叉项 -4x₁x₂ 导致长短轴倾斜',
+                title: '第0步：二次型起源与对称矩阵构造',
+                desc: '只有二次项的多项式叫<strong>二次型</strong>。为构造实对称矩阵 <code class="font-mono-code font-bold">A</code>，平方项放主对角线，交叉项系数 <code class="font-mono-code font-bold text-rose-600">-4</code> 平分成两个 <code class="font-mono-code font-bold">-2</code> 对称填入。'
+            },
+            {
+                tag: 'STEP 1 · 标准形',
+                stageTag: '第1步 · 正交变换 → 标准形',
+                stageCls: 'bg-blue-100 text-blue-800 border-blue-300',
+                pill: 'x = Qy (刚性旋转)',
+                poly: '<span class="text-blue-700">6y₁² + 1y₂²</span> = 1',
+                polySub: '交叉项消失！系数 6, 1 是特征值',
+                matLabel: '对角矩阵 Λ (特征值)',
+                matVals: ['6', '0', '0', '1'],
+                matHighlight: 'diag',
+                geomTitle: '几何形态：摆正的椭圆',
+                geomSub: '坐标轴旋转 θ≈-26.6°，形状大小不变',
+                title: '第1步：正交旋转消交叉项 → 得到【标准形】',
+                desc: '做正交变换 <code class="font-mono-code font-bold">x = Qy</code>，相当于<strong>刚性旋转新坐标轴 (y₁, y₂)</strong> 对齐椭圆主轴！交叉项彻底消失，标准形系数 <strong>6 和 1 恰好是 A 的特征值</strong>。'
+            },
+            {
+                tag: 'STEP 2 · 规范形',
+                stageTag: '第2步 · 伸缩变换 → 规范形',
+                stageCls: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                pill: 'y₁=z₁/√6, y₂=z₂',
+                poly: '<span class="text-emerald-700">+z₁² + z₂²</span> = 1',
+                polySub: '系数全归一，只剩 +1, -1, 0',
+                matLabel: '规范形矩阵 diag(I₂)',
+                matVals: ['+1', '0', '0', '+1'],
+                matHighlight: 'canon',
+                geomTitle: '几何形态：标准单位正圆',
+                geomSub: '沿 y₁ 轴压缩 √6 倍，只留正负符号',
+                title: '第2步：坐标轴伸缩归一 → 得到【规范形】',
+                desc: '在标准形上做可逆伸缩 <code class="font-mono-code font-bold">z₁ = √6 y₁</code>，把椭圆压成<strong>单位正圆</strong>！规范形系数<strong>只允许出现 +1、-1、0</strong>，完全剥离尺寸，只保留正负项个数。'
+            },
+            {
+                tag: 'STEP 3 · 总览',
+                stageTag: '第3步 · 三阶进化考研总览',
+                stageCls: 'bg-purple-100 text-purple-800 border-purple-300',
+                pill: '合同变换 CᵀAC = B',
+                poly: '原二次型 → 标准形 → 规范形',
+                polySub: '核心不变基因：正负惯性指数 (p, q)',
+                matLabel: '唯一规范形 (p=2,q=0)',
+                matVals: ['+1', '0', '0', '+1'],
+                matHighlight: 'canon',
+                geomTitle: '考研结论：规范形唯一！',
+                geomSub: '标准形不唯一，但规范形全宇宙唯一',
+                title: '第3步：三阶进化总览与考研核心区别',
+                desc: '<strong>标准形不唯一</strong>（正交变换得特征值，配方法得其他系数）；但继续把正系数除以自身开方归一后，得到的<strong>规范形永远唯一</strong>！'
+            }
+        ];
+
+        // Tab 2 惯性定理 4 步说明配置
+        const TAB2_STEPS = [
+            {
+                tag: 'STEP 1 · 反证假设',
+                title: '第1步（反证假设）：假设同一二次型化出正项个数不同的标准形',
+                desc: '假设 3 元二次型 <code class="font-mono-code font-bold">f(x)</code> 经两种可逆变换化为：<br>① <code class="font-mono-code font-bold text-emerald-700">y₁² + y₂² - y₃²</code>（正项 <strong>p=2</strong>）与 ② <code class="font-mono-code font-bold text-rose-700">z₁² - z₂² - z₃²</code>（正项 <strong>r=1</strong>），不妨设 <strong>p &gt; r</strong>。'
+            },
+            {
+                tag: 'STEP 2 · 锁定全正平面',
+                title: '第2步：在 y 坐标系下令 y₃ = 0 → 锁定 2 维【全正平面 V⁺】',
+                desc: '强行把负项压成 <code class="font-mono-code font-bold text-emerald-700">y₃ = 0</code>，剩下 2 个自由变量 (y₁, y₂) 张成绿色平面 <strong>V⁺ (维数=2)</strong>。此平面上<strong>任何非零向量</strong>都满足 <code class="font-mono-code font-bold">f(x) = y₁² + y₂² &gt; 0</code>！'
+            },
+            {
+                tag: 'STEP 3 · 锁定非正平面',
+                title: '第3步：在 z 坐标系下令 z₁ = 0 → 锁定 2 维【非正平面 V⁻】',
+                desc: '强行把正项压成 <code class="font-mono-code font-bold text-rose-700">z₁ = 0</code>，剩下 2 个自由变量 (z₂, z₃) 张成红色平面 <strong>V⁻ (维数=2)</strong>。此平面上<strong>任何向量</strong>都满足 <code class="font-mono-code font-bold">f(x) = -z₂² - z₃² ≤ 0</code>！'
+            },
+            {
+                tag: 'STEP 4 · 维度碰撞矛盾',
+                title: '第4步（维度碰撞）：3维空间塞不下两个2维平面 → 必交于矛盾直线！',
+                desc: '在 3 维空间里，<code class="font-mono-code font-bold text-blue-700">dim V⁺(2) + dim V⁻(2) = 4 &gt; 3</code>（等价于 2 个方程 <code class="font-mono-code">y₃=0, z₁=0</code> 约束 3 个未知数，必有非零解 <code class="font-mono-code font-bold">x₀</code>）。交线上非零点既要 <code class="font-mono-code">&gt;0</code> 又要 <code class="font-mono-code">≤0</code>，<strong>矛盾！故 p=r 恒成立</strong>。'
+            }
+        ];
+
+        // Tab 3 正定二次型 4 个预设
+        const PRESETS = [
+            {
+                name: '正定二次型 (Positive Definite)',
+                eqText: 'f = 2x₁² + 2x₁x₂ + 2x₂²',
+                evalFn: (x, y) => 2 * x * x + 2 * x * y + 2 * y * y,
+                eigs: 'λ₁ = 3, λ₂ = 1',
+                eigBadge: '全 > 0 ✓',
+                eigOk: true,
+                eigDesc: '正惯性指数 p = 2 = n',
+                minors: 'Δ₁ = 2, Δ₂ = 3',
+                minorBadge: '全 > 0 ✓',
+                minorOk: true,
+                minorDesc: '各阶顺序主子式全大于 0',
+                zScale: 0.22,
+                explainTitle: '① 正定二次型：开口向上的大碗（唯一碗底极小值）',
+                explainDesc: '特征值 (3, 1) 与顺序主子式 (2, 3) <strong>全部大于 0</strong>。试着在画布上随便拖动红点 P（只要不放回原点），算出的 <strong>f(x) 永远严格大于 0</strong>！'
+            },
+            {
+                name: '负定二次型 (Negative Definite)',
+                eqText: 'f = -2x₁² - 2x₁x₂ - 2x₂²',
+                evalFn: (x, y) => -2 * x * x - 2 * x * y - 2 * y * y,
+                eigs: 'λ₁ = -1, λ₂ = -3',
+                eigBadge: '全 < 0',
+                eigOk: false,
+                eigDesc: '负惯性指数 q = 2 = n',
+                minors: 'Δ₁ = -2 < 0, Δ₂ = +3 > 0',
+                minorBadge: '奇数负偶数正',
+                minorOk: false,
+                minorDesc: '对应多元函数极大值点（倒扣碗）',
+                zScale: 0.22,
+                explainTitle: '② 负定二次型：倒扣过来的碗（唯一碗顶极大值）',
+                explainDesc: '所有特征值<strong>全小于 0</strong>，任何非零向量代入都满足 <strong>f(x) &lt; 0</strong>（注意二阶顺序主子式 Δ₂ = (-2)(-2)-(-1)² = +3 &gt; 0，即奇数阶负、偶数阶正）。'
+            },
+            {
+                name: '不定二次型 (Indefinite)',
+                eqText: 'f = 2x₁² - 2x₂²',
+                evalFn: (x, y) => 2 * x * x - 2 * y * y,
+                eigs: 'λ₁ = +2, λ₂ = -2',
+                eigBadge: '有正有负',
+                eigOk: false,
+                eigDesc: 'p = 1, q = 1 (一正一负)',
+                minors: 'Δ₁ = 2 > 0, Δ₂ = -4 < 0',
+                minorBadge: '不满足全正',
+                minorOk: false,
+                minorDesc: '既非极大也非极小（鞍点）',
+                zScale: 0.26,
+                explainTitle: '③ 不定二次型：马鞍面（沿 x₁ 往上翘，沿 x₂ 往下塌）',
+                explainDesc: '特征值一正一负（+2 和 -2）。拖动红点往左右移则 <strong>f(x) &gt; 0</strong>，往上下移则 <strong>f(x) &lt; 0</strong>，说明原点既不是最低点也不是最高点！'
+            },
+            {
+                name: '半正定二次型 (Positive Semidefinite)',
+                eqText: 'f = 2x₁²  (即 2x₁² + 0·x₂²)',
+                evalFn: (x, y) => 2 * x * x,
+                eigs: 'λ₁ = 2, λ₂ = 0',
+                eigBadge: '≥ 0 (含0)',
+                eigOk: false,
+                eigDesc: 'p = 1 < n, 秩 r(A) = 1',
+                minors: 'Δ₁ = 2 > 0, Δ₂ = 0',
+                minorBadge: '行列式为 0',
+                minorOk: false,
+                minorDesc: '沿 x₂ 轴方向整条线全为 0',
+                zScale: 0.28,
+                explainTitle: '④ 半正定二次型：U 形长槽（存在非零向量使 f(x) = 0）',
+                explainDesc: '所有特征值 <strong>≥ 0</strong> 但包含 0。把红点拖到 y 轴上（如 P(0, 0.8) ≠ (0,0)），虽然不是原点，但 <strong>f(0, 0.8) = 0</strong>，因此不是正定！'
+            }
+        ];
+
+        function switchTab(t) {
+            state.tab = t;
+            render();
+        }
+
+        function resetStep() {
+            if (state.tab === 1) {
+                state.step1 = 0;
+            } else if (state.tab === 2) {
+                state.step2 = 0;
+            }
+            render();
+        }
+
+        function prevStep() {
+            if (state.tab === 1 && state.step1 > 0) {
+                state.step1--;
+            } else if (state.tab === 2 && state.step2 > 0) {
+                state.step2--;
+            }
+            render();
+        }
+
+        function nextStep() {
+            if (state.tab === 1 && state.step1 < TAB1_STEPS.length - 1) {
+                state.step1++;
+            } else if (state.tab === 2 && state.step2 < TAB2_STEPS.length - 1) {
+                state.step2++;
+            }
+            render();
+        }
+
+        function selectPreset(idx) {
+            state.presetIdx = idx;
+            render();
+        }
+
+        function resetTestPoint() {
+            state.testPt = { x: 0.8, y: 0.5 };
+            render();
+        }
+
+        function render() {
+            // 1. 顶部 3 个胶囊 Tab 样式
+            [1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                const view = document.getElementById(`view-tab-${i}`);
+                if (state.tab === i) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            const stepControls = document.getElementById('step-controls');
+            const tab3Controls = document.getElementById('tab3-controls');
+            const headerBadge = document.getElementById('header-badge');
+
+            if (state.tab === 1) {
+                stepControls.classList.remove('hidden');
+                stepControls.classList.add('grid');
+                tab3Controls.classList.add('hidden');
+                tab3Controls.classList.remove('grid');
+                headerBadge.textContent = `步骤 ${state.step1}/${TAB1_STEPS.length - 1}`;
+                renderTab1();
+            } else if (state.tab === 2) {
+                stepControls.classList.remove('hidden');
+                stepControls.classList.add('grid');
+                tab3Controls.classList.add('hidden');
+                tab3Controls.classList.remove('grid');
+                headerBadge.textContent = `步骤 ${state.step2 + 1}/${TAB2_STEPS.length}`;
+                renderTab2();
+            } else {
+                stepControls.classList.add('hidden');
+                stepControls.classList.remove('grid');
+                tab3Controls.classList.remove('hidden');
+                tab3Controls.classList.add('grid');
+                headerBadge.textContent = '交互实验室';
+                renderTab3();
+            }
+        }
+
+        function updateNavButtons(cur, max, doneLabel) {
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = cur === 0;
+            btnPrev.className = cur === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (cur === max) {
+                btnNext.disabled = true;
+                btnNext.textContent = doneLabel;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = `下一步 (${cur + 1}/${max})`;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+        }
+
+        /**
+         * ==================== TAB 1 UI 更新 ====================
+         */
+        function renderTab1() {
+            const cfg = TAB1_STEPS[state.step1];
+            updateNavButtons(state.step1, TAB1_STEPS.length - 1, '标准形与规范形演进完成 ✓');
+
+            const stageTag = document.getElementById('t1-stage-tag');
+            stageTag.textContent = cfg.stageTag;
+            stageTag.className = `px-2 py-0.2 rounded-full text-[10px] font-black border ${cfg.stageCls}`;
+
+            document.getElementById('t1-transform-pill').textContent = cfg.pill;
+            document.getElementById('t1-poly-text').innerHTML = cfg.poly;
+            document.getElementById('t1-poly-sub').textContent = cfg.polySub;
+            document.getElementById('t1-mat-label').textContent = cfg.matLabel;
+            document.getElementById('t1-geom-title').textContent = cfg.geomTitle;
+            document.getElementById('t1-geom-sub').textContent = cfg.geomSub;
+
+            // 更新 2x2 矩阵卡片格子颜色
+            const matGrid = document.getElementById('t1-mat-grid');
+            const v = cfg.matVals;
+            if (cfg.matHighlight === 'origin') {
+                matGrid.innerHTML = `
+                    <div class="bg-blue-50 text-blue-800 rounded py-0.5">${v[0]}</div>
+                    <div class="bg-rose-50 text-rose-700 rounded py-0.5">${v[1]}</div>
+                    <div class="bg-rose-50 text-rose-700 rounded py-0.5">${v[2]}</div>
+                    <div class="bg-blue-50 text-blue-800 rounded py-0.5">${v[3]}</div>
+                `;
+            } else if (cfg.matHighlight === 'diag') {
+                matGrid.innerHTML = `
+                    <div class="bg-blue-600 text-white rounded py-0.5">${v[0]}</div>
+                    <div class="bg-slate-100 text-slate-400 rounded py-0.5">${v[1]}</div>
+                    <div class="bg-slate-100 text-slate-400 rounded py-0.5">${v[2]}</div>
+                    <div class="bg-blue-600 text-white rounded py-0.5">${v[3]}</div>
+                `;
+            } else {
+                matGrid.innerHTML = `
+                    <div class="bg-emerald-600 text-white rounded py-0.5">${v[0]}</div>
+                    <div class="bg-slate-100 text-slate-400 rounded py-0.5">${v[1]}</div>
+                    <div class="bg-slate-100 text-slate-400 rounded py-0.5">${v[2]}</div>
+                    <div class="bg-emerald-600 text-white rounded py-0.5">${v[3]}</div>
+                `;
+            }
+
+            // 底部三列对比高亮
+            [0, 1, 2].forEach(col => {
+                const el = document.getElementById(`sum-col-${col}`);
+                const activeCol = state.step1 >= 2 ? 2 : state.step1;
+                if (col === activeCol) {
+                    el.className = 'rounded-xl p-1.5 bg-blue-50 border-2 border-blue-500 shadow-2xs';
+                } else {
+                    el.className = 'rounded-xl p-1.5 bg-slate-50 border border-slate-200 opacity-75';
+                }
+            });
+
+            setExplain('bg-slate-50 border-slate-200', 'text-blue-700', cfg.tag, cfg.title, cfg.desc);
+        }
+
+        /**
+         * ==================== TAB 2 UI 更新 ====================
+         */
+        function renderTab2() {
+            const cfg = TAB2_STEPS[state.step2];
+            updateNavButtons(state.step2, TAB2_STEPS.length - 1, '惯性定理反证演示完成 ✓');
+
+            const cardY = document.getElementById('t2-card-y');
+            const cardZ = document.getElementById('t2-card-z');
+            cardY.className = state.step2 >= 1
+                ? 'bg-emerald-50/70 border-2 border-emerald-400 rounded-xl px-2 py-1.5 transition-all'
+                : 'bg-white border border-emerald-200 rounded-xl px-2 py-1.5 transition-all';
+            cardZ.className = state.step2 >= 2
+                ? 'bg-rose-50/70 border-2 border-rose-400 rounded-xl px-2 py-1.5 transition-all'
+                : 'bg-white border border-rose-200 rounded-xl px-2 py-1.5 transition-all';
+
+            const dimHud = document.getElementById('t2-dim-hud');
+            if (state.step2 === 0) dimHud.textContent = '设变换①有p=2正项, 变换②有r=1正项';
+            else if (state.step2 === 1) dimHud.textContent = '已构建全正平面 V⁺ (dim V⁺ = 2)';
+            else if (state.step2 === 2) dimHud.textContent = '已构建非正平面 V⁻ (dim V⁻ = 2)';
+            else dimHud.textContent = 'dim V⁺(2) + dim V⁻(2) = 4 > 3 → 必相交！';
+
+            setExplain(
+                state.step2 === 3 ? 'bg-rose-50/80 border-rose-200' : 'bg-slate-50 border-slate-200',
+                state.step2 === 3 ? 'text-rose-800' : 'text-blue-700',
+                cfg.tag, cfg.title, cfg.desc
+            );
+        }
+
+        /**
+         * ==================== TAB 3 UI 更新 ====================
+         */
+        function renderTab3() {
+            const preset = PRESETS[state.presetIdx];
+
+            // 4个预设按钮高亮
+            [0, 1, 2, 3].forEach(idx => {
+                const btn = document.getElementById(`pd-btn-${idx}`);
+                if (idx === state.presetIdx) {
+                    const activeColors = [
+                        'bg-emerald-600 text-white',
+                        'bg-rose-600 text-white',
+                        'bg-amber-600 text-white',
+                        'bg-blue-600 text-white'
+                    ];
+                    btn.className = `py-1.5 px-1 rounded-xl ${activeColors[idx]} shadow-2xs transition-all leading-tight`;
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-xl bg-white text-slate-700 border border-slate-200/70 transition-all leading-tight';
+                }
+            });
+
+            // 计算当前测试点函数值
+            const x = state.testPt.x;
+            const y = state.testPt.y;
+            const fVal = preset.evalFn(x, y);
+            const signStr = fVal > 0.005 ? '+' : '';
+            const cmpStr = fVal > 0.005 ? '> 0' : (fVal < -0.005 ? '< 0' : '= 0');
+
+            document.getElementById('t3-eq-label').textContent = preset.eqText;
+            const ptValEl = document.getElementById('t3-pt-val');
+            ptValEl.textContent = `P(${x.toFixed(1)}, ${y.toFixed(1)}) → f = ${signStr}${fVal.toFixed(2)} ${cmpStr}`;
+            ptValEl.className = fVal > 0.005
+                ? 'font-black text-emerald-700 mt-0.5'
+                : (fVal < -0.005 ? 'font-black text-rose-600 mt-0.5' : 'font-black text-amber-700 mt-0.5');
+
+            // 判别法卡片更新
+            const eigCard = document.getElementById('t3-eig-card');
+            const eigBadge = document.getElementById('t3-eig-badge');
+            const minorCard = document.getElementById('t3-minor-card');
+            const minorBadge = document.getElementById('t3-minor-badge');
+
+            if (preset.eigOk) {
+                eigCard.className = 'card-pure rounded-2xl p-2 bg-emerald-50/40 border-emerald-200';
+                eigBadge.className = 'px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[9px]';
+            } else {
+                eigCard.className = 'card-pure rounded-2xl p-2 bg-slate-50 border-slate-200';
+                eigBadge.className = 'px-1.5 py-0.2 rounded bg-slate-600 text-white text-[9px]';
+            }
+            eigBadge.textContent = preset.eigBadge;
+            document.getElementById('t3-eig-vals').textContent = preset.eigs;
+            document.getElementById('t3-eig-desc').textContent = preset.eigDesc;
+
+            if (preset.minorOk) {
+                minorCard.className = 'card-pure rounded-2xl p-2 bg-emerald-50/40 border-emerald-200';
+                minorBadge.className = 'px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[9px]';
+            } else {
+                minorCard.className = 'card-pure rounded-2xl p-2 bg-slate-50 border-slate-200';
+                minorBadge.className = 'px-1.5 py-0.2 rounded bg-slate-600 text-white text-[9px]';
+            }
+            minorBadge.textContent = preset.minorBadge;
+            document.getElementById('t3-minor-vals').textContent = preset.minors;
+            document.getElementById('t3-minor-desc').textContent = preset.minorDesc;
+
+            setExplain(
+                preset.eigOk ? 'bg-emerald-50/75 border-emerald-200' : 'bg-slate-50 border-slate-200',
+                preset.eigOk ? 'text-emerald-800' : 'text-slate-900',
+                '3D 曲面实测',
+                preset.explainTitle,
+                preset.explainDesc
+            );
+        }
+
+        function setExplain(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        // ==================== Canvas 高清自适应绘制 ====================
+        function syncCanvasDPR(canvasId, wrapId) {
+            const wrap = document.getElementById(wrapId);
+            const canvas = document.getElementById(canvasId);
+            if (!wrap || !canvas) return null;
+            const W = wrap.clientWidth;
+            const H = wrap.clientHeight;
+            if (W === 0 || H === 0) return null;
+            const dpr = window.devicePixelRatio || 1;
+            if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+                canvas.width = Math.round(W * dpr);
+                canvas.height = Math.round(H * dpr);
+            }
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { ctx, W, H };
+        }
+
+        /**
+         * 绘制 Tab 1 Canvas：歪斜椭圆 → 正交旋转摆正 → 伸缩压成正圆
+         */
+        function drawCanvas1() {
+            const res = syncCanvasDPR('canvas-tab-1', 't1-canvas-wrap');
+            if (!res) return;
+            const { ctx, W, H } = res;
+            ctx.clearRect(0, 0, W, H);
+
+            const cx = W / 2;
+            const cy = H / 2 + 10;
+            const unitPx = Math.min(W, H) * 0.34;
+
+            // 1. 浅灰背景网格与固定原坐标轴 (x1, x2)
+            ctx.save();
+            ctx.strokeStyle = '#f1f5f9';
+            ctx.lineWidth = 1;
+            for (let gx = cx % 24; gx < W; gx += 24) {
+                ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+            }
+            for (let gy = cy % 24; gy < H; gy += 24) {
+                ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+            }
+
+            // 原坐标轴 x1, x2
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(14, cy); ctx.lineTo(W - 14, cy);
+            ctx.moveTo(cx, H - 10); ctx.lineTo(cx, 16);
+            ctx.stroke();
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.fillText('x₁', W - 24, cy - 5);
+            ctx.fillText('x₂', cx + 5, 24);
+            ctx.restore();
+
+            // 动画插值参数:
+            // p in [0, 1]: 角度从 -26.565 deg 旋转到 0 deg (正交摆正)
+            // p in [1, 2]: 半长轴从 1/sqrt(6) ≈ 0.408 拉伸到 1.0 (伸缩变成单位圆)
+            const p = state.anim1Progress;
+            const rotPhase = Math.min(1, Math.max(0, p));
+            const scalePhase = Math.min(1, Math.max(0, p - 1));
+
+            // 矩阵 A = [[5, -2], [-2, 2]] 的主轴方向角 (特征值 6 对应特征向量 (2, -1), 倾角 -26.565°)
+            const initAngle = Math.atan2(-1, 2); // 约 -0.4636 rad (-26.6°)
+            const curAngle = initAngle * (1 - rotPhase);
+
+            // 半轴长度: 6y1² + y2² = 1 => a1 = 1/√6 ≈ 0.408, a2 = 1.0
+            const rx = ((1 / Math.sqrt(6)) * (1 - scalePhase) + 1.0 * scalePhase) * unitPx;
+            const ry = 1.0 * unitPx;
+
+            // 2. 虚线保留原始歪斜椭圆轮廓作为对比
+            if (p > 0.02) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(-initAngle); // Canvas y向下，数学逆时针为负
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1.4;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, (1 / Math.sqrt(6)) * unitPx, 1.0 * unitPx, 0, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 3. 绘制动态主轴坐标架 (y1, y2) 或 (z1, z2)
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-curAngle);
+
+            const axisColor = scalePhase > 0.5 ? '#059669' : '#2563eb';
+            const axisNames = scalePhase > 0.5 ? ['z₁', 'z₂'] : ['y₁', 'y₂'];
+            ctx.strokeStyle = axisColor;
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(-unitPx * 1.25, 0); ctx.lineTo(unitPx * 1.25, 0);
+            ctx.moveTo(0, -unitPx * 1.15); ctx.lineTo(0, unitPx * 1.15);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = axisColor;
+            ctx.font = 'bold 10.5px "JetBrains Mono", monospace';
+            ctx.fillText(axisNames[0], unitPx * 1.15, -5);
+            ctx.fillText(axisNames[1], 5, -unitPx * 1.05);
+
+            // 4. 绘制当前变换后的椭圆 / 正圆
+            ctx.fillStyle = scalePhase > 0.5 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(37, 99, 235, 0.10)';
+            ctx.strokeStyle = scalePhase > 0.5 ? '#059669' : (rotPhase > 0.5 ? '#2563eb' : '#d97706');
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 标出两个半轴端点
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.arc(rx, 0, 3.5, 0, Math.PI * 2);
+            ctx.arc(0, -ry, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+            const aText = scalePhase > 0.8 ? '1' : '1/√6';
+            ctx.fillText(aText, rx + 5, 11);
+            ctx.fillText('1', 6, -ry + 4);
+
+            ctx.restore();
+        }
+
+        /**
+         * 绘制 Tab 2 Canvas：3D 空间中绿色全正平面 V+ 与红色非正平面 V- 相交出矛盾直线
+         */
+        function drawCanvas2() {
+            const res = syncCanvasDPR('canvas-tab-2', 't2-canvas-wrap');
+            if (!res) return;
+            const { ctx, W, H } = res;
+            ctx.clearRect(0, 0, W, H);
+
+            const cx = W / 2;
+            const cy = H / 2 + 16;
+            const p = state.anim2Progress; // 0 .. 3
+
+            // 简易等轴测 3D 投影 (X右前, Y左前, Z朝上)
+            const proj = (x, y, z) => ({
+                px: cx + (x - y) * 0.86,
+                py: cy + (x + y) * 0.42 - z
+            });
+
+            // 1. 绘制 3D 坐标轴骨架
+            ctx.save();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.3;
+            const o = proj(0, 0, 0);
+            const axX = proj(115, 0, 0);
+            const axY = proj(0, 115, 0);
+            const axZ = proj(0, 0, 95);
+            ctx.beginPath();
+            ctx.moveTo(o.px, o.py); ctx.lineTo(axX.px, axX.py);
+            ctx.moveTo(o.px, o.py); ctx.lineTo(axY.px, axY.py);
+            ctx.moveTo(o.px, o.py); ctx.lineTo(axZ.px, axZ.py);
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.fillText('x₁', axX.px + 4, axX.py + 3);
+            ctx.fillText('x₂', axY.px - 14, axY.py + 4);
+            ctx.fillText('x₃', axZ.px + 4, axZ.py - 2);
+            ctx.restore();
+
+            // 2. Step >= 1 (p > 0.05): 绿色 2 维全正平面 V+ (水平倾斜平面)
+            const alphaGreen = Math.min(1, Math.max(0, p));
+            if (alphaGreen > 0.02) {
+                ctx.save();
+                ctx.globalAlpha = alphaGreen;
+                const g1 = proj(-88, -82, -8);
+                const g2 = proj(88, -82, 8);
+                const g3 = proj(88, 82, 8);
+                const g4 = proj(-88, 82, -8);
+
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+                ctx.strokeStyle = '#059669';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(g1.px, g1.py);
+                ctx.lineTo(g2.px, g2.py);
+                ctx.lineTo(g3.px, g3.py);
+                ctx.lineTo(g4.px, g4.py);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#047857';
+                ctx.font = 'bold 10px "Noto Sans SC", sans-serif';
+                ctx.fillText('全正平面 V⁺ (f > 0)', g2.px - 56, g2.py - 6);
+                ctx.restore();
+            }
+
+            // 3. Step >= 2 (p > 1.05): 红色 2 维非正平面 V- (竖向斜切平面)
+            const alphaRed = Math.min(1, Math.max(0, p - 1));
+            if (alphaRed > 0.02) {
+                ctx.save();
+                ctx.globalAlpha = alphaRed;
+                const r1 = proj(-65, -75, -62);
+                const r2 = proj(65, 75, -62);
+                const r3 = proj(65, 75, 68);
+                const r4 = proj(-65, -75, 68);
+
+                ctx.fillStyle = 'rgba(225, 29, 72, 0.20)';
+                ctx.strokeStyle = '#e11d48';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(r1.px, r1.py);
+                ctx.lineTo(r2.px, r2.py);
+                ctx.lineTo(r3.px, r3.py);
+                ctx.lineTo(r4.px, r4.py);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#be123c';
+                ctx.font = 'bold 10px "Noto Sans SC", sans-serif';
+                ctx.fillText('非正平面 V⁻ (f ≤ 0)', r4.px - 10, r4.py - 6);
+                ctx.restore();
+            }
+
+            // 4. Step >= 3 (p > 2.05): 两平面交线（发光矛盾直线 L = V+ ∩ V-）
+            const alphaLine = Math.min(1, Math.max(0, p - 2));
+            if (alphaLine > 0.02) {
+                ctx.save();
+                ctx.globalAlpha = alphaLine;
+                const lStart = proj(-78, -78, -7);
+                const lEnd = proj(78, 78, 7);
+
+                // 外发光光晕
+                ctx.strokeStyle = 'rgba(245, 158, 11, 0.38)';
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(lStart.px, lStart.py);
+                ctx.lineTo(lEnd.px, lEnd.py);
+                ctx.stroke();
+
+                // 核心矛盾交线
+                ctx.strokeStyle = '#d97706';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(lStart.px, lStart.py);
+                ctx.lineTo(lEnd.px, lEnd.py);
+                ctx.stroke();
+
+                // 交线上的非零矛盾向量点 x0
+                const ptX0 = proj(46, 46, 4);
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(ptX0.px, ptX0.py, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#b45309';
+                ctx.font = 'bold 10px "Noto Sans SC", sans-serif';
+                ctx.fillText('⚡ 非零交线点 x₀: 既>0又≤0 (矛盾!)', ptX0.px - 88, ptX0.py + 18);
+                ctx.restore();
+            }
+
+            // 原点 O
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(o.px, o.py, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+            ctx.fillText('O(0,0,0)', o.px - 18, o.py + 13);
+        }
+
+        /**
+         * 绘制 Tab 3 Canvas：3D 曲面网格 + 可手指拖动测试点 P(x1, x2)
+         */
+        let tab3ProjCache = null;
+
+        function drawCanvas3() {
+            const res = syncCanvasDPR('canvas-tab-3', 't3-canvas-wrap');
+            if (!res) return;
+            const { ctx, W, H } = res;
+            ctx.clearRect(0, 0, W, H);
+
+            const preset = PRESETS[state.presetIdx];
+            const cx = W / 2;
+            const cy = H / 2 + 18;
+            const scaleXY = Math.min(W, H) * 0.25;
+            const scaleZ = Math.min(W, H) * preset.zScale;
+
+            // 等轴测投影函数
+            const project3D = (x, y, z) => ({
+                px: cx + (x - y) * 0.85 * scaleXY,
+                py: cy + (x + y) * 0.42 * scaleXY - z * scaleZ
+            });
+            tab3ProjCache = { cx, cy, scaleXY };
+
+            // 1. 绘制底层基准平面网格 (z = 0)
+            ctx.save();
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            const range = 1.2;
+            const step = 0.3;
+            for (let v = -range; v <= range + 0.01; v += step) {
+                const a1 = project3D(v, -range, 0);
+                const a2 = project3D(v, range, 0);
+                ctx.beginPath(); ctx.moveTo(a1.px, a1.py); ctx.lineTo(a2.px, a2.py); ctx.stroke();
+
+                const b1 = project3D(-range, v, 0);
+                const b2 = project3D(range, v, 0);
+                ctx.beginPath(); ctx.moveTo(b1.px, b1.py); ctx.lineTo(b2.px, b2.py); ctx.stroke();
+            }
+
+            // 基准 x1, x2 坐标轴
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.3;
+            const xEnd = project3D(1.35, 0, 0);
+            const yEnd = project3D(0, 1.35, 0);
+            const o0 = project3D(0, 0, 0);
+            ctx.beginPath();
+            ctx.moveTo(o0.px, o0.py); ctx.lineTo(xEnd.px, xEnd.py);
+            ctx.moveTo(o0.px, o0.py); ctx.lineTo(yEnd.px, yEnd.py);
+            ctx.stroke();
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.fillText('x₁', xEnd.px + 3, xEnd.py + 3);
+            ctx.fillText('x₂', yEnd.px - 12, yEnd.py + 4);
+            ctx.restore();
+
+            // 2. 绘制 3D 曲面线框 (z = f(x, y))
+            const surfColors = ['#10b981', '#e11d48', '#d97706', '#2563eb'];
+            const surfColor = surfColors[state.presetIdx];
+            ctx.save();
+            ctx.strokeStyle = surfColor;
+            ctx.lineWidth = 1.25;
+            ctx.globalAlpha = 0.72;
+
+            const gridN = 10;
+            for (let i = 0; i <= gridN; i++) {
+                const x = -range + (2 * range * i) / gridN;
+                ctx.beginPath();
+                for (let j = 0; j <= gridN; j++) {
+                    const y = -range + (2 * range * j) / gridN;
+                    const z = Math.max(-1.6, Math.min(1.6, preset.evalFn(x, y) * 0.32));
+                    const pt = project3D(x, y, z);
+                    if (j === 0) ctx.moveTo(pt.px, pt.py);
+                    else ctx.lineTo(pt.px, pt.py);
+                }
+                ctx.stroke();
+            }
+            for (let j = 0; j <= gridN; j++) {
+                const y = -range + (2 * range * j) / gridN;
+                ctx.beginPath();
+                for (let i = 0; i <= gridN; i++) {
+                    const x = -range + (2 * range * i) / gridN;
+                    const z = Math.max(-1.6, Math.min(1.6, preset.evalFn(x, y) * 0.32));
+                    const pt = project3D(x, y, z);
+                    if (i === 0) ctx.moveTo(pt.px, pt.py);
+                    else ctx.lineTo(pt.px, pt.py);
+                }
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 3. 原点 (0,0,0) 基准黑点
+            ctx.save();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(o0.px, o0.py, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+            ctx.fillText('O(0,0)', o0.px + 5, o0.py + 10);
+            ctx.restore();
+
+            // 4. 当前可拖动测试点 P(x, y) 及其在曲面上的高度投影线
+            const tx = state.testPt.x;
+            const ty = state.testPt.y;
+            const rawF = preset.evalFn(tx, ty);
+            const clampedZ = Math.max(-1.6, Math.min(1.6, rawF * 0.32));
+
+            const basePt = project3D(tx, ty, 0);
+            const surfPt = project3D(tx, ty, clampedZ);
+
+            ctx.save();
+            // 垂直虚线柱子（直观展示 f(x) 是高于地面还是低于地面）
+            const pillarColor = rawF > 0.005 ? '#059669' : (rawF < -0.005 ? '#e11d48' : '#d97706');
+            ctx.strokeStyle = pillarColor;
+            ctx.lineWidth = 2.2;
+            ctx.setLineDash([3, 2]);
+            ctx.beginPath();
+            ctx.moveTo(basePt.px, basePt.py);
+            ctx.lineTo(surfPt.px, surfPt.py);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 曲面上的落点
+            ctx.fillStyle = pillarColor;
+            ctx.beginPath();
+            ctx.arc(surfPt.px, surfPt.py, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 平面可拖动红点手柄
+            ctx.fillStyle = 'rgba(225, 29, 72, 0.22)';
+            ctx.beginPath();
+            ctx.arc(basePt.px, basePt.py, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#e11d48';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(basePt.px, basePt.py, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.fillText(`P(${tx.toFixed(1)},${ty.toFixed(1)})`, basePt.px + 9, basePt.py + 4);
+            ctx.restore();
+        }
+
+        // 绑定 Tab 3 画布指针/触摸拖动事件
+        function initCanvas3Drag() {
+            const canvas = document.getElementById('canvas-tab-3');
+
+            const handleMove = (clientX, clientY) => {
+                if (!tab3ProjCache) return;
+                const rect = canvas.getBoundingClientRect();
+                const px = clientX - rect.left;
+                const py = clientY - rect.top;
+
+                const { cx, cy, scaleXY } = tab3ProjCache;
+                // 逆解等轴测投影:
+                // dx = (x - y) * 0.85 * scaleXY
+                // dy = (x + y) * 0.42 * scaleXY
+                const u = (px - cx) / (0.85 * scaleXY);
+                const v = (py - cy) / (0.42 * scaleXY);
+                let x = (u + v) / 2;
+                let y = (v - u) / 2;
+
+                x = Math.max(-1.1, Math.min(1.1, Math.round(x * 10) / 10));
+                y = Math.max(-1.1, Math.min(1.1, Math.round(y * 10) / 10));
+
+                state.testPt = { x, y };
+                renderTab3();
+            };
+
+            canvas.addEventListener('pointerdown', (e) => {
+                state.isDragging = true;
+                canvas.setPointerCapture(e.pointerId);
+                handleMove(e.clientX, e.clientY);
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (!state.isDragging) return;
+                handleMove(e.clientX, e.clientY);
+            });
+
+            canvas.addEventListener('pointerup', (e) => {
+                state.isDragging = false;
+                canvas.releasePointerCapture(e.pointerId);
+            });
+        }
+
+        // 统一动画帧循环（平滑过渡 Tab 1 旋转/伸缩 与 Tab 2 平面显现）
+        function animationLoop() {
+            if (state.tab === 1) {
+                const target1 = Math.min(2, state.step1);
+                state.anim1Progress += (target1 - state.anim1Progress) * 0.14;
+                if (Math.abs(target1 - state.anim1Progress) < 0.002) {
+                    state.anim1Progress = target1;
+                }
+                drawCanvas1();
+            } else if (state.tab === 2) {
+                const target2 = state.step2;
+                state.anim2Progress += (target2 - state.anim2Progress) * 0.14;
+                if (Math.abs(target2 - state.anim2Progress) < 0.002) {
+                    state.anim2Progress = target2;
+                }
+                drawCanvas2();
+            } else if (state.tab === 3) {
+                drawCanvas3();
+            }
+            requestAnimationFrame(animationLoop);
+        }
+
+        window.addEventListener('resize', () => {
+            if (state.tab === 1) drawCanvas1();
+            else if (state.tab === 2) drawCanvas2();
+            else drawCanvas3();
+        });
+
+        window.onload = function () {
+            initCanvas3Drag();
+            render();
+            requestAnimationFrame(animationLoop);
+        };
+    </script>
+</body>
+</html>

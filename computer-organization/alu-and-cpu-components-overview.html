@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>完整运算器(ALU)与CPU元器件全图解（考研408专用）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.65s linear infinite;
+        }
+        @keyframes svgGlow {
+            0%, 100% { filter: drop-shadow(0 0 0 rgba(5, 150, 105, 0)); }
+            50% { filter: drop-shadow(0 0 6px rgba(5, 150, 105, 0.48)); }
+        }
+        .alu-pulse {
+            animation: svgGlow 1.5s infinite;
+        }
+        @keyframes cardSlide {
+            0% { transform: translateY(3px); opacity: 0.85; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .card-animate {
+            animation: cardSlide 0.25s ease-out;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 14px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
+                    完整运算器(ALU)与CPU元器件全图解
+                </h1>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="top-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 mono">
+                        完整全貌
+                    </span>
+                    <span id="step-indicator" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        1 / 11
+                    </span>
+                </div>
+            </div>
+
+            <!-- 3 胶囊 Tab 切换 -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-overview" onclick="switchMode('overview')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all bg-white text-emerald-700 shadow-sm truncate px-1">
+                    1. 完整运算器与CPU
+                </button>
+                <button id="tab-anim" onclick="switchMode('anim')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. 为啥要X和MQ？动画
+                </button>
+                <button id="tab-table" onclick="switchMode('table')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. 408五部件速记表
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main class="max-w-md w-full mx-auto px-3 pt-2 pb-2 flex-1 flex flex-col gap-2.5">
+
+        <!-- ==================== Tab 1：完整运算器与 CPU 全貌 ==================== -->
+        <div id="view-overview" class="flex flex-col gap-2.5">
+            <!-- 提示条 -->
+            <div class="px-2.5 py-1.5 rounded-xl bg-emerald-50/75 border border-emerald-200 flex items-center justify-between text-[11px] text-emerald-950">
+                <span>👆 点击图上或下方任意元器件（含完整运算器 5 部件）</span>
+                <span class="mono font-bold text-emerald-700 shrink-0">共11部件</span>
+            </div>
+
+            <!-- 完整 CPU + 倒梯形 ALU 架构 SVG -->
+            <section class="card-base p-2 flex flex-col items-center">
+                <svg id="svg-overview" viewBox="0 0 360 322" class="w-full h-auto overflow-visible"></svg>
+            </section>
+
+            <!-- 11 个元器件快捷选择胶囊网格（前5个为运算器核心，后6个为控制器与主存） -->
+            <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span class="text-emerald-700">★ 运算器五大核心部件：</span>
+                    <span class="text-slate-400">控制器与主存接口：</span>
+                </div>
+                <div id="overview-pills" class="grid grid-cols-6 gap-1">
+                    <!-- JS 动态生成 11 个按钮 -->
+                </div>
+            </div>
+
+            <!-- 当前选中元器件详细名片（完整不截断） -->
+            <section id="ov-detail-card" class="card-base p-3 border-emerald-300 bg-emerald-50/25 flex flex-col gap-1.5 card-animate">
+                <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span id="ov-abbr" class="mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">ALU</span>
+                        <span id="ov-fullname" class="text-xs font-bold text-slate-900">算术逻辑单元 (Arithmetic Logic Unit)</span>
+                    </div>
+                    <span id="ov-zone" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">运算器心脏</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                    <span>🏷️ 大白话绰号：</span>
+                    <span id="ov-nickname">倒梯形纯计算器（只算不存）</span>
+                </div>
+                <p id="ov-desc" class="text-[11.5px] leading-relaxed text-slate-700 select-text">
+                    <!-- JS 填充 -->
+                </p>
+            </section>
+        </div>
+
+        <!-- ==================== Tab 2：为什么需要 X 和 MQ？（分步动画） ==================== -->
+        <div id="view-anim" class="hidden flex-col gap-2.5">
+            <!-- 两大演示剧本切换条 -->
+            <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
+                <button id="sc-btn-add" onclick="switchAnimScenario('add')" class="py-1.5 px-2 rounded-xl border-2 border-emerald-600 bg-emerald-600 text-white transition shadow-sm">
+                    剧本①：做加法为啥要 X？
+                </button>
+                <button id="sc-btn-mul" onclick="switchAnimScenario('mul')" class="py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">
+                    剧本②：做乘除为啥要 MQ？
+                </button>
+            </div>
+
+            <!-- 运算器内部动态连线 SVG 舞台 -->
+            <section class="card-base p-2 flex flex-col items-center">
+                <svg id="svg-anim" viewBox="0 0 360 315" class="w-full h-auto overflow-visible"></svg>
+            </section>
+
+            <!-- 正下方完整不截断的【双轨讲解卡片】 -->
+            <section id="an-detail-card" class="card-base p-3 border-emerald-300 bg-slate-50/60 flex flex-col gap-2 card-animate">
+                <div class="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span id="an-step-pill" class="mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                            STEP 0
+                        </span>
+                        <h2 id="an-title" class="text-xs font-bold text-slate-900">
+                            问题痛点：ALU 要两个数同时进嘴，但总线一次只能传一个！
+                        </h2>
+                    </div>
+                </div>
+
+                <!-- 大白话类比 -->
+                <div class="p-2 rounded-xl bg-amber-50/90 border border-amber-200 text-[11.5px] leading-relaxed text-amber-950 select-text">
+                    <span class="font-bold text-amber-900">💡 大白话解说：</span>
+                    <span id="an-plain"></span>
+                </div>
+
+                <!-- 408 专业数据流说明 -->
+                <div class="p-2 rounded-xl bg-white border border-slate-200 flex flex-col gap-1">
+                    <span class="text-[10px] font-bold text-emerald-800">📘 408 计组微操作与寄存器状态：</span>
+                    <p id="an-pro" class="text-[11px] leading-relaxed text-slate-700"></p>
+                    <div id="an-formula" class="mt-0.5 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 mono text-[10.5px] font-bold text-blue-800"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== Tab 3：408 运算器五部件速记表 ==================== -->
+        <div id="view-table" class="hidden flex-col gap-2.5">
+            
+            <!-- 1. 运算器五大核心部件精简对照表 -->
+            <section class="card-base p-2.5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-900">🏆 考研 408 运算器五大核心部件速记表</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">必背满分</span>
+                </div>
+                <div class="overflow-hidden rounded-xl border border-slate-200 text-[10.5px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="py-1.5 px-1.5 w-16">部件简称</th>
+                                <th class="py-1.5 px-1.5 w-20">大白话角色</th>
+                                <th class="py-1.5 px-2">408 专业功能与真题高频考点</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            <tr class="bg-emerald-50/30">
+                                <td class="py-2 px-1.5 font-bold text-emerald-700 mono">ALU<br><span class="text-[9px] font-sans font-normal text-slate-500">算术逻辑单元</span></td>
+                                <td class="py-2 px-1.5 font-bold text-slate-900">倒梯形<br>纯计算器</td>
+                                <td class="py-2 px-2">
+                                    • 运算器<b>核心心脏</b>，执行加减乘除与逻辑运算；<br>
+                                    • <b>无记忆锁存功能</b>，有 A/B 双输入端、结果输出端及标志输出端。
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-1.5 font-bold text-blue-700 mono">ACC<br><span class="text-[9px] font-sans font-normal text-slate-500">累加器</span></td>
+                                <td class="py-2 px-1.5 font-bold text-slate-900">随身<br>草稿纸</td>
+                                <td class="py-2 px-2">
+                                    • 存放操作数及运算结果（被加数、被减数、乘积高位、被除数/余数）；<br>
+                                    • 单地址指令默认隐含操作数就在 ACC 中。
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-1.5 font-bold text-amber-700 mono">X<br><span class="text-[9px] font-sans font-normal text-slate-500">操作数寄存器</span></td>
+                                <td class="py-2 px-1.5 font-bold text-slate-900">第二个<br>数字托盘</td>
+                                <td class="py-2 px-2">
+                                    • 解决单总线一拍只能传一个数的冲突，专门暂存第二个操作数（如加数、减数、被乘数/除数），为 ALU 提供稳定输入。
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-1.5 font-bold text-purple-700 mono">MQ<br><span class="text-[9px] font-sans font-normal text-slate-500">乘商寄存器</span></td>
+                                <td class="py-2 px-1.5 font-bold text-slate-900">乘数与商<br>专用格</td>
+                                <td class="py-2 px-2">
+                                    • <b>乘除法专用</b>：乘法时初始存<b>乘数</b>，算完存<b>双倍字长乘积的低位</b>（与 ACC 拼成完整乘积）；除法时存<b>商</b>。
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 px-1.5 font-bold text-rose-700 mono">PSW<br><span class="text-[9px] font-sans font-normal text-slate-500">状态字寄存器</span></td>
+                                <td class="py-2 px-1.5 font-bold text-slate-900">4盏状态<br>指示灯</td>
+                                <td class="py-2 px-2">
+                                    • 锁存 ALU 算完产生的标志位：<b>ZF</b>(零)、<b>SF</b>(符号)、<b>OF</b>(有符号溢出)、<b>CF</b>(无符号进借位)，供条件跳转指令使用。
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 2. 考场经典辨析卡片 -->
+            <section class="card-base p-2.5 bg-amber-50/40 border-amber-200 flex flex-col gap-1.5 text-[11px] leading-relaxed text-slate-700">
+                <div class="text-xs font-bold text-amber-900">⚡ 408 选择题高频辨析：哪些寄存器对程序员透明？</div>
+                <p>
+                    • <b>透明（不可见，汇编程序员无法直接读写）：</b><code>MAR</code>、<code>MDR</code>、<code>IR</code>，以及运算器内部用来临时接线的暂存器 <code>X</code>（及单总线中的 <code>Y</code>、<code>Z</code>）。<br>
+                    • <b>不透明（可见，汇编指令可直接指定）：</b>通用寄存器（<code>ACC</code>、<code>R0~R3</code>）、乘商寄存器 <code>MQ</code>、程序计数器 <code>PC</code>、状态标志寄存器 <code>PSW</code>。
+                </p>
+            </section>
+
+        </div>
+
+    </main>
+
+    <!-- 底部固定单手操作控制栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-emerald-600 transition-all duration-300" style="width: 9%"></div>
+            </div>
+
+            <!-- 4 键控制栏 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="resetDemo()" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                    下一个部件
+                </button>
+                <button id="btn-auto" onclick="toggleAutoPlay()" class="py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold active:scale-95 transition">
+                    自动播放
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ==================== 1. 全机 11 大元器件数据（前5个为完整运算器部件） ====================
+        const ALL_PARTS = [
+            {
+                id: 'ALU', abbr: 'ALU', fullname: '算术逻辑单元 (Arithmetic Logic Unit)',
+                zone: '运算器心脏', color: '#059669', bg: '#ECFDF5',
+                nickname: '倒梯形纯计算器（只算不存）',
+                desc: '运算器最核心的组合逻辑电路！教科书和408真题中专门画成“倒梯形”：上方有 A、B 两个数字输入口，下方输出计算结果，侧面输出标志位信号给 PSW。注意：ALU 自己没有记忆功能，算完必须立刻送进 ACC 或暂存器保存。'
+            },
+            {
+                id: 'ACC', abbr: 'ACC', fullname: '累加器 (Accumulator)',
+                zone: '运算器部件', color: '#2563EB', bg: '#EFF6FF',
+                nickname: '随身草稿纸（存主操作数与结果）',
+                desc: '紧贴着 ALU 的核心寄存器。做加法时先装被加数、算完覆盖存放和；做乘法时存双倍字长乘积的高位；做除法时初始存被除数、算完存余数。'
+            },
+            {
+                id: 'X', abbr: 'X', fullname: '通用操作数寄存器 (Operand Register)',
+                zone: '运算器部件', color: '#D97706', bg: '#FFFBEB',
+                nickname: '第二个数字托盘（防总线撞车）',
+                desc: '因为内部总线一拍只能传一个数字，而 ALU 需要 A、B 两个数字同时输入才能计算。所以必须先把其中一个操作数放进 X 托盘里稳稳端着，再和 ACC 一起送进 ALU！乘法时它专门存放被乘数。'
+            },
+            {
+                id: 'MQ', abbr: 'MQ', fullname: '乘商寄存器 (Multiplier-Quotient)',
+                zone: '运算器部件', color: '#7C3AED', bg: '#F5F3FF',
+                nickname: '乘数与商专用格子',
+                desc: '专门服务于乘除法运算的寄存器！两个 16 位数相乘会得到 32 位双倍字长结果：高 16 位放 ACC，低 16 位就放在 MQ 里（初始化时 MQ 存放乘数，每算一步右移一位）；做除法时，MQ 最终存放算出来的商。'
+            },
+            {
+                id: 'PSW', abbr: 'PSW', fullname: '程序状态字寄存器 (EFLAGS)',
+                zone: '运算器/控制', color: '#E11D48', bg: '#FFF1F2',
+                nickname: '4盏结果状态指示灯',
+                desc: '每次 ALU 算完加减法，都会把结果的“体检报告”送进 PSW 锁存起来：ZF（是否为0）、SF（正负符号）、OF（有符号是否溢出）、CF（无符号是否进借位）。后面的条件跳转指令（如 jg、je）全靠看 PSW 里的灯做决定！'
+            },
+            {
+                id: 'PC', abbr: 'PC', fullname: '程序计数器 (Program Counter)',
+                zone: '控制器部件', color: '#0284C7', bg: '#F0F9FF',
+                nickname: '下一条指令报数员',
+                desc: '永远记着“下一条要执行的指令在内存几号房间”。每取走一条指令，PC 自动加 1（或指令字节长度），保证程序按顺序一条接一条往下跑。'
+            },
+            {
+                id: 'IR', abbr: 'IR', fullname: '指令寄存器 (Instruction Register)',
+                zone: '控制器部件', color: '#B45309', bg: '#FEF3C7',
+                nickname: '当前正在执行的指令盒',
+                desc: '装着当前正在执行的这条指令的 0/1 机器码。它把指令劈成两半：操作码（干什么）送给总指挥 CU，地址码（去哪找数据）送给地址框 MAR。'
+            },
+            {
+                id: 'CU', abbr: 'CU', fullname: '控制单元 (Control Unit)',
+                zone: '控制器核心', color: '#BE123C', bg: '#FFE4E6',
+                nickname: '乐队总指挥',
+                desc: 'CPU 的指挥大脑！它看懂 IR 里的操作码后，向全机发出控制电信号（比如告诉 ALU 做加法还是减法、控制哪个寄存器打开输入/输出阀门）。'
+            },
+            {
+                id: 'MAR', abbr: 'MAR', fullname: '存储器地址寄存器',
+                zone: '主存接口', color: '#6D28D9', bg: '#EDE9FE',
+                nickname: '外卖地址填写框',
+                desc: 'CPU 想读写内存时，先把目标内存单元的门牌号（地址）写进 MAR，通过地址总线传给主存。'
+            },
+            {
+                id: 'MDR', abbr: 'MDR', fullname: '存储器数据寄存器',
+                zone: '主存接口', color: '#0E7490', bg: '#CFFAFE',
+                nickname: '门口快递中转箱',
+                desc: '所有从内存读出来的指令/数据，或准备写入内存的数据，都必须先经过 MDR 中转箱缓冲，匹配 CPU 与内存的速度差。'
+            },
+            {
+                id: 'MEM', abbr: '主存', fullname: '主存储器 (Main Memory)',
+                zone: 'CPU外部仓库', color: '#475569', bg: '#F8FAFC',
+                nickname: '按门牌号排列的大仓库',
+                desc: '位于 CPU 外面的内存条，按地址编号存放着程序的指令序列和待处理的原始数据。'
+            }
+        ];
+
+        // ==================== 2. Tab 2: 两大动画剧本数据 ====================
+        const ANIM_SCRIPTS = {
+            add: [
+                {
+                    title: "痛点：ALU 需要两个数同时进嘴，但总线一次只能传一个！",
+                    plain: "倒梯形计算器 <code>ALU</code> 就像一台双料榨汁机，必须左边（A口）和右边（B口）<b>同时塞进两个数字</b>才能开始算加法。但 CPU 内部总线是单车道，一拍只能运一个数！假设我们要算 <code>ACC(15) + 内存数据(25)</code>，该怎么办？",
+                    pro: "初始状态：被加数 <code>15</code> 已在累加器 <code>ACC</code> 中，加数 <code>25</code> 刚从主存读入 <code>MDR</code>。若二者同时上总线会发生信号冲突。",
+                    formula: "目标运算：(ACC) + (MDR) → ACC   |   初始：ACC = 15, MDR = 25, X = 空",
+                    acc: "15", x: "空", mq: "空闲", alu: "等待双输入", psw: "ZF=0 SF=0",
+                    flows: []
+                },
+                {
+                    title: "第1步：先把加数 25 提前放进【操作数寄存器 X】端稳！",
+                    plain: "解决冲突的办法超简单：先让 <code>MDR</code> 里的加数 <b>25</b> 走内部总线，提前坐进 <b>操作数寄存器 X</b> 这个“第二个数字托盘”里稳稳端着！这样内部总线就重新腾空了。",
+                    pro: "打开 <code>MDRout</code> 与 <code>Xin</code> 控制阀门，通过 CPU 内部总线将加数 <code>25</code> 锁存至操作数寄存器 <code>X</code>。",
+                    formula: "微操作：(MDR) → X   |   当前状态：ACC = 15, X = 25",
+                    acc: "15", x: "25", mq: "空闲", alu: "双输入已就绪", psw: "ZF=0 SF=0",
+                    flows: ['mdr_x']
+                },
+                {
+                    title: "第2步：ACC(15) 与 X(25) 左右开弓同时送入倒梯形 ALU！",
+                    plain: "现在两个数字都到齐了！左边 <code>ACC</code> 把 <b>15</b> 送进 ALU 的 A 口，右边 <code>X</code> 把 <b>25</b> 送进 ALU 的 B 口，总指挥发出加法信号，ALU 瞬间算出 <b>40</b>！",
+                    pro: "<code>ACC</code> 与 <code>X</code> 分别通过专用内部通路直连 ALU 的 A、B 双输入端，总指挥发出 <code>ADD</code> 信号，ALU 执行 <code>15 + 25 = 40</code>。",
+                    formula: "微操作：(ACC) + (X) → ALU   |   计算结果 = 40",
+                    acc: "15", x: "25", mq: "空闲", alu: "15 + 25 = 40", psw: "ZF=0 SF=0",
+                    flows: ['acc_alu', 'x_alu']
+                },
+                {
+                    title: "第3步：结果 40 存回 ACC，同时顺手点亮 PSW 状态指示灯！",
+                    plain: "ALU 自己不能存东西，算出来的 <b>40</b> 立刻写回随身草稿纸 <code>ACC</code> 覆盖原来的 15；同时 ALU 侧面的小电线顺手更新 <b>PSW 状态灯</b>（40 不等于 0，所以零标志 <code>ZF=0</code>；是正数，所以符号标志 <code>SF=0</code>）！",
+                    pro: "ALU 输出结果写回 <code>ACC</code>（<code>ACC = 40</code>），同时状态标志位送入 <code>PSW</code> 锁存，供后续条件转移指令判断。",
+                    formula: "结果写回：ACC = 40   |   PSW更新：ZF=0, SF=0, OF=0, CF=0",
+                    acc: "40", x: "25", mq: "空闲", alu: "结果已输出", psw: "ZF=0 SF=0",
+                    flows: ['alu_acc', 'alu_psw']
+                }
+            ],
+            mul: [
+                {
+                    title: "痛点：两个 16 位数相乘，结果变成 32 位，一个寄存器装不下！",
+                    plain: "就像 <code>99 × 99 = 9801</code>，两位数相乘会变成四位数！计算机里两个 16 位整数相乘，乘积会变成 <b>32 位双倍长度</b>。只靠一个 16 位的 <code>ACC</code> 根本装不下，必须请出 <b>乘商寄存器 MQ</b> 来帮忙拼成双倍盒子！",
+                    pro: "硬件乘法初始化分工：<b>被乘数</b>放入操作数寄存器 <code>X</code>；<b>乘数</b>放入乘商寄存器 <code>MQ</code>；累加器 <code>ACC</code> 清零（<code>0</code>）准备累加部分积。",
+                    formula: "乘法分工：X = 被乘数(12)  |  MQ = 乘数(10)  |  ACC = 0 (部分积初值)",
+                    acc: "0000 (清零)", x: "12 (被乘数)", mq: "10 (乘数)", alu: "准备移位相加", psw: "初始就绪",
+                    flows: []
+                },
+                {
+                    title: "计算中：ALU 反复执行“加法 + 右移”，ACC 与 MQ 联手移位！",
+                    plain: "计算机做乘法就像我们列竖式：看 <code>MQ</code> 最低位是 1 还是 0，决定要不要把 <code>X</code>（被乘数）加进 <code>ACC</code>，每算完一位，<b><code>ACC</code> 和 <code>MQ</code> 就像连体婴儿一样整体向右移 1 位</b>，把空出来的位置腾给越变越长的乘积！",
+                    pro: "在控制单元 <code>CU</code> 节拍控制下，<code>ALU</code> 将 <code>ACC</code> 与 <code>X</code> 相加产生部分积，随后 <code>ACC</code>（高16位）与 <code>MQ</code>（低16位）串联同步逻辑右移。",
+                    formula: "循环核心：若 MQ最低位=1 则 (ACC)+(X)→ACC ；随后 [ACC, MQ] 整体右移1位",
+                    acc: "部分积高位", x: "12 (不变)", mq: "部分积低位", alu: "累加 + 右移", psw: "运算进行中",
+                    flows: ['acc_alu', 'x_alu', 'alu_acc', 'acc_mq']
+                },
+                {
+                    title: "乘法完工：ACC 存乘积高 16 位，MQ 存乘积低 16 位！",
+                    plain: "16 轮“加法+右移”跑完后，<code>12 × 10 = 120</code> 圆满算出！原来的乘数已经被全部移出挤掉了，此时 <b><code>ACC</code> 装着乘积的高半部分，<code>MQ</code> 装着乘积的低半部分</b>，两兄弟合体就是完整的 32 位乘积！",
+                    pro: "乘法结束：双倍字长乘积的高位存放在 <code>ACC</code> 中，低位存放在 <code>MQ</code> 中（除法同理：被除数在 ACC/MQ，算完商在 MQ、余数在 ACC）。",
+                    formula: "完整 32 位乘积 = [ ACC (高16位: 0)  |  MQ (低16位: 120) ]",
+                    acc: "高16位: 0", x: "12", mq: "低16位: 120", alu: "乘法完成!", psw: "ZF=0 SF=0",
+                    flows: ['alu_acc', 'acc_mq', 'alu_psw']
+                }
+            ]
+        };
+
+        let currentMode = 'overview'; // 'overview' | 'anim' | 'table'
+        let selectedPartIdx = 0;
+        let animScenario = 'add'; // 'add' | 'mul'
+        let animStep = 0;
+        let autoTimer = null;
+
+        function stopAutoPlay() {
+            if (autoTimer) {
+                clearInterval(autoTimer);
+                autoTimer = null;
+            }
+            const btn = document.getElementById('btn-auto');
+            if (btn) btn.textContent = "自动播放";
+        }
+
+        function toggleAutoPlay() {
+            if (autoTimer) {
+                stopAutoPlay();
+                return;
+            }
+            document.getElementById('btn-auto').textContent = "暂停";
+            autoTimer = setInterval(() => {
+                if (currentMode === 'overview') {
+                    if (selectedPartIdx < ALL_PARTS.length - 1) {
+                        selectedPartIdx++;
+                        render();
+                    } else {
+                        stopAutoPlay();
+                    }
+                } else if (currentMode === 'anim') {
+                    const maxS = ANIM_SCRIPTS[animScenario].length - 1;
+                    if (animStep < maxS) {
+                        animStep++;
+                        render();
+                    } else {
+                        stopAutoPlay();
+                    }
+                } else {
+                    stopAutoPlay();
+                }
+            }, 2100);
+        }
+
+        function switchMode(mode) {
+            stopAutoPlay();
+            currentMode = mode;
+
+            const tabs = {
+                overview: { id: 'tab-overview', text: 'text-emerald-700', badge: '完整全貌' },
+                anim:     { id: 'tab-anim',     text: 'text-blue-700',    badge: '原理动画' },
+                table:    { id: 'tab-table',    text: 'text-purple-700',  badge: '考场速记' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                const view = document.getElementById(`view-${k}`);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].text} shadow-sm truncate px-1`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            document.getElementById('top-badge').textContent = tabs[mode].badge;
+            render();
+        }
+
+        function selectPart(idx) {
+            stopAutoPlay();
+            selectedPartIdx = idx;
+            render();
+        }
+
+        function switchAnimScenario(sc) {
+            stopAutoPlay();
+            animScenario = sc;
+            animStep = 0;
+            render();
+        }
+
+        function render() {
+            const progBar = document.getElementById('progress-bar');
+            const btnNext = document.getElementById('btn-next');
+            const btnPrev = document.getElementById('btn-prev');
+            const indicator = document.getElementById('step-indicator');
+
+            if (currentMode === 'overview') {
+                const maxIdx = ALL_PARTS.length - 1;
+                indicator.textContent = `${selectedPartIdx + 1} / ${ALL_PARTS.length}`;
+                progBar.className = "h-full bg-emerald-600 transition-all duration-300";
+                progBar.style.width = `${((selectedPartIdx + 1) / ALL_PARTS.length) * 100}%`;
+                btnPrev.disabled = (selectedPartIdx === 0);
+                btnNext.className = "py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = (selectedPartIdx === maxIdx) ? "回到第1个" : "下一个部件";
+                renderOverview();
+            } else if (currentMode === 'anim') {
+                const steps = ANIM_SCRIPTS[animScenario];
+                const maxS = steps.length - 1;
+                indicator.textContent = `${animStep} / ${maxS}`;
+                progBar.className = "h-full bg-blue-600 transition-all duration-300";
+                progBar.style.width = `${(animStep / maxS) * 100}%`;
+                btnPrev.disabled = (animStep === 0);
+                btnNext.className = "py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = (animStep === maxS) ? "重播剧本 ↺" : "下一步 →";
+                renderAnim();
+            } else {
+                indicator.textContent = "五部件总结";
+                progBar.className = "h-full bg-purple-600 transition-all duration-300";
+                progBar.style.width = "100%";
+                btnPrev.disabled = false;
+                btnNext.className = "py-2 rounded-xl bg-purple-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = "回到全貌图";
+            }
+        }
+
+        // ==================== Tab 1 渲染：完整运算器(ALU/ACC/X/MQ/PSW) + CPU全貌 ====================
+        function renderOverview() {
+            const p = ALL_PARTS[selectedPartIdx];
+
+            // 渲染 11 个胶囊按钮（前 5 个用绿色系凸显运算器五部件）
+            const pillsEl = document.getElementById('overview-pills');
+            pillsEl.innerHTML = ALL_PARTS.map((item, idx) => {
+                const isSel = (idx === selectedPartIdx);
+                const isAluGroup = (idx <= 4);
+                let cls = "";
+                if (isSel) {
+                    cls = isAluGroup
+                        ? "py-1.5 px-0.5 rounded-lg border-2 border-emerald-600 bg-emerald-600 text-white mono text-[10px] font-bold shadow-sm transition"
+                        : "py-1.5 px-0.5 rounded-lg border-2 border-blue-600 bg-blue-600 text-white mono text-[10px] font-bold shadow-sm transition";
+                } else {
+                    cls = isAluGroup
+                        ? "py-1.5 px-0.5 rounded-lg border border-emerald-200 bg-emerald-50/60 text-emerald-900 hover:bg-emerald-100 mono text-[10px] font-bold transition"
+                        : "py-1.5 px-0.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 mono text-[10px] font-bold transition";
+                }
+                return `<button onclick="selectPart(${idx})" class="${cls}">${item.abbr}</button>`;
+            }).join('');
+
+            // 更新详情名片
+            const card = document.getElementById('ov-detail-card');
+            card.classList.remove('card-animate');
+            void card.offsetWidth;
+            card.classList.add('card-animate');
+            card.style.borderColor = `${p.color}66`;
+
+            const abbrEl = document.getElementById('ov-abbr');
+            abbrEl.textContent = p.abbr;
+            abbrEl.style.backgroundColor = p.color;
+            document.getElementById('ov-fullname').textContent = p.fullname;
+            document.getElementById('ov-zone').textContent = p.zone;
+            document.getElementById('ov-nickname').textContent = p.nickname;
+            document.getElementById('ov-desc').textContent = p.desc;
+
+            // 绘制完整 CPU + 倒梯形 ALU 架构 SVG
+            const isSel = (idx) => idx === selectedPartIdx;
+            const partObj = (idx) => ALL_PARTS[idx];
+
+            // 辅助函数：绘制矩形元器件
+            function drawRectNode(idx, x, y, w, h, subText) {
+                const item = partObj(idx);
+                const active = isSel(idx);
+                return `
+                    <g onclick="selectPart(${idx})" style="cursor:pointer" class="${active ? 'alu-pulse' : ''}">
+                        <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${active ? item.bg : '#FFFFFF'}" stroke="${active ? item.color : '#CBD5E1'}" stroke-width="${active ? '2.5' : '1.4'}" />
+                        <text x="${x + w/2}" y="${y + h/2 - 1}" text-anchor="middle" font-size="11" font-weight="700" fill="${active ? item.color : '#0F172A'}" class="mono">${item.abbr}</text>
+                        <text x="${x + w/2}" y="${y + h/2 + 11}" text-anchor="middle" font-size="8.5" font-weight="600" fill="${active ? item.color : '#64748B'}">${subText}</text>
+                    </g>
+                `;
+            }
+
+            // 倒梯形 ALU 专属绘制 (idx = 0)
+            const aluActive = isSel(0);
+            const aluStroke = aluActive ? "#059669" : "#10B981";
+            const aluFill = aluActive ? "#D1FAE5" : "#ECFDF5";
+
+            let svg = `
+                <!-- CPU 芯片外框 -->
+                <rect x="6" y="6" width="256" height="308" rx="14" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.8" />
+                <text x="16" y="22" font-size="10.5" font-weight="700" fill="#1E293B">CPU 芯片内部</text>
+
+                <!-- 左半区：完整运算器虚线高亮大框 -->
+                <rect x="12" y="28" width="154" height="278" rx="11" fill="#ECFDF5" fill-opacity="0.35" stroke="#10B981" stroke-width="1.6" stroke-dasharray="4,3" />
+                <text x="89" y="42" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">★ 完整运算器 (5大部件)</text>
+
+                <!-- 1. ACC (左上) 与 X (右上) -->
+                ${drawRectNode(1, 20, 50, 62, 42, '累加器/草稿')}
+                ${drawRectNode(2, 96, 50, 62, 42, '操作数托盘')}
+
+                <!-- ACC 和 X 连向 倒梯形 ALU 双输入口的竖线 -->
+                <line x1="51" y1="92" x2="51" y2="118" stroke="#2563EB" stroke-width="2" />
+                <text x="41" y="109" font-size="8.5" font-weight="700" fill="#2563EB" class="mono">A端</text>
+                <line x1="127" y1="92" x2="127" y2="118" stroke="#D97706" stroke-width="2" />
+                <text x="137" y="109" font-size="8.5" font-weight="700" fill="#D97706" class="mono">B端</text>
+
+                <!-- 2. 倒梯形核心计算器 ALU (idx = 0) -->
+                <g onclick="selectPart(0)" style="cursor:pointer" class="${aluActive ? 'alu-pulse' : ''}">
+                    <polygon points="22,118 156,118 134,174 44,174" fill="${aluFill}" stroke="${aluStroke}" stroke-width="${aluActive ? '2.8' : '2'}" />
+                    <text x="89" y="143" text-anchor="middle" font-size="13" font-weight="700" fill="#065F46" class="mono">ALU</text>
+                    <text x="89" y="159" text-anchor="middle" font-size="8.5" font-weight="700" fill="#047857">倒梯形纯计算器</text>
+                </g>
+
+                <!-- ALU 结果输出回流线 + 标志位输出线 -->
+                <line x1="89" y1="174" x2="89" y2="196" stroke="#059669" stroke-width="2" />
+                <text x="122" y="188" font-size="8" font-weight="700" fill="#059669">结果输出</text>
+
+                <!-- 3. MQ (乘商寄存器) 与 PSW (状态标志灯) -->
+                ${drawRectNode(3, 20, 198, 64, 44, '乘商寄存器')}
+                ${drawRectNode(4, 94, 198, 64, 44, '状态指示灯')}
+
+                <!-- ACC <-> MQ 串联移位连线 -->
+                <path d="M 20 71 L 15 71 L 15 220 L 20 220" fill="none" stroke="#7C3AED" stroke-width="1.6" stroke-dasharray="3,2" />
+                <text x="89" y="262" text-anchor="middle" font-size="8.5" font-weight="700" fill="#047857">ACC 与 MQ 可串联移位做乘除法</text>
+                <text x="89" y="276" text-anchor="middle" font-size="8.5" font-weight="600" fill="#64748B">PSW 锁存 ZF / SF / OF / CF</text>
+
+                <!-- 右半区：控制器与主存接口 -->
+                <rect x="174" y="28" width="80" height="154" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-dasharray="3,2" />
+                <text x="214" y="42" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">控制器部件</text>
+                ${drawRectNode(5, 182, 48, 64, 38, '报数员')}
+                ${drawRectNode(6, 182, 92, 64, 38, '指令盒')}
+                ${drawRectNode(7, 182, 136, 64, 38, '总指挥')}
+
+                <!-- 主存接口 MAR / MDR -->
+                ${drawRectNode(8, 182, 198, 64, 44, '地址框')}
+                ${drawRectNode(9, 182, 250, 64, 44, '中转箱')}
+
+                <!-- 最右侧：主存大仓库 (idx = 10) -->
+                ${drawRectNode(10, 278, 36, 74, 268, '内存大仓库')}
+
+                <!-- CPU <-> 主存 外部总线 -->
+                <line x1="246" y1="220" x2="278" y2="220" stroke="#6D28D9" stroke-width="2.2" />
+                <text x="262" y="213" text-anchor="middle" font-size="8" font-weight="700" fill="#6D28D9">地址</text>
+                <line x1="246" y1="272" x2="278" y2="272" stroke="#0E7490" stroke-width="2.2" />
+                <text x="262" y="265" text-anchor="middle" font-size="8" font-weight="700" fill="#0E7490">数据</text>
+            `;
+
+            document.getElementById('svg-overview').innerHTML = svg;
+        }
+
+        // ==================== Tab 2 渲染：为什么需要 X 和 MQ？分步动画 ====================
+        function renderAnim() {
+            const bAdd = document.getElementById('sc-btn-add');
+            const bMul = document.getElementById('sc-btn-mul');
+            if (animScenario === 'add') {
+                bAdd.className = "py-1.5 px-2 rounded-xl border-2 border-emerald-600 bg-emerald-600 text-white transition shadow-sm";
+                bMul.className = "py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition";
+            } else {
+                bAdd.className = "py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition";
+                bMul.className = "py-1.5 px-2 rounded-xl border-2 border-purple-600 bg-purple-600 text-white transition shadow-sm";
+            }
+
+            const steps = ANIM_SCRIPTS[animScenario];
+            const st = steps[animStep];
+
+            const card = document.getElementById('an-detail-card');
+            card.classList.remove('card-animate');
+            void card.offsetWidth;
+            card.classList.add('card-animate');
+
+            document.getElementById('an-step-pill').textContent = `STEP ${animStep}`;
+            document.getElementById('an-step-pill').className = animScenario === 'add'
+                ? "mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white shrink-0"
+                : "mono text-[10px] font-bold px-2 py-0.5 rounded bg-purple-600 text-white shrink-0";
+            document.getElementById('an-title').textContent = st.title;
+            document.getElementById('an-plain').innerHTML = st.plain;
+            document.getElementById('an-pro').innerHTML = st.pro;
+            document.getElementById('an-formula').textContent = st.formula;
+
+            const hasFlow = (f) => st.flows.includes(f);
+
+            // 绘制运算器五部件专属动态图解 SVG
+            let svg = `
+                <defs>
+                    <marker id="a-em" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                    </marker>
+                    <marker id="a-bl" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                    </marker>
+                    <marker id="a-am" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                    </marker>
+                    <marker id="a-pu" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                    </marker>
+                    <marker id="a-ro" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48" />
+                    </marker>
+                </defs>
+
+                <!-- 顶部：内部总线与 MDR 来源 -->
+                <rect x="14" y="8" width="332" height="32" rx="9" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" />
+                <text x="180" y="28" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155" class="mono">
+                    CPU 内部单总线 (一拍仅容 1 个数据)  |  MDR = ${animScenario === 'add' ? '25' : '12'}
+                </text>
+
+                <!-- 1. 累加器 ACC (左上方) -->
+                <rect x="24" y="64" width="124" height="52" rx="10" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+                <text x="86" y="83" text-anchor="middle" font-size="10" font-weight="700" fill="#1D4ED8">ACC (累加器/草稿纸)</text>
+                <text x="86" y="104" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A" class="mono">${st.acc}</text>
+
+                <!-- 2. 操作数寄存器 X (右上方) -->
+                <rect x="212" y="64" width="124" height="52" rx="10" fill="#FFFBEB" stroke="#D97706" stroke-width="2" />
+                <text x="274" y="83" text-anchor="middle" font-size="10" font-weight="700" fill="#B45309">X (操作数托盘)</text>
+                <text x="274" y="104" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A" class="mono">${st.x}</text>
+
+                <!-- 3. 中央倒梯形计算器 ALU -->
+                <polygon points="74,146 286,146 250,214 110,214" fill="#ECFDF5" stroke="#059669" stroke-width="2.4" />
+                <text x="180" y="174" text-anchor="middle" font-size="13" font-weight="700" fill="#065F46" class="mono">倒梯形核心计算器 ALU</text>
+                <text x="180" y="196" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857" class="mono">${st.alu}</text>
+                <text x="108" y="139" font-size="9.5" font-weight="700" fill="#2563EB">A输入端</text>
+                <text x="252" y="139" text-anchor="end" font-size="9.5" font-weight="700" fill="#D97706">B输入端</text>
+
+                <!-- 4. 乘商寄存器 MQ (左下方) -->
+                <rect x="24" y="244" width="138" height="56" rx="10" fill="${animScenario === 'mul' ? '#F5F3FF' : '#F8FAFC'}" stroke="${animScenario === 'mul' ? '#7C3AED' : '#CBD5E1'}" stroke-width="2" />
+                <text x="93" y="264" text-anchor="middle" font-size="10" font-weight="700" fill="${animScenario === 'mul' ? '#6D28D9' : '#64748B'}">MQ (乘商寄存器)</text>
+                <text x="93" y="286" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F172A" class="mono">${st.mq}</text>
+
+                <!-- 5. 程序状态字 PSW (右下方) -->
+                <rect x="198" y="244" width="138" height="56" rx="10" fill="#FFF1F2" stroke="#E11D48" stroke-width="2" />
+                <text x="267" y="264" text-anchor="middle" font-size="10" font-weight="700" fill="#BE123C">PSW (状态指示灯)</text>
+                <text x="267" y="286" text-anchor="middle" font-size="11" font-weight="700" fill="#881337" class="mono">${st.psw}</text>
+            `;
+
+            // ==================== 动态数据流动连线 ====================
+            if (hasFlow('mdr_x')) {
+                svg += `<path d="M 274 40 L 274 61" stroke="#D97706" stroke-width="2.8" marker-end="url(#a-am)" class="animate-flow" />`;
+            }
+            if (hasFlow('acc_alu')) {
+                svg += `<path d="M 105 116 L 118 143" stroke="#2563EB" stroke-width="2.8" marker-end="url(#a-bl)" class="animate-flow" />`;
+            }
+            if (hasFlow('x_alu')) {
+                svg += `<path d="M 255 116 L 242 143" stroke="#D97706" stroke-width="2.8" marker-end="url(#a-am)" class="animate-flow" />`;
+            }
+            if (hasFlow('alu_acc')) {
+                svg += `<path d="M 140 214 L 140 228 L 12 228 L 12 90 L 21 90" fill="none" stroke="#059669" stroke-width="2.6" marker-end="url(#a-em)" class="animate-flow" />`;
+            }
+            if (hasFlow('acc_mq')) {
+                svg += `<path d="M 46 116 L 46 241" fill="none" stroke="#7C3AED" stroke-width="2.6" marker-end="url(#a-pu)" class="animate-flow" />`;
+                svg += `<text x="52" y="182" font-size="9" font-weight="700" fill="#7C3AED">串联右移</text>`;
+            }
+            if (hasFlow('alu_psw')) {
+                svg += `<path d="M 225 214 L 245 241" fill="none" stroke="#E11D48" stroke-width="2.6" marker-end="url(#a-ro)" class="animate-flow" />`;
+            }
+
+            document.getElementById('svg-anim').innerHTML = svg;
+        }
+
+        function nextStep() {
+            stopAutoPlay();
+            if (currentMode === 'overview') {
+                selectedPartIdx = (selectedPartIdx < ALL_PARTS.length - 1) ? selectedPartIdx + 1 : 0;
+            } else if (currentMode === 'anim') {
+                const maxS = ANIM_SCRIPTS[animScenario].length - 1;
+                animStep = (animStep < maxS) ? animStep + 1 : 0;
+            } else {
+                switchMode('overview');
+                return;
+            }
+            render();
+        }
+
+        function prevStep() {
+            stopAutoPlay();
+            if (currentMode === 'overview' && selectedPartIdx > 0) {
+                selectedPartIdx--;
+            } else if (currentMode === 'anim' && animStep > 0) {
+                animStep--;
+            } else if (currentMode === 'table') {
+                switchMode('anim');
+                return;
+            }
+            render();
+        }
+
+        function resetDemo() {
+            stopAutoPlay();
+            selectedPartIdx = 0;
+            animStep = 0;
+            render();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => render());
+    </script>
+</body>
+</html>

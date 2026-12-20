@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>可重入程序 (Pure Code) - 408 简明动画</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #F8FAFC;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --pa: #2563EB; --pa-bg: #EFF6FF;
+    --pb: #16A34A; --pb-bg: #F0FDF4;
+    --err: #DC2626; --err-bg: #FEF2F2;
+    --accent: #0F172A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    padding: 12px 12px 84px 12px;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .title { font-size: 16px; font-weight: 800; }
+  .subtitle { font-size: 11px; color: var(--muted); }
+  .badge {
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .tab {
+    padding: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .box-hd {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .code-card {
+    background: #fff;
+    border: 1.5px solid #0F172A;
+    border-radius: 10px;
+    padding: 8px;
+    margin-bottom: 8px;
+  }
+  .code-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .pill-ok { background: #DCFCE7; color: #15803D; padding: 1px 6px; border-radius: 4px; }
+  .pill-no { background: #FEE2E2; color: #B91C1C; padding: 1px 6px; border-radius: 4px; }
+  .line {
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    border-left: 3px solid transparent;
+  }
+  .line:last-child { margin-bottom: 0; }
+  .act-a { background: var(--pa-bg); color: var(--pa); font-weight: 800; border-left-color: var(--pa); }
+  .act-b { background: var(--pb-bg); color: var(--pb); font-weight: 800; border-left-color: var(--pb); }
+  .pc { font-size: 10px; color: #fff; padding: 1px 5px; border-radius: 4px; }
+
+  .global-bar {
+    background: #FEF2F2;
+    border: 1.5px solid var(--err);
+    color: var(--err);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .p-card {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+  }
+  .p-card.on-a { border-color: var(--pa); }
+  .p-card.on-b { border-color: var(--pb); }
+  .p-card.bad { border-color: var(--err); background: var(--err-bg); }
+  .p-hd { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; margin-bottom: 5px; }
+  .row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+  .val { font-family: ui-monospace, monospace; font-weight: 800; }
+
+  .tip-box {
+    background: #fff;
+    border-left: 3.5px solid var(--accent);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .tip-title { font-size: 13px; font-weight: 800; margin-bottom: 4px; }
+  .tip-body { font-size: 13px; color: #1E293B; }
+
+  .bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(255,255,255,0.96);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex; justify-content: center;
+  }
+  .bar-in {
+    width: 100%; max-width: 520px;
+    display: grid; grid-template-columns: 1fr 1.2fr 1fr 0.8fr; gap: 8px;
+  }
+  .btn {
+    border: 1px solid var(--border); background: #fff; color: var(--text);
+    font-size: 13px; font-weight: 700; padding: 10px 6px; border-radius: 10px; cursor: pointer;
+  }
+  .btn:disabled { opacity: 0.4; }
+  .btn-main { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="title">可重入程序（纯代码）</div>
+    <div class="subtitle">1 份只读代码 + 各自私有数据 = 多人安全共用</div>
+  </div>
+  <div class="badge" id="stepNum">1 / 5</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" id="t0" onclick="setTab(0)">✔ 可重入（正确共享）</button>
+  <button class="tab" id="t1" onclick="setTab(1)">✘ 不可重入（数据出错）</button>
+</div>
+
+<div class="box">
+  <div class="box-hd"><span>物理内存：A 和 B 共用同一段代码</span><span id="statusTxt">安全</span></div>
+
+  <div class="code-card">
+    <div class="code-top">
+      <span>共享函数 calc(x)</span>
+      <span id="permTag" class="pill-ok">代码只读 · 用各自栈</span>
+    </div>
+    <div id="codeBox"></div>
+  </div>
+
+  <div class="global-bar" id="gBar" style="display:none;">
+    <span>公共全局变量 temp：</span>
+    <span id="gVal">未初始化</span>
+  </div>
+
+  <div class="grid2">
+    <div class="p-card" id="cardA">
+      <div class="p-hd"><span style="color:var(--pa);">进程 A (x=10)</span><span id="stA">就绪</span></div>
+      <div class="row"><span id="lblA">A 私有 t：</span><span class="val" id="valA">-</span></div>
+      <div class="row"><span>结果(应为25)：</span><span class="val" id="resA">等待</span></div>
+    </div>
+    <div class="p-card" id="cardB">
+      <div class="p-hd"><span style="color:var(--pb);">进程 B (x=50)</span><span id="stB">就绪</span></div>
+      <div class="row"><span id="lblB">B 私有 t：</span><span class="val" id="valB">-</span></div>
+      <div class="row"><span>结果(应为105)：</span><span class="val" id="resB">等待</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="box" style="margin-bottom:0;">
+  <div class="tip-box">
+    <div class="tip-title" id="tipTitle"></div>
+    <div class="tip-body" id="tipBody"></div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <button class="btn" id="prev" onclick="go(-1)">◀ 上一步</button>
+    <button class="btn btn-main" id="play" onclick="toggle()">▶ 自动播放</button>
+    <button class="btn" id="next" onclick="go(1)">下一步 ▶</button>
+    <button class="btn" onclick="reset()">重置</button>
+  </div>
+</div>
+
+<script>
+const codes = [
+  ['1. int t = x * 2;  // 存进自己栈里', '2. t = t + 5;      // 改自己栈里的 t', '3. return t;       // 返回正确结果'],
+  ['1. temp = x * 2;   // 写进公共 temp!', '2. temp = temp + 5;// 读写公共 temp!', '3. return temp;    // 读到被改坏的值!']
+];
+
+const data = [
+  [
+    { title: '1. 内存里只放 1 份只读代码', body: 'A 和 B 都要跑 calc(x)，内存只加载 1 份只读代码省空间。每人有自己独立的私有栈。', a:-1, b:-1, on:'', stA:'准备', vA:'-', rA:'等待', stB:'准备', vB:'-', rB:'等待' },
+    { title: '2. A 先算一半（t=20 存在 A 栈）', body: 'A 传入 x=10 跑完第 1 行，把 20 存进【A 自己的栈】，随后被中断切走。', a:0, b:-1, on:'a', stA:'跑第1行', vA:'20', rA:'等待', stB:'就绪', vB:'-', rB:'等待' },
+    { title: '3. B 进来插队重入（t=100 存在 B 栈）', body: 'A 还没跑完，B 就进来共用这段代码！B 传入 x=50，把 100 写进【B 自己的栈】，完全没碰 A 的数据。', a:0, b:0, on:'b', stA:'暂停中', vA:'20 (安全)', rA:'等待', stB:'跑第1行', vB:'100', rB:'等待' },
+    { title: '4. B 算完返回 105，接着切回 A', body: 'B 顺利算得 100+5=105。切回 A 后，A 从自己栈里取出 20，加 5 算得 25！两人都对。', a:2, b:2, on:'a', stA:'完成', vA:'25', rA:'✔ 25', stB:'完成', vB:'105', rB:'✔ 105' },
+    { title: '5. 核心口诀（考场必背）', body: '可重入程序 = ① 代码本身只读不改；② 不用全局/静态变量，数据全放各自私有栈。这样多人同时用也不会乱。', a:-1, b:-1, on:'', stA:'完成', vA:'25', rA:'✔ 25', stB:'完成', vB:'105', rB:'✔ 105' }
+  ],
+  [
+    { title: '1. 踩坑：代码用了公共全局变量 temp', body: '如果代码里用全局变量 temp 存中间结果，它就【不是】可重入程序。', a:-1, b:-1, on:'', g:'未初始化', stA:'准备', vA:'读temp', rA:'等待', stB:'准备', vB:'读temp', rB:'等待' },
+    { title: '2. A 先算一半，把 20 写进公共 temp', body: 'A 算出 10*2=20 放进公共 temp，然后被中断切走。', a:0, b:-1, on:'a', g:'20 (A写入)', stA:'跑第1行', vA:'20', rA:'等待', stB:'就绪', vB:'-', rB:'等待' },
+    { title: '3. B 插队进来，把公共 temp 覆盖成 100！', body: 'B 跑第 1 行算出 50*2=100，直接把公共 temp 里的 20 给覆盖毁掉了！', a:0, b:0, on:'b', g:'100 (覆盖了A!)', stA:'暂停(被毁)', vA:'被改成100', rA:'等待', stB:'跑第1行', vB:'100', rB:'等待' },
+    { title: '4. B 算完返回 105，公共 temp 变成 105', body: 'B 接着算 100+5=105 并结束，公共 temp 里留着 105。', a:0, b:2, on:'b', g:'105 (残留)', stA:'暂停', vA:'被改成105', rA:'等待', stB:'完成', vB:'105', rB:'✔ 105' },
+    { title: '5. A 恢复后读错数据，算成 110（惨败！）', body: 'A 接着算 temp+5，读到了 B 留下的 105，算成 110（本来应该是 25）！所以不可重入程序不能共享。', a:2, b:-1, on:'a', bad:true, g:'110 (算错了!)', stA:'出错!', vA:'110', rA:'✘ 110', stB:'完成', vB:'105', rB:'✔ 105' }
+  ]
+];
+
+let tab = 0, idx = 0, timer = null;
+
+function setTab(t) {
+  stop(); tab = t; idx = 0;
+  document.getElementById('t0').classList.toggle('active', t === 0);
+  document.getElementById('t1').classList.toggle('active', t === 1);
+  render();
+}
+
+function render() {
+  const list = data[tab], s = list[idx];
+  document.getElementById('stepNum').textContent = `${idx + 1} / ${list.length}`;
+  document.getElementById('statusTxt').textContent = tab === 0 ? '安全共用' : '数据踩踏';
+  document.getElementById('statusTxt').style.color = tab === 0 ? '#16A34A' : '#DC2626';
+
+  const pt = document.getElementById('permTag');
+  pt.className = tab === 0 ? 'pill-ok' : 'pill-no';
+  pt.textContent = tab === 0 ? '代码只读 · 用各自栈' : '共用全局 temp (危险)';
+
+  const gb = document.getElementById('gBar');
+  gb.style.display = tab === 1 ? 'flex' : 'none';
+  if (tab === 1) document.getElementById('gVal').textContent = s.g;
+
+  document.getElementById('codeBox').innerHTML = codes[tab].map((txt, i) => {
+    let cls = 'line', tag = '';
+    if (i === s.a) { cls += ' act-a'; tag += '<span class="pc" style="background:#2563EB;">A</span> '; }
+    if (i === s.b) { if (i !== s.a) cls += ' act-b'; tag += '<span class="pc" style="background:#16A34A;">B</span>'; }
+    return `<div class="${cls}"><span>${txt}</span><span>${tag}</span></div>`;
+  }).join('');
+
+  document.getElementById('cardA').className = 'p-card' + (s.on==='a'?' on-a':'') + (s.bad?' bad':'');
+  document.getElementById('cardB').className = 'p-card' + (s.on==='b'?' on-b':'');
+  document.getElementById('stA').textContent = s.stA;
+  document.getElementById('valA').textContent = s.vA;
+  document.getElementById('resA').textContent = s.rA;
+  document.getElementById('resA').style.color = s.bad ? '#DC2626' : (s.rA.includes('✔') ? '#16A34A' : '#0F172A');
+
+  document.getElementById('stB').textContent = s.stB;
+  document.getElementById('valB').textContent = s.vB;
+  document.getElementById('resB').textContent = s.rB;
+  document.getElementById('resB').style.color = s.rB.includes('✔') ? '#16A34A' : '#0F172A';
+
+  document.getElementById('tipTitle').textContent = s.title;
+  document.getElementById('tipBody').textContent = s.body;
+  document.getElementById('prev').disabled = idx === 0;
+  document.getElementById('next').disabled = idx === list.length - 1;
+}
+
+function go(d) {
+  const n = idx + d;
+  if (n >= 0 && n < data[tab].length) { idx = n; render(); } else stop();
+}
+function reset() { stop(); idx = 0; render(); }
+function toggle() {
+  if (timer) stop();
+  else {
+    if (idx === data[tab].length - 1) idx = 0;
+    render();
+    document.getElementById('play').textContent = '⏸ 暂停';
+    timer = setInterval(() => go(1), 2000);
+  }
+}
+function stop() { if (timer) { clearInterval(timer); timer = null; } document.getElementById('play').textContent = '▶ 自动播放'; }
+
+render();
+</script>
+</body>
+</html>

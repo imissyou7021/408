@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>死锁四条件、死锁预防与避免全图解 - 408 交互动画</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #F8FAFC;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --blue: #2563EB; --blue-bg: #EFF6FF;
+    --green: #16A34A; --green-bg: #F0FDF4;
+    --orange: #EA580C; --orange-bg: #FFF7ED;
+    --red: #DC2626; --red-bg: #FEF2F2;
+    --purple: #7C3AED; --purple-bg: #F5F3FF;
+    --accent: #0F172A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding: 12px 12px 88px 12px;
+    max-width: 540px;
+    margin: 0 auto;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .title { font-size: 16px; font-weight: 800; }
+  .subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .badge-pill {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  /* Module Tabs */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .tab-btn {
+    padding: 8px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    cursor: pointer;
+    text-align: center;
+  }
+  .tab-btn.active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Visual Stage */
+  .stage-box {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  .rag-grid {
+    display: grid;
+    grid-template-columns: 1fr 76px 1fr;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+  }
+  .node-proc {
+    border: 2px solid var(--blue);
+    background: var(--blue-bg);
+    color: var(--blue);
+    border-radius: 999px;
+    padding: 8px 6px;
+    font-weight: 800;
+    font-size: 13px;
+  }
+  .node-proc.p2 {
+    border-color: var(--purple);
+    background: var(--purple-bg);
+    color: var(--purple);
+  }
+  .node-res {
+    border: 2px solid #475569;
+    background: #F1F5F9;
+    color: #0F172A;
+    border-radius: 8px;
+    padding: 7px 6px;
+    font-weight: 800;
+    font-size: 12px;
+  }
+  .node-sub {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    margin-top: 2px;
+    opacity: 0.85;
+  }
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .arr-tag {
+    padding: 3px 4px;
+    border-radius: 6px;
+    background: #F1F5F9;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .arr-hold { background: var(--green-bg); color: var(--green); border-color: #BBF7D0; }
+  .arr-wait { background: var(--red-bg); color: var(--red); border-color: #FECACA; }
+  .arr-break { background: var(--orange-bg); color: var(--orange); border-color: #FED7AA; text-decoration: line-through; }
+
+  /* 4 Conditions Cards */
+  .cond-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .cond-card {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 8px;
+    transition: all 0.2s;
+  }
+  .cond-card.lit {
+    border-color: var(--red);
+    background: var(--red-bg);
+  }
+  .cond-card.broken {
+    border-color: var(--green);
+    background: var(--green-bg);
+  }
+  .cond-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 2px;
+  }
+  .cond-status {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #F1F5F9;
+    color: var(--muted);
+  }
+  .lit .cond-status { background: #FEE2E2; color: var(--red); }
+  .broken .cond-status { background: #DCFCE7; color: var(--green); }
+  .cond-desc { font-size: 11px; color: var(--muted); }
+
+  /* Method / Algo Table Cards */
+  .algo-list { display: flex; flex-direction: column; gap: 6px; }
+  .algo-item {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+  .algo-item.highlight {
+    border-color: var(--blue);
+    background: var(--blue-bg);
+  }
+  .algo-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    margin-bottom: 3px;
+  }
+  .algo-tag {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #E2E8F0;
+    color: #0F172A;
+  }
+  .highlight .algo-tag { background: var(--blue); color: #fff; }
+
+  /* Explain Box */
+  .explain-box {
+    background: #fff;
+    border-left: 3.5px solid var(--accent);
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  .explain-step { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+  .tag-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 4px;
+    background: #FEF3C7;
+    color: #92400E;
+  }
+
+  /* Bottom Controls */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(255,255,255,0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex;
+    justify-content: center;
+    z-index: 100;
+  }
+  .bar-inner {
+    width: 100%;
+    max-width: 540px;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr 0.8fr;
+    gap: 8px;
+  }
+  .nav-btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .nav-btn:active { transform: scale(0.97); }
+  .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="title">死锁四条件、预防与避免全图解</div>
+    <div class="subtitle">408 操作系统核心脉络 ｜ 破坏哪个条件对应哪个算法</div>
+  </div>
+  <div class="badge-pill" id="stepBadge">1 / 5</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tab0" onclick="switchTab(0)">1. 死锁四条件</button>
+  <button class="tab-btn" id="tab1" onclick="switchTab(1)">2. 死锁预防(破坏)</button>
+  <button class="tab-btn" id="tab2" onclick="switchTab(2)">3. 避免与算法总表</button>
+</div>
+
+<!-- 动态可视化主舞台 -->
+<div class="section">
+  <div class="section-title">
+    <span id="stageTitle">死锁形成现场：资源分配图闭环</span>
+    <span id="stageHint" style="color:var(--blue);">点击下方逐步演进</span>
+  </div>
+
+  <!-- 视图A：资源分配与破坏演示 (Tab 0 & Tab 1) -->
+  <div id="ragView">
+    <div class="stage-box">
+      <div class="rag-grid">
+        <div class="node-proc" id="p1Node">进程 P₁<span class="node-sub" id="p1Sub">已占 R₁</span></div>
+        <div class="arrow-col">
+          <div class="arr-tag arr-hold" id="topArrow">R₁ ──▶ P₁ (占用)</div>
+          <div class="arr-tag" id="midArrow">等待 R₂ ──▶</div>
+        </div>
+        <div class="node-res" id="r1Node">资源 R₁ (编号1)<span class="node-sub" id="r1Sub">打印机(1台)</span></div>
+
+        <div class="node-res" id="r2Node">资源 R₂ (编号2)<span class="node-sub" id="r2Sub">扫描仪(1台)</span></div>
+        <div class="arrow-col">
+          <div class="arr-tag" id="botArrow">◀── 等待 R₁</div>
+          <div class="arr-tag arr-hold" id="lowArrow">P₂ ◀── R₂ (占用)</div>
+        </div>
+        <div class="node-proc p2" id="p2Node">进程 P₂<span class="node-sub" id="p2Sub">已占 R₂</span></div>
+      </div>
+    </div>
+
+    <div class="cond-grid">
+      <div class="cond-card" id="c0">
+        <div class="cond-top"><span>① 互斥条件</span><span class="cond-status" id="s0">未激活</span></div>
+        <div class="cond-desc" id="d0">资源独占，一次只给一人用</div>
+      </div>
+      <div class="cond-card" id="c1">
+        <div class="cond-top"><span>② 不剥夺条件</span><span class="cond-status" id="s1">未激活</span></div>
+        <div class="cond-desc" id="d1">没用完前不能强行抢走</div>
+      </div>
+      <div class="cond-card" id="c2">
+        <div class="cond-top"><span>③ 请求和保持</span><span class="cond-status" id="s2">未激活</span></div>
+        <div class="cond-desc" id="d2">占着碗里的，还伸手要锅里的</div>
+      </div>
+      <div class="cond-card" id="c3">
+        <div class="cond-top"><span>④ 循环等待</span><span class="cond-status" id="s3">未激活</span></div>
+        <div class="cond-desc" id="d3">P₁等P₂、P₂等P₁形成死环</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 视图B：死锁避免 & 408全算法对号入座 (Tab 2) -->
+  <div id="algoView" style="display:none;">
+    <div class="algo-list" id="algoList"></div>
+  </div>
+</div>
+
+<!-- 讲解卡片 -->
+<div class="section" style="margin-bottom:0;">
+  <div class="explain-box">
+    <div class="explain-step" id="explainTitle"></div>
+    <div id="explainText"></div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="bar-inner">
+    <button class="nav-btn" id="prevBtn" onclick="prevStep()">◀ 上一步</button>
+    <button class="nav-btn btn-primary" id="playBtn" onclick="togglePlay()">▶ 自动播放</button>
+    <button class="nav-btn" id="nextBtn" onclick="nextStep()">下一步 ▶</button>
+    <button class="nav-btn" onclick="resetSteps()">重置</button>
+  </div>
+</div>
+
+<script>
+const data = [
+  // Tab 0: 死锁形成的四个必要条件
+  [
+    {
+      title: '第 1 步 ｜ ① 互斥条件（资源天生独占）',
+      badge: '必要条件 1',
+      stageTitle: '死锁四条件：缺一不可，凑齐必死锁',
+      stageHint: '条件 1 / 4',
+      p1Sub: '想要 R₁', r1Sub: '独占资源(仅1台)', r2Sub: '独占资源(仅1台)', p2Sub: '想要 R₂',
+      topArr: ['R₁ ──▶ P₁ (独占)', 'arr-hold'], midArr: ['暂无新请求', 'arr-tag'],
+      botArr: ['暂无新请求', 'arr-tag'], lowArr: ['P₂ ◀── R₂ (独占)', 'arr-hold'],
+      conds: ['lit', '', '', ''], status: ['满足', '待看', '待看', '待看'],
+      text: 'R₁（打印机）和 R₂（扫描仪）都是非共享的独占资源，同一时刻只能分配给一个进程。目前 P₁ 拿了 R₁，P₂ 拿了 R₂。'
+    },
+    {
+      title: '第 2 步 ｜ ② 不剥夺条件（谁也不能强抢）',
+      badge: '必要条件 2',
+      stageTitle: '死锁四条件：缺一不可，凑齐必死锁',
+      stageHint: '条件 2 / 4',
+      p1Sub: '占 R₁(不可抢)', r1Sub: '被P₁锁定', r2Sub: '被P₂锁定', p2Sub: '占 R₂(不可抢)',
+      topArr: ['R₁ ──▶ P₁ (不可剥夺)', 'arr-hold'], midArr: ['暂无新请求', 'arr-tag'],
+      botArr: ['暂无新请求', 'arr-tag'], lowArr: ['P₂ ◀── R₂ (不可剥夺)', 'arr-hold'],
+      conds: ['lit', 'lit', '', ''], status: ['满足', '满足', '待看', '待看'],
+      text: '操作系统规定：进程已到手的资源在自己用完主动释放前，不能被其他进程或系统强行剥夺抢走。'
+    },
+    {
+      title: '第 3 步 ｜ ③ 请求和保持条件（吃着碗里看着锅里）',
+      badge: '必要条件 3',
+      stageTitle: '死锁四条件：缺一不可，凑齐必死锁',
+      stageHint: '条件 3 / 4',
+      p1Sub: '占R₁ + 要R₂', r1Sub: '被P₁攥着不放', r2Sub: '被P₂攥着不放', p2Sub: '占R₂ + 要R₁',
+      topArr: ['R₁ ──▶ P₁ (保持不放)', 'arr-hold'], midArr: ['P₁ 请求 R₂ ──▶', 'arr-wait'],
+      botArr: ['◀── P₂ 请求 R₁', 'arr-wait'], lowArr: ['P₂ ◀── R₂ (保持不放)', 'arr-hold'],
+      conds: ['lit', 'lit', 'lit', ''], status: ['满足', '满足', '满足', '待看'],
+      text: 'P₁ 死死攥着 R₁ 不放（保持），同时伸手申请 R₂（请求）；P₂ 也攥着 R₂ 不放，同时伸手申请 R₁。'
+    },
+    {
+      title: '第 4 步 ｜ ④ 循环等待条件（死锁正式爆发！）',
+      badge: '必要条件 4 · 死锁',
+      stageTitle: '死锁四条件：4 个条件全部亮红灯！',
+      stageHint: '已发生死锁 🔒',
+      p1Sub: '死等 P₂ 放 R₂', r1Sub: '死锁闭环中', r2Sub: '死锁闭环中', p2Sub: '死等 P₁ 放 R₁',
+      topArr: ['R₁ ──▶ P₁', 'arr-wait'], midArr: ['P₁ ──▶ R₂', 'arr-wait'],
+      botArr: ['R₁ ◀── P₂', 'arr-wait'], lowArr: ['R₂ ──▶ P₂', 'arr-wait'],
+      conds: ['lit', 'lit', 'lit', 'lit'], status: ['满足', '满足', '满足', '成环！'],
+      text: 'P₁ → R₂ → P₂ → R₁ → P₁ 形成首尾相接的等待闭环！四个必要条件同时成立，两个进程永久卡死，谁也推进不了。'
+    }
+  ],
+
+  // Tab 1: 死锁预防（事前破坏四个条件之一，对应什么算法/技术）
+  [
+    {
+      title: '预防招式 1 ｜ 破坏【① 互斥条件】→ SPOOLing 技术',
+      badge: 'SPOOLing 假脱机',
+      stageTitle: '死锁预防：事前破坏 4 个条件之一',
+      stageHint: '破坏 ① 互斥',
+      p1Sub: '写盘即可完成', r1Sub: 'SPOOLing共享队列', r2Sub: '虚拟化改造', p2Sub: '写盘即可完成',
+      topArr: ['共享写入缓冲区', 'arr-hold'], midArr: ['无需独占等待', 'arr-break'],
+      botArr: ['无需独占等待', 'arr-break'], lowArr: ['共享写入缓冲区', 'arr-hold'],
+      conds: ['broken', 'lit', 'lit', 'lit'], status: ['已破坏!', '保留', '保留', '环已断'],
+      text: '【代表技术：SPOOLing 假脱机】把独占打印机改造成共享虚拟设备：P₁ 和 P₂ 只要把数据丢进磁盘输出井就算完事，后台守护进程排队打印，根本不用互相抢。局限：很多资源（如写同一份文件/锁）天生必须互斥，无法破坏。'
+    },
+    {
+      title: '预防招式 2 ｜ 破坏【② 不剥夺条件】→ 主动吐出 / 抢占',
+      badge: '主动放弃 / 剥夺',
+      stageTitle: '死锁预防：事前破坏 4 个条件之一',
+      stageHint: '破坏 ② 不剥夺',
+      p1Sub: '要不到R₂→吐出R₁', r1Sub: '已释放给P₂!', r2Sub: 'P₂拿到R₁+R₂', p2Sub: '集齐资源顺利跑完',
+      topArr: ['P₁ 主动释放 R₁', 'arr-break'], midArr: ['申请 R₂ 失败', 'arr-wait'],
+      botArr: ['R₁ 分配给 P₂', 'arr-hold'], lowArr: ['P₂ ◀── R₂', 'arr-hold'],
+      conds: ['lit', 'broken', 'lit', 'lit'], status: ['保留', '已破坏!', '保留', '环已断'],
+      text: '【代表做法：主动释放法 / 优先级抢占】规定进程申请新资源失败时，必须立刻把手里已占有的资源全部吐出来（P₁ 要不到 R₂ 就把 R₁ 吐出来给 P₂ 用）。缺点：前功尽弃、代价极大，只适合 CPU 寄存器、内存等易保存状态的资源。'
+    },
+    {
+      title: '预防招式 3 ｜ 破坏【③ 请求和保持】→ 静态分配 / AND信号量',
+      badge: '静态预分配 / Swait',
+      stageTitle: '死锁预防：事前破坏 4 个条件之一',
+      stageHint: '破坏 ③ 请求保持',
+      p1Sub: '一次拿齐 R₁+R₂', r1Sub: '全部分配给P₁', r2Sub: '全部分配给P₁', p2Sub: '门外等待(零占用)',
+      topArr: ['R₁ ──▶ P₁ (一次性)', 'arr-hold'], midArr: ['R₂ ──▶ P₁ (一次性)', 'arr-hold'],
+      botArr: ['P₂ 零资源排队', 'arr-break'], lowArr: ['P₂ 未占任何资源', 'arr-break'],
+      conds: ['lit', 'lit', 'broken', 'lit'], status: ['保留', '保留', '已破坏!', '环已断'],
+      text: '【代表算法：静态分配法 / AND型信号量 Swait】进程启动前必须一次性申请全部所需资源，缺一个就一个都不给（P₂ 门外干等，手里零资源），绝不允许“占着一个再去要另一个”。缺点：资源利用率极低，容易造成饥饿。'
+    },
+    {
+      title: '预防招式 4 ｜ 破坏【④ 循环等待】→ 顺序资源分配法',
+      badge: '资源编号递增申请',
+      stageTitle: '死锁预防：事前破坏 4 个条件之一',
+      stageHint: '破坏 ④ 循环等待',
+      p1Sub: '先1后2(合法)', r1Sub: '编号 = 1 (小号)', r2Sub: '编号 = 2 (大号)', p2Sub: '先2后1(被拦截!)',
+      topArr: ['R₁(1) ──▶ P₁', 'arr-hold'], midArr: ['P₁ 申请 R₂(2) 合法', 'arr-hold'],
+      botArr: ['禁止占大号(2)要小号(1)', 'arr-break'], lowArr: ['P₂ 须先申请 R₁(1)', 'arr-break'],
+      conds: ['lit', 'lit', 'lit', 'broken'], status: ['保留', '保留', '保留', '已破坏!'],
+      text: '【代表算法：顺序资源分配法（408最爱考）】给所有资源统一编号（R₁=1，R₂=2），强制规定所有进程必须按编号从小到大申请资源！P₂ 想先占 R₂(2) 再要 R₁(1) 直接违规被拒，数学上彻底杜绝成环。缺点：编号固定死板，且进程实际用资源的顺序未必与编号一致。'
+    }
+  ],
+
+  // Tab 2: 死锁避免（银行家算法）& 408 全算法总对比
+  [
+    {
+      title: '对比 1 ｜ 死锁避免的核心代表：【银行家算法】',
+      badge: '死锁避免 · Banker',
+      stageTitle: '死锁避免 vs 死锁预防 vs 检测解除',
+      stageHint: '总览 1 / 3',
+      items: [
+        {
+          hi: true, name: '死锁避免（不破坏四条件，动态安全检查）', tag: '核心：银行家算法',
+          desc: '【代表算法：银行家算法（Banker's Algorithm）+ 安全性算法】不提前限制申请顺序，而是在每次分配资源前先试算：假设借给你之后，系统剩余资源是否还能找到一个【安全序列】让所有进程依次顺利结束？能找到就借，找不到就让你等。'
+        },
+        {
+          hi: false, name: '安全状态 vs 不安全状态（408 高频陷阱！）', tag: '必考概念',
+          desc: '• 安全状态一定不会死锁；
+• 不安全状态【不一定】立刻死锁（只是失去了“必然不死锁”的保证，如果后续进程提前释放资源仍可能化险为夷）；
+• 死锁一定是处于不安全状态。'
+        }
+      ],
+      text: '一句话分清“预防”和“避免”：死锁预防是【定死规矩】（比如必须先拿1号再拿2号），管得太死导致效率低；死锁避免（银行家算法）是【每次借钱前算账】，允许四个条件存在，但绝不让自己进入可能还不上钱的“不安全状态”。'
+    },
+    {
+      title: '对比 2 ｜ 死锁检测与解除（允许死锁发生，事后收拾）',
+      badge: '死锁检测与解除',
+      stageTitle: '死锁避免 vs 死锁预防 vs 检测解除',
+      stageHint: '总览 2 / 3',
+      items: [
+        {
+          hi: true, name: '死锁检测算法：【资源分配图化简（消边法）】', tag: '检测算法',
+          desc: '系统平时完全不管，定期运行检测算法：在资源分配图里找“资源够用、不阻塞”的进程，消去它的请求边和分配边并回收资源；如果最后所有边都能消光（图可完全化简），就没死锁；若有消不掉的边，说明已死锁。'
+        },
+        {
+          hi: false, name: '死锁解除的 3 种手段', tag: '事后解除',
+          desc: '检测到死锁后：① 资源剥夺法（挂起某些死锁进程，抢走它的资源给别人）；② 撤销进程法（直接杀掉部分或全部死锁进程，代价大）；③ 进程回退法（让进程退回到死锁前的检查点）。'
+        }
+      ],
+      text: '除了“预防”和“避免”，操作系统还有第三条路：既不预防也不避免（如 Windows/Linux 大多数桌面系统采用“鸵鸟策略”忽略死锁，或定期检测后重启/杀进程）。'
+    },
+    {
+      title: '对比 3 ｜ 408 考场“算法 ↔ 策略”一秒连线表',
+      badge: '考场速查总表',
+      stageTitle: '死锁避免 vs 死锁预防 vs 检测解除',
+      stageHint: '总览 3 / 3',
+      items: [
+        { hi: false, name: 'SPOOLing 假脱机技术', tag: '死锁预防 → 破坏①互斥' },
+        { hi: false, name: '申请失败主动放弃已占资源 / 优先级抢占', tag: '死锁预防 → 破坏②不剥夺' },
+        { hi: false, name: '静态预分配法 / AND 型信号量 (Swait)', tag: '死锁预防 → 破坏③请求和保持' },
+        { hi: true,  name: '顺序资源分配法（按资源编号递增申请）', tag: '死锁预防 → 破坏④循环等待' },
+        { hi: true,  name: '银行家算法 + 安全性检查算法', tag: '死锁避免（防止进入不安全状态）' },
+        { hi: false, name: '资源分配图化简（消边法）', tag: '死锁检测（判断当前是否已死锁）' }
+      ],
+      text: '做选择题时只要记住这 6 行对应关系，不管题干问“某某算法属于哪种死锁处理策略”还是“破坏了哪个必要条件”，都能直接秒选。'
+    }
+  ]
+];
+
+let tabIdx = 0;
+let stepIdx = 0;
+let timer = null;
+
+function switchTab(t) {
+  stopPlay();
+  tabIdx = t;
+  stepIdx = 0;
+  [0, 1, 2].forEach(i => document.getElementById('tab' + i).classList.toggle('active', i === t));
+  render();
+}
+
+function render() {
+  const list = data[tabIdx];
+  const s = list[stepIdx];
+
+  document.getElementById('stepBadge').textContent = `${stepIdx + 1} / ${list.length}`;
+  document.getElementById('stageTitle').textContent = s.stageTitle;
+  document.getElementById('stageHint').textContent = s.stageHint;
+  document.getElementById('explainTitle').innerHTML = `${s.title}<span class="tag-badge">${s.badge}</span>`;
+  document.getElementById('explainText').textContent = s.text;
+
+  const ragView = document.getElementById('ragView');
+  const algoView = document.getElementById('algoView');
+
+  if (tabIdx === 0 || tabIdx === 1) {
+    ragView.style.display = 'block';
+    algoView.style.display = 'none';
+
+    document.getElementById('p1Sub').textContent = s.p1Sub;
+    document.getElementById('r1Sub').textContent = s.r1Sub;
+    document.getElementById('r2Sub').textContent = s.r2Sub;
+    document.getElementById('p2Sub').textContent = s.p2Sub;
+
+    setArr('topArrow', s.topArr);
+    setArr('midArrow', s.midArr);
+    setArr('botArrow', s.botArr);
+    setArr('lowArrow', s.lowArr);
+
+    for (let i = 0; i < 4; i++) {
+      const card = document.getElementById('c' + i);
+      card.className = 'cond-card ' + (s.conds[i] || '');
+      document.getElementById('s' + i).textContent = s.status[i];
+    }
+  } else {
+    ragView.style.display = 'none';
+    algoView.style.display = 'block';
+
+    const al = document.getElementById('algoList');
+    al.innerHTML = s.items.map(it => `
+      <div class="algo-item ${it.hi ? 'highlight' : ''}">
+        <div class="algo-head">
+          <span>${it.name}</span>
+          <span class="algo-tag">${it.tag}</span>
+        </div>
+        ${it.desc ? `<div style="color:#334155;white-space:pre-line;font-size:11.5px;margin-top:2px;">${it.desc}</div>` : ''}
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('prevBtn').disabled = stepIdx === 0;
+  document.getElementById('nextBtn').disabled = stepIdx === list.length - 1;
+}
+
+function setArr(id, pair) {
+  const el = document.getElementById(id);
+  el.textContent = pair[0];
+  el.className = 'arr-tag ' + pair[1];
+}
+
+function nextStep() {
+  const list = data[tabIdx];
+  if (stepIdx < list.length - 1) { stepIdx++; render(); }
+  else stopPlay();
+}
+function prevStep() {
+  if (stepIdx > 0) { stepIdx--; render(); }
+}
+function resetSteps() {
+  stopPlay();
+  stepIdx = 0;
+  render();
+}
+function togglePlay() {
+  if (timer) stopPlay();
+  else {
+    const list = data[tabIdx];
+    if (stepIdx === list.length - 1) stepIdx = 0;
+    render();
+    document.getElementById('playBtn').textContent = '⏸ 暂停';
+    timer = setInterval(() => {
+      if (stepIdx < data[tabIdx].length - 1) { stepIdx++; render(); }
+      else stopPlay();
+    }, 2200);
+  }
+}
+function stopPlay() {
+  if (timer) { clearInterval(timer); timer = null; }
+  document.getElementById('playBtn').textContent = '▶ 自动播放';
+}
+
+render();
+</script>
+</body>
+</html>

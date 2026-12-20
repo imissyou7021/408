@@ -4,9 +4,9 @@
 
 - **在线导航首页**：https://imissyou7021.github.io/cs-408-animations/
 
-## 在线直达链接（共 90 个交互动画）
+## 在线直达链接（共 152 个交互动画）
 
-### 数据结构 (`data-structures/` · 17 个)
+### 数据结构 (`data-structures/` · 24 个)
 - [常见排序算法分步交互动画图解（408 七大排序）](https://imissyou7021.github.io/cs-408-animations/data-structures/sorting-algorithms-visualizer.html)
 - [计数排序、桶排序与基数排序（LSD）交互动画](https://imissyou7021.github.io/cs-408-animations/data-structures/non-comparison-sorts.html)
 - [排序算法最好 / 最坏时间复杂度推导动画](https://imissyou7021.github.io/cs-408-animations/data-structures/sorting-complexity-derivation.html)
@@ -25,7 +25,15 @@
 - [红黑树插入修复（叔红变色 vs 叔黑旋转）逐步动画](https://imissyou7021.github.io/cs-408-animations/data-structures/red-black-tree-insertion.html)
 - [Floyd 最短路径与并查集优化逐步动画](https://imissyou7021.github.io/cs-408-animations/data-structures/floyd-and-union-find.html)
 
-### 操作系统 (`operating-systems/` · 35 个)
+- [树与二叉树“奇怪名称”全图解](https://imissyou7021.github.io/cs-408-animations/data-structures/tree-and-binary-tree-terminology.html)
+- [红黑树“奇怪规矩”从哪来全图解](https://imissyou7021.github.io/cs-408-animations/data-structures/red-black-tree-rules-origin.html)
+- [B 树与 B+ 树同屏对比与底层硬件规律](https://imissyou7021.github.io/cs-408-animations/data-structures/btree-vs-bplustree-hardware.html)
+- [折半查找判定树交互图解](https://imissyou7021.github.io/cs-408-animations/data-structures/binary-search-decision-tree.html)
+- [图论黑话与四大存储结构全图解](https://imissyou7021.github.io/cs-408-animations/data-structures/graph-terminology-and-storage.html)
+- [有向图邻接矩阵 A、A² 与 A³ 路径含义](https://imissyou7021.github.io/cs-408-animations/data-structures/adjacency-matrix-powers.html)
+- [多路归并排序与败者树对比交互图解](https://imissyou7021.github.io/cs-408-animations/data-structures/multiway-merge-and-loser-tree.html)
+
+### 操作系统 (`operating-systems/` · 75 个)
 - [操作系统内核架构与组织结构全景对照](https://imissyou7021.github.io/cs-408-animations/operating-systems/os-kernel-architecture.html)
 - [操作系统三级调度与“中级调度”易错点](https://imissyou7021.github.io/cs-408-animations/operating-systems/three-level-scheduling.html)
 - [资源分配图（RAG）化简与死锁判定](https://imissyou7021.github.io/cs-408-animations/operating-systems/resource-allocation-graph-deadlock.html)
@@ -62,7 +70,48 @@
 - [磁盘调度算法（FCFS / SSTF / SCAN / C-SCAN / LOOK）动画](https://imissyou7021.github.io/cs-408-animations/operating-systems/disk-scheduling-algorithms.html)
 - [二级页表省空间原理与工作集防抖动动画](https://imissyou7021.github.io/cs-408-animations/operating-systems/multilevel-pagetable-and-workingset.html)
 
-### 计算机组成原理 (`computer-organization/` · 25 个)
+- [时钟中断服务程序更新机制](https://imissyou7021.github.io/cs-408-animations/operating-systems/clock-interrupt-handler-mechanism.html)
+- [用户态与内核态指令权限及别名口诀](https://imissyou7021.github.io/cs-408-animations/operating-systems/user-vs-kernel-mode-privileges.html)
+- [用户态与内核态指令权限及程序归属（考纲全齐版）](https://imissyou7021.github.io/cs-408-animations/operating-systems/user-vs-kernel-mode-syllabus-full.html)
+- [异常与中断分类及 1 秒秒杀判断法](https://imissyou7021.github.io/cs-408-animations/operating-systems/exceptions-and-interrupts-classification.html)
+- [异常与中断分类及 1 秒秒杀判断法（考纲全齐极简版）](https://imissyou7021.github.io/cs-408-animations/operating-systems/exceptions-and-interrupts-minimal.html)
+- [进程与线程关系及区别极简图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/process-vs-thread-basics.html)
+- [从静态程序到动态进程与多线程：硬件占用全景](https://imissyou7021.github.io/cs-408-animations/operating-systems/program-to-process-and-multithreading.html)
+- [进程生命周期间断性（不连续性）演示](https://imissyou7021.github.io/cs-408-animations/operating-systems/process-lifecycle-discontinuity.html)
+- [进程与线程各自优缺点及异同全对比](https://imissyou7021.github.io/cs-408-animations/operating-systems/process-vs-thread-pros-cons.html)
+- [用户级线程与内核级线程优缺点及区别联系](https://imissyou7021.github.io/cs-408-animations/operating-systems/ult-vs-klt-comparison.html)
+- [线程三种映射模型同屏全景对比（升级版）](https://imissyou7021.github.io/cs-408-animations/operating-systems/thread-mapping-models-panorama.html)
+- [进程三态（运行/就绪/阻塞）与五态转换](https://imissyou7021.github.io/cs-408-animations/operating-systems/process-3state-5state-transitions.html)
+- [进程三态与五态转换（含资源缺失分流）](https://imissyou7021.github.io/cs-408-animations/operating-systems/process-3state-5state-resource-split.html)
+- [同一进程内线程共享与独享资源（2024 统考真题）](https://imissyou7021.github.io/cs-408-animations/operating-systems/thread-shared-vs-private-2024-q73.html)
+- [进程上下文与存档切换极简图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/process-context-switch-minimal.html)
+- [操作系统三级调度极简图解动画](https://imissyou7021.github.io/cs-408-animations/operating-systems/three-level-scheduling-minimal.html)
+- [二级反馈队列调度算法（MLFQ-2）](https://imissyou7021.github.io/cs-408-animations/operating-systems/mlfq-2-level-scheduling.html)
+- [三级反馈队列调度算法（MLFQ-3）](https://imissyou7021.github.io/cs-408-animations/operating-systems/mlfq-3-level-scheduling.html)
+- [二级反馈队列调度算法·常规算例（q=3, 5）](https://imissyou7021.github.io/cs-408-animations/operating-systems/mlfq-2-standard-example.html)
+- [三级反馈队列调度算法·常规算例（q=2, 3, 7）](https://imissyou7021.github.io/cs-408-animations/operating-systems/mlfq-3-standard-example.html)
+- [皮特森算法（Peterson's Algorithm）互斥动画](https://imissyou7021.github.io/cs-408-animations/operating-systems/petersons-algorithm.html)
+- [死锁四条件、死锁预防与避免全图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/deadlock-conditions-prevention-avoidance.html)
+- [伙伴算法（Buddy System）内存分配与合并](https://imissyou7021.github.io/cs-408-animations/operating-systems/buddy-system-allocation.html)
+- [可重入程序（纯代码）简明动画](https://imissyou7021.github.io/cs-408-animations/operating-systems/reentrant-program-simple.html)
+- [可重入程序页表共享映射原理](https://imissyou7021.github.io/cs-408-animations/operating-systems/reentrant-program-pagetable-sharing.html)
+- [页式、段式与段页式存储管理访存图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/paging-seg-segpaging-access.html)
+- [分区存储管理与动态适应算法（FF/BF/WF/NF）](https://imissyou7021.github.io/cs-408-animations/operating-systems/partition-allocation-fit-algorithms.html)
+- [动态分区建立时机与生命周期交互图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/dynamic-partition-lifecycle.html)
+- [快表 TLB 地址转换与工作机制图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/tlb-address-translation-mechanism.html)
+- [C 语言程序编译、链接、装入与运行图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/c-compile-link-load-run.html)
+- [二维数组行列内存映射与缺页中断图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/2d-array-memory-layout-page-fault.html)
+- [2018 年考研 408 真题（第 20 题）与二级页表](https://imissyou7021.github.io/cs-408-animations/operating-systems/2018-408-q20-two-level-pagetable.html)
+- [PDBR 页目录基址寄存器切换变化与 408 简答得分点](https://imissyou7021.github.io/cs-408-animations/operating-systems/pdbr-context-switch-408.html)
+- [原始 CLOCK 与改进型 CLOCK 同屏对比](https://imissyou7021.github.io/cs-408-animations/operating-systems/clock-vs-enhanced-clock.html)
+- [隐式链接与显式链接 FAT 读内存还是读硬盘](https://imissyou7021.github.io/cs-408-animations/operating-systems/implicit-vs-explicit-fat-memory-disk.html)
+- [文件描述符 fd 大白话交互动画](https://imissyou7021.github.io/cs-408-animations/operating-systems/file-descriptor-fd-plain.html)
+- [文件描述符 fd 与内核三级打开文件表（408 专业版）](https://imissyou7021.github.io/cs-408-animations/operating-systems/file-descriptor-three-level-tables.html)
+- [阻塞 / 非阻塞 / 异步 I/O 大白话动画（含现实案例）](https://imissyou7021.github.io/cs-408-animations/operating-systems/blocking-nonblocking-async-io-plain.html)
+- [I/O 设备管理数据结构：SDT / DCT / COCT / CHCT](https://imissyou7021.github.io/cs-408-animations/operating-systems/io-device-tables-sdt-dct-coct-chct.html)
+- [逻辑设备名、物理设备名与主从设备号图解](https://imissyou7021.github.io/cs-408-animations/operating-systems/logical-vs-physical-device-numbers.html)
+
+### 计算机组成原理 (`computer-organization/` · 30 个)
 - [关中断、开中断与中断向量表（IVT）](https://imissyou7021.github.io/cs-408-animations/computer-organization/interrupt-enable-and-vector-table.html)
 - [U 盘 vs 固态硬盘（SSD）底层架构与性能拆解](https://imissyou7021.github.io/cs-408-animations/computer-organization/usb-vs-ssd-architecture.html)
 - [CPU 架构（x86/ARM/RISC-V）与 CISC/RISC 对照](https://imissyou7021.github.io/cs-408-animations/computer-organization/cpu-isa-cisc-vs-risc.html)
@@ -89,6 +138,12 @@
 - [浮点数加减运算五步法逐步动画](https://imissyou7021.github.io/cs-408-animations/computer-organization/floating-point-add-sub.html)
 - [与非 / 或非逻辑门与模 2 加减乘运算逐步动画](https://imissyou7021.github.io/cs-408-animations/computer-organization/logic-gates-and-mod2-arithmetic.html)
 
+- [计组入门：CPU 元器件与指令执行流程](https://imissyou7021.github.io/cs-408-animations/computer-organization/cpu-components-and-instruction-flow.html)
+- [计组完整运算器 ALU 与 CPU 全部件交互图解](https://imissyou7021.github.io/cs-408-animations/computer-organization/alu-and-cpu-components-overview.html)
+- [上溢出与下溢出交互图解](https://imissyou7021.github.io/cs-408-animations/computer-organization/overflow-and-underflow.html)
+- [Booth 算法（补码一位乘法）极简图解](https://imissyou7021.github.io/cs-408-animations/computer-organization/booth-algorithm-minimal.html)
+- [计组必备汇编核心精讲（408 考场版）](https://imissyou7021.github.io/cs-408-animations/computer-organization/assembly-essentials-408.html)
+
 ### 计算机网络 (`computer-networks/` · 13 个)
 - [TCP 三次握手与四次挥手交互动画](https://imissyou7021.github.io/cs-408-animations/computer-networks/tcp-handshake-and-teardown.html)
 - [停等、GBN 与 SR 滑动窗口交互动画](https://imissyou7021.github.io/cs-408-animations/computer-networks/sliding-window-and-arq.html)
@@ -103,6 +158,19 @@
 - [应用层①：DNS 域名解析与 HTTP 持久/非持久连接动画](https://imissyou7021.github.io/cs-408-animations/computer-networks/dns-and-http-application-layer.html)
 - [应用层②：电子邮件（SMTP/POP3/MIME）与 FTP 双连接动画](https://imissyou7021.github.io/cs-408-animations/computer-networks/email-and-ftp-application-layer.html)
 - [NAT 端口映射与 DHCP 四步获取 IP 动画](https://imissyou7021.github.io/cs-408-animations/computer-networks/nat-and-dhcp-protocols.html)
+
+
+### 考研数学 (`math/` · 10 个)
+- [梯度、散度、旋度：点乘叉乘与谐音速记](https://imissyou7021.github.io/cs-408-animations/math/gradient-divergence-curl-guide.html)
+- [常微分方程（ODE）求解速记卡](https://imissyou7021.github.io/cs-408-animations/math/ode-memory-cards.html)
+- [8 大经典曲线参数方程与极坐标（必背 vs 现场推）](https://imissyou7021.github.io/cs-408-animations/math/classic-curves-parametric-polar.html)
+- [大拇指盖字母法：8 大空间曲面 3D 交互图解](https://imissyou7021.github.io/cs-408-animations/math/3d-quadric-surfaces-thumb-method.html)
+- [二次型标准形、规范形与惯性定理交互图解](https://imissyou7021.github.io/cs-408-animations/math/quadratic-form-canonical-inertia.html)
+- [施密特正交化几何原理与手算公式全图解](https://imissyou7021.github.io/cs-408-animations/math/gram-schmidt-orthogonalization.html)
+- [数一专属：向量空间、解空间与过渡矩阵全图解](https://imissyou7021.github.io/cs-408-animations/math/vector-space-and-transition-matrix.html)
+- [分位点、置信区间与弃真存伪来龙去脉](https://imissyou7021.github.io/cs-408-animations/math/quantile-confidence-interval-errors.html)
+- [协方差 Cov 与相关系数 ρ 互相转化全图解](https://imissyou7021.github.io/cs-408-animations/math/covariance-and-correlation-conversion.html)
+- [样本方差除 n-1 自由度与点估计三大标准](https://imissyou7021.github.io/cs-408-animations/math/sample-variance-dof-and-point-estimation.html)
 
 ## 命名规范
 - 所有目录和文件均采用 **小写英文 + 连字符 (`kebab-case`)**，避免中文和空格导致的 URL 转义问题，方便分享与长期维护。

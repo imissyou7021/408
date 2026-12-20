@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>快表（TLB）地址转换与工作机制 - 交互演示</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* SVG 动态虚线流动动画 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.7s linear infinite;
+        }
+        /* 多色脉冲呼吸灯高亮 */
+        @keyframes pulseBlue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0); }
+        }
+        @keyframes pulseEmerald {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(5, 150, 105, 0); }
+        }
+        @keyframes pulseAmber {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0); }
+        }
+        @keyframes pulseRose {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(225, 29, 72, 0); }
+        }
+        @keyframes pulsePurple {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(124, 58, 237, 0); }
+        }
+        .hl-blue {
+            border-color: #2563EB !important;
+            background-color: #EFF6FF !important;
+            animation: pulseBlue 1.8s infinite;
+        }
+        .hl-emerald {
+            border-color: #059669 !important;
+            background-color: #ECFDF5 !important;
+            animation: pulseEmerald 1.8s infinite;
+        }
+        .hl-amber {
+            border-color: #D97706 !important;
+            background-color: #FFFBEB !important;
+            animation: pulseAmber 1.8s infinite;
+        }
+        .hl-rose {
+            border-color: #E11D48 !important;
+            background-color: #FFF1F2 !important;
+            animation: pulseRose 1.8s infinite;
+        }
+        .hl-purple {
+            border-color: #7C3AED !important;
+            background-color: #F5F3FF !important;
+            animation: pulsePurple 1.8s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 12px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部导航栏与模式切换 Tabs -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">快表（TLB）工作机制</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="mem-count-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                        访存次数: 0 / 1
+                    </span>
+                    <span id="step-indicator" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        0 / 3
+                    </span>
+                </div>
+            </div>
+
+            <!-- 3 模式切换胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-hit" onclick="switchMode('hit')" class="py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all bg-white text-emerald-600 shadow-sm">
+                    1. 快表命中(1次)
+                </button>
+                <button id="tab-miss" onclick="switchMode('miss')" class="py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800">
+                    2. 未命中(2次)
+                </button>
+                <button id="tab-switch" onclick="switchMode('switch')" class="py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800">
+                    3. 进程切换刷新
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main id="canvas-container" class="relative max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col justify-center">
+        
+        <!-- SVG 动态连线层 -->
+        <svg id="connector-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                </marker>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                </marker>
+                <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                </marker>
+                <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48" />
+                </marker>
+                <marker id="arrow-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                </marker>
+            </defs>
+            <g id="svg-paths-layer"></g>
+        </svg>
+
+        <!-- ==================== 模式 1 & 2 共用硬件地址转换视图 ==================== -->
+        <div id="view-lookup" class="flex flex-col gap-2.5">
+            
+            <!-- 1. CPU 逻辑地址 -->
+            <section class="card-base p-2 flex items-center justify-between gap-2">
+                <div class="flex flex-col">
+                    <span class="text-xs font-bold text-slate-800">CPU 逻辑地址</span>
+                    <span class="text-[10px] text-slate-400 mono">MMU 接收虚拟地址</span>
+                </div>
+                <div class="flex items-center gap-1.5 mono">
+                    <div id="cpu-p-box" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-center">
+                        <div class="text-[9px] text-slate-400">页号 P</div>
+                        <div id="cpu-p-val" class="text-xs font-bold text-slate-900">2</div>
+                    </div>
+                    <div id="cpu-w-box" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-center">
+                        <div class="text-[9px] text-slate-400">偏移 W</div>
+                        <div id="cpu-w-val" class="text-xs font-bold text-slate-900">0x1A</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 并排双表：左侧快表(TLB 硬件缓存) vs 右侧慢表(主存页表) -->
+            <section class="grid grid-cols-2 gap-2 items-stretch">
+                <!-- 左侧：快表 TLB (MMU 内部相联存储器) -->
+                <div id="tlb-card" class="card-base p-2 relative flex flex-col">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold text-slate-800">快表 (TLB)</span>
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600">相联存储器</span>
+                    </div>
+                    <div class="grid grid-cols-2 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                        <span>页号 P</span>
+                        <span>块号 b</span>
+                    </div>
+                    <div id="tlb-rows" class="divide-y divide-slate-100 text-xs mono text-center flex-1 flex flex-col justify-around">
+                        <!-- JS 动态渲染 TLB 项 -->
+                    </div>
+                    <!-- 命中/未命中浮标 -->
+                    <div id="tlb-status-tag" class="hidden absolute -top-2.5 right-1.5 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                        TLB 命中!
+                    </div>
+                </div>
+
+                <!-- 右侧：慢表 (主存中的页表) -->
+                <div id="pt-card" class="card-base p-2 relative flex flex-col">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold text-slate-800">慢表 (页表)</span>
+                        <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">主存中</span>
+                    </div>
+                    <div class="grid grid-cols-2 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                        <span>页号 P</span>
+                        <span>块号 b</span>
+                    </div>
+                    <div id="pt-rows" class="divide-y divide-slate-100 text-xs mono text-center flex-1 flex flex-col justify-around">
+                        <!-- JS 动态渲染慢表项 -->
+                    </div>
+                    <!-- 跳过/第1次访存浮标 -->
+                    <div id="pt-status-tag" class="hidden absolute -top-2.5 right-1.5 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                        已跳过
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 物理地址拼接器 -->
+            <section id="concat-card" class="card-base p-2 flex items-center justify-between">
+                <div class="flex flex-col">
+                    <span class="text-xs font-bold text-slate-800">物理地址拼接</span>
+                    <span class="text-[10px] font-semibold text-amber-600">直接拼接 [b | W]</span>
+                </div>
+                <div class="flex items-center gap-1 mono">
+                    <div id="out-b-box" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400">
+                        块号: ?
+                    </div>
+                    <span class="text-amber-500 font-bold text-xs">|</span>
+                    <div id="out-w-box" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400">
+                        偏移: ?
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 主存数据区 -->
+            <section id="mem-card" class="card-base p-2 relative">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-slate-800">物理内存 (数据区)</span>
+                    <span id="mem-summary-note" class="text-[10px] font-bold text-emerald-600">命中仅需 1 次访存</span>
+                </div>
+                <div id="mem-blocks-grid" class="grid grid-cols-3 gap-2 text-center mono text-xs">
+                    <!-- JS 动态渲染物理块 -->
+                </div>
+                <div id="mem-visit-tag" class="hidden absolute -top-2.5 right-2.5 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                    第1次访存 (共1次)
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== 模式 3：进程切换刷新 TLB 视图 ==================== -->
+        <div id="view-switch" class="hidden flex-col gap-2.5">
+            <!-- 1. CPU 当前调度进程状态栏 -->
+            <section id="sw-cpu-card" class="card-base p-2.5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="sw-proc-dot" class="w-3 h-3 rounded-full bg-blue-600"></span>
+                    <div class="flex flex-col">
+                        <span class="text-[10px] font-semibold text-slate-400">CPU 当前运行进程</span>
+                        <span id="sw-proc-name" class="text-xs font-bold text-slate-900">进程 A (PID: 101)</span>
+                    </div>
+                </div>
+                <span id="sw-action-pill" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">
+                    正常命中运行
+                </span>
+            </section>
+
+            <!-- 2. 快表 (TLB) 有效位与刷新状态表 -->
+            <section id="sw-tlb-card" class="card-base p-2.5 relative">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-800">MMU 快表 (TLB) 硬件表项</span>
+                    <span id="sw-tlb-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700">
+                        缓存进程 A 映射
+                    </span>
+                </div>
+                <div class="grid grid-cols-4 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                    <span>有效位 V</span>
+                    <span>所属进程</span>
+                    <span>页号 P</span>
+                    <span>块号 b</span>
+                </div>
+                <div id="sw-tlb-rows" class="divide-y divide-slate-100 text-xs mono text-center">
+                    <!-- JS 动态渲染 TLB 有效位变化 -->
+                </div>
+            </section>
+
+            <!-- 3. 进程 A vs 进程 B 主存慢表对照 -->
+            <section class="grid grid-cols-2 gap-2">
+                <div id="sw-pta-card" class="card-base p-2">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[11px] font-bold text-blue-700">进程 A 页表</span>
+                        <span class="text-[9px] text-slate-400">主存</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 text-[11px] mono text-center text-slate-600">
+                        <div class="py-0.5">P=0 → 块 3</div>
+                        <div class="py-0.5">P=1 → 块 7</div>
+                        <div class="py-0.5">P=2 → 块 5</div>
+                    </div>
+                </div>
+                <div id="sw-ptb-card" class="card-base p-2">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[11px] font-bold text-purple-700">进程 B 页表</span>
+                        <span class="text-[9px] text-slate-400">主存</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 text-[11px] mono text-center text-slate-600">
+                        <div id="sw-ptb-0" class="py-0.5 rounded">P=0 → 块 12</div>
+                        <div id="sw-ptb-1" class="py-0.5 rounded">P=1 → 块 15</div>
+                        <div class="py-0.5">P=2 → 块 19</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- 底部固定操作栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3.5 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-emerald-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简步骤解说文字 (严格 <= 20字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    CPU发出逻辑地址：页号2，偏移0x1A
+                </p>
+            </div>
+
+            <!-- 控制按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button id="btn-reset" onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 三种模式的步骤脚本（每句解说严格 <= 20字）
+        const MODES = {
+            hit: {
+                maxMem: 1,
+                steps: [
+                    { caption: "CPU发出逻辑地址：页号2，偏移0x1A", mem: 0, dot: "bg-slate-400", btn: "bg-emerald-600" },
+                    { caption: "相联存储器并行查找TLB，命中页号2！", mem: 0, dot: "bg-emerald-600", btn: "bg-emerald-600" },
+                    { caption: "直接取出块号5并拼接偏移，跳过慢表", mem: 0, dot: "bg-amber-600", btn: "bg-amber-600" },
+                    { caption: "直接访问主存块5，总计仅1次访存！", mem: 1, dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            },
+            miss: {
+                maxMem: 2,
+                steps: [
+                    { caption: "CPU发出逻辑地址：页号4，偏移0x08", mem: 0, dot: "bg-slate-400", btn: "bg-blue-600" },
+                    { caption: "并行查找TLB未命中(Miss)，转查慢表", mem: 0, dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "第1次访存查主存页表，得块号b=9", mem: 1, dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "将(P=4,b=9)写入TLB，并拼接物理地址", mem: 1, dot: "bg-amber-600", btn: "bg-amber-600" },
+                    { caption: "第2次访存读块9数据，共2次访存", mem: 2, dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            },
+            switch: {
+                maxMem: null,
+                steps: [
+                    { caption: "进程A运行中，TLB缓存着A的页表映射", mem: "有效", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "发生进程切换，CPU调度至进程B运行", mem: "切换中", dot: "bg-amber-600", btn: "bg-amber-600" },
+                    { caption: "TLB全部置无效(V=0)清空，防地址冲突", mem: "已清空", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "进程B访问内存，逐步填入B的新映射", mem: "已更新", dot: "bg-purple-600", btn: "bg-purple-600" }
+                ]
+            }
+        };
+
+        let currentMode = 'hit';
+        let currentStep = 0;
+
+        // 获取元素锚点相对容器坐标
+        function getAnchor(elId, anchor = 'center') {
+            const container = document.getElementById('canvas-container').getBoundingClientRect();
+            const el = document.getElementById(elId);
+            if (!el) return { x: 0, y: 0 };
+            const rect = el.getBoundingClientRect();
+            const x = rect.left - container.left;
+            const y = rect.top - container.top;
+            const w = rect.width;
+            const h = rect.height;
+
+            if (anchor === 'top') return { x: x + w / 2, y: y };
+            if (anchor === 'bottom') return { x: x + w / 2, y: y + h };
+            if (anchor === 'left') return { x: x, y: y + h / 2 };
+            if (anchor === 'right') return { x: x + w, y: y + h / 2 };
+            return { x: x + w / 2, y: y + h / 2 };
+        }
+
+        // 添加动态 SVG 虚线流动箭头
+        function addSvgPath(d, color) {
+            const layer = document.getElementById('svg-paths-layer');
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const colorMap = {
+                emerald: '#059669',
+                blue: '#2563EB',
+                amber: '#D97706',
+                rose: '#E11D48',
+                purple: '#7C3AED'
+            };
+            path.setAttribute('d', d);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', colorMap[color] || '#2563EB');
+            path.setAttribute('stroke-width', '2.5');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('marker-end', `url(#arrow-${color})`);
+            path.classList.add('animate-flow');
+            layer.appendChild(path);
+        }
+
+        // 模式切换
+        function switchMode(mode) {
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                hit: { id: 'tab-hit', activeText: 'text-emerald-600' },
+                miss: { id: 'tab-miss', activeText: 'text-blue-600' },
+                switch: { id: 'tab-switch', activeText: 'text-purple-600' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].activeText} shadow-sm`;
+                } else {
+                    btn.className = 'py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800';
+                }
+            });
+
+            const viewLookup = document.getElementById('view-lookup');
+            const viewSwitch = document.getElementById('view-switch');
+            if (mode === 'switch') {
+                viewLookup.classList.add('hidden');
+                viewLookup.classList.remove('flex');
+                viewSwitch.classList.remove('hidden');
+                viewSwitch.classList.add('flex');
+            } else {
+                viewSwitch.classList.add('hidden');
+                viewSwitch.classList.remove('flex');
+                viewLookup.classList.remove('hidden');
+                viewLookup.classList.add('flex');
+            }
+
+            renderStep();
+        }
+
+        function renderStep() {
+            document.getElementById('svg-paths-layer').innerHTML = '';
+            document.querySelectorAll('.hl-blue, .hl-emerald, .hl-amber, .hl-rose, .hl-purple').forEach(el => {
+                el.classList.remove('hl-blue', 'hl-emerald', 'hl-amber', 'hl-rose', 'hl-purple');
+            });
+
+            const cfg = MODES[currentMode];
+            const maxStep = cfg.steps.length - 1;
+            const sData = cfg.steps[currentStep];
+
+            const memBadge = document.getElementById('mem-count-badge');
+            if (cfg.maxMem !== null) {
+                memBadge.textContent = `访存次数: ${sData.mem} / ${cfg.maxMem}`;
+                memBadge.className = cfg.maxMem === 1
+                    ? "text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700"
+                    : "text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700";
+            } else {
+                memBadge.textContent = `TLB状态: ${sData.mem}`;
+                memBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700";
+            }
+
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = sData.caption;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${sData.dot}`;
+            document.getElementById('progress-bar').style.width = `${(currentStep / maxStep) * 100}%`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${sData.btn}`;
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            if (currentMode === 'hit') renderHitMode();
+            else if (currentMode === 'miss') renderMissMode();
+            else renderSwitchMode();
+        }
+
+        // ==================== 模式 1：快表命中 (1次访存) ====================
+        function renderHitMode() {
+            document.getElementById('cpu-p-val').textContent = "2";
+            document.getElementById('cpu-w-val').textContent = "0x1A";
+
+            const tlbRows = document.getElementById('tlb-rows');
+            const ptRows = document.getElementById('pt-rows');
+            const tlbTag = document.getElementById('tlb-status-tag');
+            const ptTag = document.getElementById('pt-status-tag');
+            const outB = document.getElementById('out-b-box');
+            const outW = document.getElementById('out-w-box');
+            const memGrid = document.getElementById('mem-blocks-grid');
+            const memNote = document.getElementById('mem-summary-note');
+            const memTag = document.getElementById('mem-visit-tag');
+
+            tlbTag.classList.add('hidden');
+            ptTag.classList.add('hidden');
+            memTag.classList.add('hidden');
+            memNote.textContent = "命中仅需 1 次访存";
+            memNote.className = "text-[10px] font-bold text-emerald-600";
+
+            // 渲染 TLB 行
+            tlbRows.innerHTML = `
+                <div class="grid grid-cols-2 py-1 text-slate-500"><span>0</span><span>7</span></div>
+                <div id="hit-tlb-row" class="grid grid-cols-2 py-1 rounded font-bold text-slate-700 border border-transparent transition-all">
+                    <span>2</span><span class="text-emerald-600">5</span>
+                </div>
+                <div class="grid grid-cols-2 py-1 text-slate-500"><span>3</span><span>1</span></div>
+            `;
+
+            // 渲染慢表行
+            ptRows.innerHTML = `
+                <div class="grid grid-cols-2 py-1 text-slate-400"><span>0</span><span>7</span></div>
+                <div class="grid grid-cols-2 py-1 text-slate-400"><span>2</span><span>5</span></div>
+                <div class="grid grid-cols-2 py-1 text-slate-400"><span>4</span><span>9</span></div>
+            `;
+
+            // 渲染物理内存块
+            memGrid.innerHTML = `
+                <div class="p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400">
+                    <div class="text-[10px]">块 4</div><div class="mt-0.5">...</div>
+                </div>
+                <div id="hit-mem-5" class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-all">
+                    <div class="text-[10px] font-semibold">块 5 (0x1A)</div>
+                    <div class="mt-0.5 font-bold text-slate-900">目标数据</div>
+                </div>
+                <div class="p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400">
+                    <div class="text-[10px]">块 6</div><div class="mt-0.5">...</div>
+                </div>
+            `;
+
+            // 拼接器状态
+            if (currentStep >= 2) {
+                outB.textContent = "块号: 5";
+                outB.className = "px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800";
+                outW.textContent = "偏移: 0x1A";
+                outW.className = "px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800";
+            } else {
+                outB.textContent = "块号: ?";
+                outB.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400";
+                outW.textContent = "偏移: ?";
+                outW.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400";
+            }
+
+            if (currentStep === 0) {
+                document.getElementById('cpu-p-box').classList.add('hl-blue');
+            } else if (currentStep === 1) {
+                document.getElementById('cpu-p-box').classList.add('hl-emerald');
+                document.getElementById('tlb-card').classList.add('hl-emerald');
+                document.getElementById('hit-tlb-row').classList.add('hl-emerald');
+                tlbTag.textContent = "TLB 命中!";
+                tlbTag.className = "absolute -top-2.5 right-1.5 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm";
+
+                document.getElementById('pt-card').classList.add('opacity-45');
+                ptTag.textContent = "跳过慢表";
+                ptTag.className = "absolute -top-2.5 right-1.5 bg-slate-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm";
+
+                const p1 = getAnchor('cpu-p-box', 'bottom');
+                const p2 = getAnchor('hit-tlb-row', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x} ${p1.y + 20}, ${p2.x} ${p2.y - 20}, ${p2.x} ${p2.y}`, 'emerald');
+            } else if (currentStep === 2) {
+                document.getElementById('hit-tlb-row').classList.add('hl-amber');
+                document.getElementById('cpu-w-box').classList.add('hl-amber');
+                document.getElementById('concat-card').classList.add('hl-amber');
+                document.getElementById('pt-card').classList.add('opacity-45');
+
+                const pB1 = getAnchor('hit-tlb-row', 'bottom');
+                const pB2 = getAnchor('out-b-box', 'top');
+                addSvgPath(`M ${pB1.x} ${pB1.y} L ${pB2.x} ${pB2.y}`, 'amber');
+
+                const pW1 = getAnchor('cpu-w-box', 'right');
+                const pW2 = getAnchor('out-w-box', 'right');
+                addSvgPath(`M ${pW1.x} ${pW1.y} C ${pW1.x + 22} ${pW1.y}, ${pW2.x + 22} ${pW2.y}, ${pW2.x} ${pW2.y}`, 'amber');
+            } else if (currentStep === 3) {
+                document.getElementById('concat-card').classList.add('hl-emerald');
+                document.getElementById('mem-card').classList.add('hl-emerald');
+                document.getElementById('hit-mem-5').classList.add('hl-emerald');
+                document.getElementById('pt-card').classList.add('opacity-45');
+                memTag.textContent = "第1次访存 (共1次)";
+                memTag.className = "absolute -top-2.5 right-2.5 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm";
+
+                const p1 = getAnchor('concat-card', 'bottom');
+                const p2 = getAnchor('hit-mem-5', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'emerald');
+            }
+        }
+
+        // ==================== 模式 2：快表未命中 (2次访存) ====================
+        function renderMissMode() {
+            document.getElementById('cpu-p-val').textContent = "4";
+            document.getElementById('cpu-w-val').textContent = "0x08";
+
+            const tlbRows = document.getElementById('tlb-rows');
+            const ptRows = document.getElementById('pt-rows');
+            const tlbTag = document.getElementById('tlb-status-tag');
+            const ptTag = document.getElementById('pt-status-tag');
+            const outB = document.getElementById('out-b-box');
+            const outW = document.getElementById('out-w-box');
+            const memGrid = document.getElementById('mem-blocks-grid');
+            const memNote = document.getElementById('mem-summary-note');
+            const memTag = document.getElementById('mem-visit-tag');
+
+            tlbTag.classList.add('hidden');
+            ptTag.classList.add('hidden');
+            memTag.classList.add('hidden');
+            document.getElementById('pt-card').classList.remove('opacity-45');
+            memNote.textContent = "查慢表+读数据 = 2次访存";
+            memNote.className = "text-[10px] font-bold text-blue-600";
+
+            // TLB 行：第3步起回填替换旧项 (P=3,b=1 -> P=4,b=9)
+            if (currentStep >= 3) {
+                tlbRows.innerHTML = `
+                    <div class="grid grid-cols-2 py-1 text-slate-500"><span>0</span><span>7</span></div>
+                    <div class="grid grid-cols-2 py-1 text-slate-500"><span>2</span><span>5</span></div>
+                    <div id="miss-tlb-new" class="grid grid-cols-2 py-1 rounded font-bold text-amber-800 bg-amber-100 border border-amber-400">
+                        <span>4 (新)</span><span>9</span>
+                    </div>
+                `;
+            } else {
+                tlbRows.innerHTML = `
+                    <div class="grid grid-cols-2 py-1 text-slate-600"><span>0</span><span>7</span></div>
+                    <div class="grid grid-cols-2 py-1 text-slate-600"><span>2</span><span>5</span></div>
+                    <div id="miss-tlb-old" class="grid grid-cols-2 py-1 text-slate-400"><span>3</span><span>1</span></div>
+                `;
+            }
+
+            // 慢表行
+            ptRows.innerHTML = `
+                <div class="grid grid-cols-2 py-1 text-slate-400"><span>0</span><span>7</span></div>
+                <div class="grid grid-cols-2 py-1 text-slate-400"><span>2</span><span>5</span></div>
+                <div id="miss-pt-row" class="grid grid-cols-2 py-1 rounded font-bold text-slate-700 border border-transparent transition-all">
+                    <span>4</span><span class="text-blue-600">9</span>
+                </div>
+            `;
+
+            // 物理内存块
+            memGrid.innerHTML = `
+                <div class="p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400">
+                    <div class="text-[10px]">块 8</div><div class="mt-0.5">...</div>
+                </div>
+                <div id="miss-mem-9" class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-all">
+                    <div class="text-[10px] font-semibold">块 9 (0x08)</div>
+                    <div class="mt-0.5 font-bold text-slate-900">目标数据</div>
+                </div>
+                <div class="p-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-slate-400">
+                    <div class="text-[10px]">块 10</div><div class="mt-0.5">...</div>
+                </div>
+            `;
+
+            if (currentStep >= 3) {
+                outB.textContent = "块号: 9";
+                outB.className = "px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800";
+                outW.textContent = "偏移: 0x08";
+                outW.className = "px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-xs font-bold text-amber-800";
+            } else {
+                outB.textContent = "块号: ?";
+                outB.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400";
+                outW.textContent = "偏移: ?";
+                outW.className = "px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400";
+            }
+
+            if (currentStep === 0) {
+                document.getElementById('cpu-p-box').classList.add('hl-blue');
+            } else if (currentStep === 1) {
+                document.getElementById('cpu-p-box').classList.add('hl-rose');
+                document.getElementById('tlb-card').classList.add('hl-rose');
+                tlbTag.textContent = "未命中 Miss!";
+                tlbTag.className = "absolute -top-2.5 right-1.5 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm";
+
+                const p1 = getAnchor('cpu-p-box', 'bottom');
+                const p2 = getAnchor('tlb-card', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'rose');
+            } else if (currentStep === 2) {
+                document.getElementById('cpu-p-box').classList.add('hl-blue');
+                document.getElementById('pt-card').classList.add('hl-blue');
+                document.getElementById('miss-pt-row').classList.add('hl-blue');
+                ptTag.textContent = "第1次访存";
+                ptTag.className = "absolute -top-2.5 right-1.5 bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm";
+
+                const p1 = getAnchor('cpu-p-box', 'bottom');
+                const p2 = getAnchor('miss-pt-row', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x + 20} ${p1.y + 20}, ${p2.x} ${p2.y - 20}, ${p2.x} ${p2.y}`, 'blue');
+            } else if (currentStep === 3) {
+                document.getElementById('miss-pt-row').classList.add('hl-amber');
+                document.getElementById('tlb-card').classList.add('hl-amber');
+                document.getElementById('concat-card').classList.add('hl-amber');
+                tlbTag.textContent = "已更新映射";
+                tlbTag.className = "absolute -top-2.5 right-1.5 bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm";
+
+                // 慢表回填到快表的箭头
+                const pBack1 = getAnchor('miss-pt-row', 'left');
+                const pBack2 = getAnchor('miss-tlb-new', 'right');
+                addSvgPath(`M ${pBack1.x} ${pBack1.y} L ${pBack2.x} ${pBack2.y}`, 'amber');
+
+                // 慢表块号到拼接器的箭头
+                const pOut1 = getAnchor('miss-pt-row', 'bottom');
+                const pOut2 = getAnchor('out-b-box', 'top');
+                addSvgPath(`M ${pOut1.x} ${pOut1.y} L ${pOut2.x} ${pOut2.y}`, 'amber');
+            } else if (currentStep === 4) {
+                document.getElementById('concat-card').classList.add('hl-emerald');
+                document.getElementById('mem-card').classList.add('hl-emerald');
+                document.getElementById('miss-mem-9').classList.add('hl-emerald');
+                memTag.textContent = "第2次访存 (共2次)";
+                memTag.className = "absolute -top-2.5 right-2.5 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm";
+
+                const p1 = getAnchor('concat-card', 'bottom');
+                const p2 = getAnchor('miss-mem-9', 'top');
+                addSvgPath(`M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, 'emerald');
+            }
+        }
+
+        // ==================== 模式 3：进程切换刷新 TLB ====================
+        function renderSwitchMode() {
+            const cpuCard = document.getElementById('sw-cpu-card');
+            const procDot = document.getElementById('sw-proc-dot');
+            const procName = document.getElementById('sw-proc-name');
+            const actionPill = document.getElementById('sw-action-pill');
+            const tlbCard = document.getElementById('sw-tlb-card');
+            const tlbBadge = document.getElementById('sw-tlb-badge');
+            const tlbRows = document.getElementById('sw-tlb-rows');
+            const ptaCard = document.getElementById('sw-pta-card');
+            const ptbCard = document.getElementById('sw-ptb-card');
+            const ptb0 = document.getElementById('sw-ptb-0');
+            const ptb1 = document.getElementById('sw-ptb-1');
+
+            ptb0.className = "py-0.5 rounded";
+            ptb1.className = "py-0.5 rounded";
+
+            if (currentStep === 0) {
+                cpuCard.classList.add('hl-blue');
+                ptaCard.classList.add('hl-blue');
+                procDot.className = "w-3 h-3 rounded-full bg-blue-600";
+                procName.textContent = "进程 A (PID: 101)";
+                actionPill.textContent = "正常命中运行";
+                actionPill.className = "text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200";
+                tlbBadge.textContent = "缓存进程 A 映射";
+                tlbBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700";
+
+                tlbRows.innerHTML = `
+                    <div class="grid grid-cols-4 py-1.5 text-blue-700 font-bold"><span>V=1</span><span>进程 A</span><span>0</span><span>3</span></div>
+                    <div class="grid grid-cols-4 py-1.5 text-blue-700 font-bold"><span>V=1</span><span>进程 A</span><span>1</span><span>7</span></div>
+                    <div class="grid grid-cols-4 py-1.5 text-blue-700 font-bold"><span>V=1</span><span>进程 A</span><span>2</span><span>5</span></div>
+                `;
+            } else if (currentStep === 1) {
+                cpuCard.classList.add('hl-amber');
+                procDot.className = "w-3 h-3 rounded-full bg-amber-500";
+                procName.textContent = "上下文切换：进程 A → 进程 B";
+                actionPill.textContent = "页表基址已切换";
+                actionPill.className = "text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-300";
+                tlbBadge.textContent = "警告：残留A旧映射!";
+                tlbBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800";
+
+                tlbRows.innerHTML = `
+                    <div class="grid grid-cols-4 py-1.5 text-amber-700 font-bold bg-amber-50/60"><span>V=1</span><span>进程 A(旧)</span><span>0</span><span>3</span></div>
+                    <div class="grid grid-cols-4 py-1.5 text-amber-700 font-bold bg-amber-50/60"><span>V=1</span><span>进程 A(旧)</span><span>1</span><span>7</span></div>
+                    <div class="grid grid-cols-4 py-1.5 text-amber-700 font-bold bg-amber-50/60"><span>V=1</span><span>进程 A(旧)</span><span>2</span><span>5</span></div>
+                `;
+            } else if (currentStep === 2) {
+                tlbCard.classList.add('hl-rose');
+                procDot.className = "w-3 h-3 rounded-full bg-purple-600";
+                procName.textContent = "进程 B (PID: 202)";
+                actionPill.textContent = "触发 TLB 全量清空";
+                actionPill.className = "text-[10px] font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200";
+                tlbBadge.textContent = "全部置无效 (V=0)";
+                tlbBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700";
+
+                tlbRows.innerHTML = `
+                    <div class="grid grid-cols-4 py-1.5 text-rose-500 line-through"><span>V=0</span><span>--</span><span>--</span><span>--</span></div>
+                    <div class="grid grid-cols-4 py-1.5 text-rose-500 line-through"><span>V=0</span><span>--</span><span>--</span><span>--</span></div>
+                    <div class="grid grid-cols-4 py-1.5 text-rose-500 line-through"><span>V=0</span><span>--</span><span>--</span><span>--</span></div>
+                `;
+            } else if (currentStep === 3) {
+                cpuCard.classList.add('hl-purple');
+                tlbCard.classList.add('hl-purple');
+                ptbCard.classList.add('hl-purple');
+                ptb0.className = "py-0.5 rounded bg-purple-100 text-purple-800 font-bold";
+                ptb1.className = "py-0.5 rounded bg-purple-100 text-purple-800 font-bold";
+
+                procDot.className = "w-3 h-3 rounded-full bg-purple-600";
+                procName.textContent = "进程 B (PID: 202)";
+                actionPill.textContent = "缓存 B 新页映射";
+                actionPill.className = "text-[10px] font-bold px-2 py-1 rounded-lg bg-purple-50 text-purple-700 border border-purple-200";
+                tlbBadge.textContent = "已填入进程 B 映射";
+                tlbBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-700";
+
+                tlbRows.innerHTML = `
+                    <div id="sw-tlb-r0" class="grid grid-cols-4 py-1.5 text-purple-700 font-bold bg-purple-50/70"><span>V=1</span><span>进程 B</span><span>0</span><span>12</span></div>
+                    <div id="sw-tlb-r1" class="grid grid-cols-4 py-1.5 text-purple-700 font-bold bg-purple-50/70"><span>V=1</span><span>进程 B</span><span>1</span><span>15</span></div>
+                    <div class="grid grid-cols-4 py-1.5 text-slate-400"><span>V=0</span><span>--</span><span>--</span><span>--</span></div>
+                `;
+
+                const p1 = getAnchor('sw-ptb-0', 'top');
+                const p2 = getAnchor('sw-tlb-r0', 'bottom');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x} ${p1.y - 20}, ${p2.x} ${p2.y + 20}, ${p2.x} ${p2.y}`, 'purple');
+            }
+        }
+
+        function nextStep() {
+            const maxStep = MODES[currentMode].steps.length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                renderStep();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+            }
+        }
+
+        function resetDemo() {
+            currentStep = 0;
+            renderStep();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => renderStep());
+        window.addEventListener('resize', () => renderStep());
+    </script>
+</body>
+</html>

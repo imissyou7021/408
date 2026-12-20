@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Booth算法(补码一位乘法)极简图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #0F172A;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.6s linear infinite;
+        }
+        @keyframes pulseBox {
+            0%, 100% { stroke-opacity: 1; }
+            50% { stroke-opacity: 0.35; }
+        }
+        .judge-pulse {
+            animation: pulseBox 1.2s ease-in-out infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 16px;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-extrabold text-slate-900 tracking-tight truncate">
+                    Booth算法 (补码一位乘法) 极简图解
+                </h1>
+                <span id="step-badge" class="mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 shrink-0">
+                    1 / 4
+                </span>
+            </div>
+
+            <!-- 3 胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+                <button id="tab-what" onclick="switchTab('what')" class="py-1.5 text-xs font-bold rounded-lg transition-all bg-white text-blue-700 shadow-sm truncate px-1">
+                    1. 干啥用的？
+                </button>
+                <button id="tab-anim" onclick="switchTab('anim')" class="py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. 手算动画 (-3×-2)
+                </button>
+                <button id="tab-rules" onclick="switchTab('rules')" class="py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. 考场3条铁律
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="max-w-md w-full mx-auto px-3 pt-3 pb-2 flex-1 flex flex-col gap-3">
+
+        <!-- ==================== Tab 1：干啥用的？ ==================== -->
+        <div id="view-what" class="flex flex-col gap-3">
+            
+            <!-- 一句话大白话定位 -->
+            <div class="px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-2.5">
+                <span class="text-xl shrink-0">🎯</span>
+                <p class="text-xs sm:text-[13px] font-bold text-amber-950 leading-snug">
+                    专门算<span class="text-rose-600">带正负号的二进制乘法</span>（如 -3 × -2），不用先把负数转正数！
+                </p>
+            </div>
+
+            <!-- 超大字号核心口诀卡 -->
+            <section class="card-base p-3 border-slate-200 bg-slate-50/60 flex flex-col gap-2">
+                <div class="text-xs font-bold text-slate-500 text-center">看末尾两位决定动作（背死这三句）：</div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="p-2.5 rounded-xl bg-emerald-50 border-2 border-emerald-400">
+                        <div class="mono text-lg font-extrabold text-emerald-700">01</div>
+                        <div class="text-xs font-extrabold text-emerald-900 mt-0.5">加 X</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-rose-50 border-2 border-rose-400">
+                        <div class="mono text-lg font-extrabold text-rose-700">10</div>
+                        <div class="text-xs font-extrabold text-rose-900 mt-0.5">减 X</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border-2 border-slate-300">
+                        <div class="mono text-lg font-extrabold text-slate-700">00 / 11</div>
+                        <div class="text-xs font-extrabold text-slate-600 mt-0.5">加 0</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 交互式 4 按钮测试器 -->
+            <section class="card-base p-3 flex flex-col gap-2.5">
+                <div class="text-xs font-bold text-slate-700 text-center">👇 点击测试末尾两位，看硬件动作：</div>
+                <div class="grid grid-cols-4 gap-2 mono text-sm font-extrabold">
+                    <button id="q-btn-0" onclick="selectQuick(0)" class="py-2 rounded-xl border-2 border-slate-700 bg-slate-800 text-white transition">00</button>
+                    <button id="q-btn-1" onclick="selectQuick(1)" class="py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 transition">01</button>
+                    <button id="q-btn-2" onclick="selectQuick(2)" class="py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 transition">10</button>
+                    <button id="q-btn-3" onclick="selectQuick(3)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-700 transition">11</button>
+                </div>
+
+                <!-- 极简 SVG 硬件动作响应框 -->
+                <svg id="svg-quick" viewBox="0 0 340 155" class="w-full h-auto overflow-visible"></svg>
+            </section>
+
+        </div>
+
+        <!-- ==================== Tab 2：手算动画 (-3 × -2) ==================== -->
+        <div id="view-anim" class="hidden flex-col gap-2.5">
+            
+            <!-- 已知条件极简横条 -->
+            <div class="px-3 py-2 rounded-xl bg-slate-900 text-white mono text-[11px] font-bold flex items-center justify-between">
+                <span>X=-3 (<span class="text-emerald-400">11.1101</span> / -X:<span class="text-rose-400">00.0011</span>)</span>
+                <span>Y=-2 (<span class="text-sky-400">1.1110</span>)</span>
+            </div>
+
+            <!-- 6 步快捷胶囊 -->
+            <div id="anim-pills" class="grid grid-cols-6 gap-1 mono text-[11px] font-bold"></div>
+
+            <!-- SVG 寄存器动态舞台 -->
+            <section class="card-base p-2 flex flex-col items-center">
+                <svg id="svg-anim" viewBox="0 0 360 305" class="w-full h-auto overflow-visible"></svg>
+            </section>
+
+        </div>
+
+        <!-- ==================== Tab 3：考场3条铁律 ==================== -->
+        <div id="view-rules" class="hidden flex-col gap-3">
+            
+            <!-- 铁律 1 -->
+            <div class="card-base p-4 border-emerald-300 bg-emerald-50/40 flex flex-col gap-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white mono text-xs font-extrabold">铁律 1</span>
+                    <span class="text-sm font-extrabold text-emerald-950">加减口诀表</span>
+                </div>
+                <div class="text-base font-extrabold text-slate-900 mt-1">
+                    <span class="text-emerald-700">01 加 X</span>、
+                    <span class="text-rose-600">10 减 X</span>、
+                    <span class="text-slate-600">相同(00/11)加 0</span>
+                </div>
+            </div>
+
+            <!-- 铁律 2 -->
+            <div class="card-base p-4 border-rose-300 bg-rose-50/40 flex flex-col gap-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-lg bg-rose-600 text-white mono text-xs font-extrabold">铁律 2</span>
+                    <span class="text-sm font-extrabold text-rose-950">次数差 1（最高频考坑）</span>
+                </div>
+                <div class="text-base font-extrabold text-slate-900 mt-1">
+                    4 位数值算 <span class="text-blue-700">5 步</span>，只右移 <span class="text-rose-600">4 次</span>
+                </div>
+                <div class="text-xs font-bold text-rose-700">
+                    最后第 5 步只加减，死活不右移！
+                </div>
+            </div>
+
+            <!-- 铁律 3 -->
+            <div class="card-base p-4 border-blue-300 bg-blue-50/40 flex flex-col gap-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded-lg bg-blue-600 text-white mono text-xs font-extrabold">铁律 3</span>
+                    <span class="text-sm font-extrabold text-blue-950">算术右移补位规则</span>
+                </div>
+                <div class="text-base font-extrabold text-slate-900 mt-1">
+                    最高位是 <span class="text-rose-600 mono">1</span> 补 <span class="text-rose-600 mono">1</span>，是 <span class="text-blue-700 mono">0</span> 补 <span class="text-blue-700 mono">0</span>
+                </div>
+                <div class="text-xs font-bold text-slate-500">
+                    保持正负号不变（算术右移）
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- 底部固定操作栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 25%"></div>
+            </div>
+
+            <!-- 极简短字幕 (严格 <= 22字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+                <p id="bottom-caption" class="text-xs sm:text-sm font-extrabold text-slate-800 truncate">
+                    点选 00/01/10/11，秒看硬件加减动作
+                </p>
+            </div>
+
+            <!-- 4 键控制栏 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="resetAll()" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+                <button id="btn-auto" onclick="toggleAuto()" class="py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-xs font-bold active:scale-95 transition">
+                    自动播放
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ==================== Tab 1 数据 ====================
+        const QUICK_CASES = [
+            {
+                bits: "00",
+                op: "ACC + 0",
+                reason: "连续 0：啥也不干，直接右移",
+                color: "#475569",
+                bg: "#F8FAFC"
+            },
+            {
+                bits: "01",
+                op: "ACC + [X]补",
+                reason: "1变0：一串1的终点，把X加回来",
+                color: "#059669",
+                bg: "#ECFDF5"
+            },
+            {
+                bits: "10",
+                op: "ACC + [-X]补",
+                reason: "0变1：一串1的起点，先减一次X",
+                color: "#E11D48",
+                bg: "#FFF1F2"
+            },
+            {
+                bits: "11",
+                op: "ACC + 0",
+                reason: "连续 1：中间全跳过，直接右移",
+                color: "#475569",
+                bg: "#F8FAFC"
+            }
+        ];
+
+        // ==================== Tab 2 (-3 × -2) 6 步精准数据 ====================
+        // X = -3 -> [X]补 = 11.1101, [-X]补 = 00.0011 (6位双符号)
+        // Y = -2 -> [Y]补 = 1.1110 (5位单符号) + 附加位 0
+        // 步0：ACC=00.0000, MQ=1.1110, 附加位=0 -> 判[00]
+        // 步1：判00 -> +0得00.0000 -> 右移1位 -> ACC=00.0000, MQ=0.1111, 附加位=0 -> 判[10]
+        // 步2：判10 -> +[-X]补(00.0011)得00.0011 -> 右移1位 -> ACC=00.0001, MQ=1.0111, 附加位=1 -> 判[11]
+        // 步3：判11 -> +0得00.0001 -> 右移1位 -> ACC=00.0000, MQ=1.1011, 附加位=1 -> 判[11]
+        // 步4：判11 -> +0得00.0000 -> 右移1位 -> ACC=00.0000, MQ=0.1101, 附加位=1 -> 判[11]
+        // 步5：判11 -> +0得00.0000 -> 终步不右移！-> ACC=00.0000, MQ=0.1101 -> 拼出 0.0000 0110 = +6
+        const ANIM_STEPS = [
+            {
+                label: "步0初始",
+                caption: "初始：ACC清零，MQ装[Y]补，附加位=0",
+                acc: "00.0000",
+                mqHead: "1.111",
+                mqLast: "0",
+                extra: "0",
+                pair: "00",
+                actionTitle: "准备就绪：红框圈出末尾两位 [00]",
+                opBadge: "下一拍判 [00]",
+                opColor: "#475569",
+                isShift: false,
+                isDone: false
+            },
+            {
+                label: "第1步",
+                caption: "第1步：判[00]→加0，整体右移第1次",
+                acc: "00.0000",
+                mqHead: "0.111",
+                mqLast: "1",
+                extra: "0",
+                pair: "10",
+                actionTitle: "判 [00] → ACC + 0 → 整体右移 1 位",
+                opBadge: "已右移 1 / 4 次",
+                opColor: "#2563EB",
+                isShift: true,
+                isDone: false
+            },
+            {
+                label: "第2步",
+                caption: "第2步：判[10]→加[-X]补，整体右移第2次",
+                acc: "00.0001",
+                mqHead: "1.011",
+                mqLast: "1",
+                extra: "1",
+                pair: "11",
+                actionTitle: "判 [10] → 加[-X]补(00.0011) → 右移 1 位",
+                opBadge: "已右移 2 / 4 次",
+                opColor: "#E11D48",
+                isShift: true,
+                isDone: false
+            },
+            {
+                label: "第3步",
+                caption: "第3步：判[11]→加0，整体右移第3次",
+                acc: "00.0000",
+                mqHead: "1.101",
+                mqLast: "1",
+                extra: "1",
+                pair: "11",
+                actionTitle: "判 [11] → ACC + 0 → 整体右移 1 位",
+                opBadge: "已右移 3 / 4 次",
+                opColor: "#2563EB",
+                isShift: true,
+                isDone: false
+            },
+            {
+                label: "第4步",
+                caption: "第4步：判[11]→加0，完成第4次右移",
+                acc: "00.0000",
+                mqHead: "0.110",
+                mqLast: "1",
+                extra: "1",
+                pair: "11",
+                actionTitle: "判 [11] → ACC + 0 → 完成第 4 次右移",
+                opBadge: "已右移 4 / 4 次 (满!)",
+                opColor: "#2563EB",
+                isShift: true,
+                isDone: false
+            },
+            {
+                label: "第5步终",
+                caption: "第5步(终步)：判[11]→加0，死活不右移！",
+                acc: "00.0000",
+                mqHead: "0.110",
+                mqLast: "1",
+                extra: "1",
+                pair: "完成",
+                actionTitle: "终步判 [11] → 只加 0，绝对不再右移！",
+                opBadge: "完成：(-3)×(-2) = +6",
+                opColor: "#059669",
+                isShift: false,
+                isDone: true
+            }
+        ];
+
+        let currentTab = 'what'; // 'what' | 'anim' | 'rules'
+        let quickIdx = 1; // 默认高亮 01
+        let animIdx = 0;
+        let timer = null;
+
+        function stopAuto() {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+            document.getElementById('btn-auto').textContent = "自动播放";
+        }
+
+        function toggleAuto() {
+            if (timer) {
+                stopAuto();
+                return;
+            }
+            document.getElementById('btn-auto').textContent = "暂停";
+            timer = setInterval(() => {
+                if (currentTab === 'what') {
+                    if (quickIdx < 3) { quickIdx++; render(); }
+                    else stopAuto();
+                } else if (currentTab === 'anim') {
+                    if (animIdx < ANIM_STEPS.length - 1) { animIdx++; render(); }
+                    else stopAuto();
+                } else {
+                    stopAuto();
+                }
+            }, 1700);
+        }
+
+        function switchTab(tab) {
+            stopAuto();
+            currentTab = tab;
+
+            const map = {
+                what:  { id: 'tab-what',  cls: 'text-blue-700' },
+                anim:  { id: 'tab-anim',  cls: 'text-emerald-700' },
+                rules: { id: 'tab-rules', cls: 'text-rose-700' }
+            };
+
+            Object.keys(map).forEach(k => {
+                const btn = document.getElementById(map[k].id);
+                const view = document.getElementById(`view-${k}`);
+                if (k === tab) {
+                    btn.className = `py-1.5 text-xs font-bold rounded-lg transition-all bg-white ${map[k].cls} shadow-sm truncate px-1`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            render();
+        }
+
+        function selectQuick(i) {
+            stopAuto();
+            quickIdx = i;
+            render();
+        }
+
+        function jumpAnim(i) {
+            stopAuto();
+            animIdx = i;
+            render();
+        }
+
+        function render() {
+            const bar = document.getElementById('progress-bar');
+            const badge = document.getElementById('step-badge');
+            const btnPrev = document.getElementById('btn-prev');
+            const btnNext = document.getElementById('btn-next');
+            const cap = document.getElementById('bottom-caption');
+            const dot = document.getElementById('status-dot');
+
+            if (currentTab === 'what') {
+                badge.textContent = `${quickIdx + 1} / 4`;
+                bar.style.width = `${((quickIdx + 1) / 4) * 100}%`;
+                bar.className = "h-full bg-blue-600 transition-all duration-300";
+                btnPrev.disabled = (quickIdx === 0);
+                btnNext.className = "py-2 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = (quickIdx === 3) ? "看手算动画 →" : "下一个";
+                dot.className = "w-2 h-2 rounded-full bg-blue-600 shrink-0";
+                cap.textContent = "点选 00/01/10/11，秒看硬件加减动作";
+                renderQuickSvg();
+            } else if (currentTab === 'anim') {
+                const max = ANIM_STEPS.length - 1;
+                const st = ANIM_STEPS[animIdx];
+                badge.textContent = `${animIdx} / ${max}`;
+                bar.style.width = `${(animIdx / max) * 100}%`;
+                bar.className = "h-full bg-emerald-600 transition-all duration-300";
+                btnPrev.disabled = (animIdx === 0);
+                btnNext.className = "py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = (animIdx === max) ? "重播 ↺" : "下一步 →";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-600 shrink-0";
+                cap.textContent = st.caption;
+                renderAnimSvg();
+            } else {
+                badge.textContent = "3 条铁律";
+                bar.style.width = "100%";
+                bar.className = "h-full bg-rose-600 transition-all duration-300";
+                btnPrev.disabled = false;
+                btnNext.className = "py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                btnNext.textContent = "看手算动画";
+                dot.className = "w-2 h-2 rounded-full bg-rose-600 shrink-0";
+                cap.textContent = "考场死守这 3 条，Booth 大题稳拿满分！";
+            }
+        }
+
+        // ==================== Tab 1 SVG 渲染 ====================
+        function renderQuickSvg() {
+            const c = QUICK_CASES[quickIdx];
+            [0, 1, 2, 3].forEach(i => {
+                const b = document.getElementById(`q-btn-${i}`);
+                if (i === quickIdx) {
+                    b.className = "py-2 rounded-xl border-2 border-slate-900 bg-slate-900 text-white shadow-sm transition";
+                } else {
+                    const clsMap = [
+                        "border-slate-300 bg-slate-50 text-slate-700",
+                        "border-emerald-300 bg-emerald-50 text-emerald-700",
+                        "border-rose-300 bg-rose-50 text-rose-700",
+                        "border-slate-300 bg-slate-50 text-slate-700"
+                    ];
+                    b.className = `py-2 rounded-xl border ${clsMap[i]} transition`;
+                }
+            });
+
+            document.getElementById('svg-quick').innerHTML = `
+                <rect x="8" y="8" width="324" height="140" rx="14" fill="${c.bg}" stroke="${c.color}" stroke-width="2.2" />
+                
+                <!-- 左侧：检测到的两位 -->
+                <rect x="22" y="28" width="84" height="62" rx="10" fill="#FFFFFF" stroke="${c.color}" stroke-width="1.8" />
+                <text x="64" y="47" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">末尾两位</text>
+                <text x="64" y="76" text-anchor="middle" font-size="22" font-weight="800" fill="${c.color}" class="mono">${c.bits}</text>
+
+                <!-- 中间箭头 -->
+                <text x="128" y="65" text-anchor="middle" font-size="18" font-weight="800" fill="${c.color}">➔</text>
+
+                <!-- 右侧：ALU 动作 -->
+                <rect x="150" y="28" width="168" height="62" rx="10" fill="${c.color}" />
+                <text x="234" y="47" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" fill-opacity="0.85">硬件执行动作</text>
+                <text x="234" y="74" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF" class="mono">${c.op}</text>
+
+                <!-- 底部极简大白话原因 -->
+                <text x="170" y="122" text-anchor="middle" font-size="12" font-weight="800" fill="${c.color}">
+                    ${c.reason}
+                </text>
+            `;
+        }
+
+        // ==================== Tab 2 SVG 渲染 ====================
+        function renderAnimSvg() {
+            const st = ANIM_STEPS[animIdx];
+
+            // 顶部 6 步胶囊
+            document.getElementById('anim-pills').innerHTML = ANIM_STEPS.map((item, i) => {
+                const isSel = (i === animIdx);
+                const cls = isSel
+                    ? "py-1.5 px-0.5 rounded-lg border-2 border-emerald-600 bg-emerald-600 text-white shadow-sm transition"
+                    : "py-1.5 px-0.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition";
+                return `<button onclick="jumpAnim(${i})" class="${cls}">${item.label}</button>`;
+            }).join('');
+
+            let svg = `
+                <defs>
+                    <marker id="arr-pu" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                    </marker>
+                </defs>
+
+                <!-- 顶部当前动作横幅 -->
+                <rect x="8" y="6" width="344" height="36" rx="10" fill="#F8FAFC" stroke="${st.opColor}" stroke-width="2" />
+                <text x="180" y="29" text-anchor="middle" font-size="11.5" font-weight="800" fill="${st.opColor}" class="mono">
+                    ${st.actionTitle}
+                </text>
+
+                <!-- 1. ACC 累加器 (6位) -->
+                <rect x="8" y="62" width="144" height="82" rx="12" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.2" />
+                <text x="80" y="82" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1D4ED8">ACC 累加器 (6位)</text>
+                <text x="80" y="114" text-anchor="middle" font-size="18" font-weight="800" fill="#0F172A" class="mono">${st.acc}</text>
+                <text x="80" y="133" text-anchor="middle" font-size="9.5" font-weight="700" fill="#3B82F6">存部分积高位</text>
+
+                <!-- 2. MQ 乘商寄存器 (5位) -->
+                <rect x="160" y="62" width="128" height="82" rx="12" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2.2" />
+                <text x="224" y="82" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6D28D9">MQ 寄存器 (5位)</text>
+                <text x="214" y="114" text-anchor="middle" font-size="18" font-weight="800" fill="#0F172A" class="mono">${st.mqHead}</text>
+                <text x="266" y="114" text-anchor="middle" font-size="18" font-weight="800" fill="#E11D48" class="mono">${st.mqLast}</text>
+                <text x="224" y="133" text-anchor="middle" font-size="9.5" font-weight="700" fill="#7C3AED">存Y补及结果低位</text>
+
+                <!-- 3. 附加位 (1位) -->
+                <rect x="296" y="62" width="56" height="82" rx="12" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" />
+                <text x="324" y="82" text-anchor="middle" font-size="10" font-weight="700" fill="#B45309">附加位</text>
+                <text x="324" y="114" text-anchor="middle" font-size="18" font-weight="800" fill="#E11D48" class="mono">${st.extra}</text>
+                <text x="324" y="133" text-anchor="middle" font-size="9.5" font-weight="700" fill="#D97706">初值 0</text>
+            `;
+
+            // 红色虚线判断框（圈出 MQ 末位 + 附加位）
+            if (!st.isDone) {
+                svg += `
+                    <rect x="252" y="90" width="88" height="34" rx="8" fill="none" stroke="#E11D48" stroke-width="2.4" stroke-dasharray="4,3" class="judge-pulse" />
+                    <rect x="242" y="152" width="108" height="22" rx="6" fill="#E11D48" />
+                    <text x="296" y="167" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF" class="mono">
+                        判断两位 = [${st.pair}]
+                    </text>
+                `;
+            }
+
+            // 算术右移流动箭头
+            if (st.isShift) {
+                svg += `
+                    <path d="M 32 192 L 328 192" fill="none" stroke="#7C3AED" stroke-width="3" marker-end="url(#arr-pu)" class="animate-flow" />
+                    <rect x="112" y="181" width="136" height="22" rx="7" fill="#7C3AED" />
+                    <text x="180" y="196" text-anchor="middle" font-size="10.5" font-weight="800" fill="#FFFFFF">全体算术右移 1 位 ➔</text>
+                `;
+            }
+
+            // 底部结果区或进度状态
+            if (st.isDone) {
+                svg += `
+                    <rect x="8" y="176" width="344" height="118" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2.4" />
+                    <text x="180" y="200" text-anchor="middle" font-size="12" font-weight="800" fill="#065F46">
+                        🎉 第 5 步只加 0，绝对不右移！直接拼接结果：
+                    </text>
+                    <text x="180" y="232" text-anchor="middle" font-size="16" font-weight="800" fill="#047857" class="mono">
+                        ACC低5位(0.0000) + MQ高4位(0110)
+                    </text>
+                    <rect x="44" y="248" width="272" height="34" rx="9" fill="#059669" />
+                    <text x="180" y="270" text-anchor="middle" font-size="14" font-weight="800" fill="#FFFFFF" class="mono">
+                        结果补码 = 0.0000 0110  ==>  +6
+                    </text>
+                `;
+            } else {
+                svg += `
+                    <rect x="8" y="224" width="344" height="68" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6" />
+                    <text x="180" y="250" text-anchor="middle" font-size="12" font-weight="800" fill="${st.opColor}" class="mono">
+                        右移进度：${st.opBadge}
+                    </text>
+                    <text x="180" y="274" text-anchor="middle" font-size="11" font-weight="700" fill="#64748B">
+                        记住：4位数值共算 5 步，只右移 4 次！
+                    </text>
+                `;
+            }
+
+            document.getElementById('svg-anim').innerHTML = svg;
+        }
+
+        function nextStep() {
+            stopAuto();
+            if (currentTab === 'what') {
+                if (quickIdx < 3) { quickIdx++; render(); }
+                else switchTab('anim');
+            } else if (currentTab === 'anim') {
+                animIdx = (animIdx < ANIM_STEPS.length - 1) ? animIdx + 1 : 0;
+                render();
+            } else {
+                switchTab('anim');
+            }
+        }
+
+        function prevStep() {
+            stopAuto();
+            if (currentTab === 'what' && quickIdx > 0) { quickIdx--; render(); }
+            else if (currentTab === 'anim' && animIdx > 0) { animIdx--; render(); }
+            else if (currentTab === 'rules') switchTab('anim');
+        }
+
+        function resetAll() {
+            stopAuto();
+            quickIdx = 0;
+            animIdx = 0;
+            render();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => render());
+    </script>
+</body>
+</html>

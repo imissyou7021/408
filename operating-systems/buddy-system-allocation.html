@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>伙伴算法 (Buddy System) - 408 交互动画</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card: #F8FAFC;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --pa: #2563EB; --pa-bg: #EFF6FF;
+    --pb: #16A34A; --pb-bg: #F0FDF4;
+    --pc: #EA580C; --pc-bg: #FFF7ED;
+    --free: #F1F5F9;
+    --accent: #0F172A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding: 12px 12px 86px 12px;
+    max-width: 540px;
+    margin: 0 auto;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .title { font-size: 16px; font-weight: 800; }
+  .subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .step-badge {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Memory Bar */
+  .mem-wrap {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+  }
+  .mem-bar {
+    display: flex;
+    width: 100%;
+    height: 54px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1.5px solid #94A3B8;
+  }
+  .mem-block {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    border-right: 1.5px solid #64748B;
+    font-size: 11px;
+    font-weight: 800;
+    transition: all 0.25s;
+    padding: 2px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .mem-block:last-child { border-right: none; }
+  .blk-free { background: #F8FAFC; color: #475569; }
+  .blk-pa { background: var(--pa); color: #fff; }
+  .blk-pb { background: var(--pb); color: #fff; }
+  .blk-pc { background: var(--pc); color: #fff; }
+  .blk-trap { background: #FEF3C7; color: #B45309; border-bottom: 3px solid #D97706; }
+  .blk-sub { font-size: 9px; font-weight: 600; opacity: 0.9; margin-top: 1px; }
+  .ruler {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9.5px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-weight: 600;
+  }
+
+  /* Free Lists */
+  .list-row {
+    display: flex;
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    margin-bottom: 5px;
+    min-height: 33px;
+  }
+  .list-row:last-child { margin-bottom: 0; }
+  .list-size { font-size: 11px; font-weight: 800; width: 68px; flex-shrink: 0; color: var(--text); }
+  .list-chips { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .chip {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: #E2E8F0;
+    color: #0F172A;
+  }
+  .chip.warn { background: #FEF3C7; color: #B45309; border: 1px solid #F59E0B; }
+  .empty-txt { font-size: 11px; color: #94A3B8; }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .stat-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  .stat-lbl { font-size: 10px; color: var(--muted); font-weight: 700; }
+  .stat-val { font-size: 13px; font-weight: 800; margin-top: 2px; }
+
+  /* Explain */
+  .explain-box {
+    background: #fff;
+    border-left: 3.5px solid var(--accent);
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  .explain-step { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 4px;
+    background: #FEF3C7;
+    color: #92400E;
+  }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(255,255,255,0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex;
+    justify-content: center;
+    z-index: 100;
+  }
+  .bar-inner {
+    width: 100%;
+    max-width: 540px;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr 0.8fr;
+    gap: 8px;
+  }
+  button {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="title">伙伴算法 (Buddy System)</div>
+    <div class="subtitle">1024KB 连续内存 ｜ 对半分裂 · 亲伙伴合并 · 408陷阱</div>
+  </div>
+  <div class="step-badge" id="stepBadge">1 / 10</div>
+</div>
+
+<!-- 物理内存条 -->
+<div class="section">
+  <div class="section-title">
+    <span>物理内存空间分布 (总计 1024KB)</span>
+    <span style="color:#2563EB;">块大小必为 2ⁿ</span>
+  </div>
+  <div class="mem-wrap">
+    <div class="mem-bar" id="memBar"></div>
+    <div class="ruler">
+      <span>0K</span><span>128K</span><span>256K</span><span>512K</span><span>768K</span><span>1024K</span>
+    </div>
+  </div>
+</div>
+
+<!-- 空闲链表 -->
+<div class="section">
+  <div class="section-title">
+    <span>内核空闲链表 (Free Lists)</span>
+    <span>只合并同父块劈出的亲伙伴</span>
+  </div>
+  <div class="list-row"><span class="list-size">1024K 链</span><div class="list-chips" id="l1024"></div></div>
+  <div class="list-row"><span class="list-size">512K 链</span><div class="list-chips" id="l512"></div></div>
+  <div class="list-row"><span class="list-size">256K 链</span><div class="list-chips" id="l256"></div></div>
+  <div class="list-row"><span class="list-size">128K 链</span><div class="list-chips" id="l128"></div></div>
+</div>
+
+<!-- 碎片统计 -->
+<div class="section">
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-lbl">实际占用</div>
+      <div class="stat-val" id="statReq" style="color:#2563EB;">0 KB</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">已分配总额</div>
+      <div class="stat-val" id="statAlloc">0 KB</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-lbl">内部碎片浪费</div>
+      <div class="stat-val" id="statFrag" style="color:#DC2626;">0 KB</div>
+    </div>
+  </div>
+</div>
+
+<!-- 讲解卡片 -->
+<div class="section" style="margin-bottom:0;">
+  <div class="explain-box">
+    <div class="explain-step" id="explainTitle"></div>
+    <div id="explainText"></div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="bar-inner">
+    <button id="prevBtn" onclick="prevStep()">◀ 上一步</button>
+    <button id="playBtn" class="btn-primary" onclick="togglePlay()">▶ 自动播放</button>
+    <button id="nextBtn" onclick="nextStep()">下一步 ▶</button>
+    <button onclick="resetSteps()">重置</button>
+  </div>
+</div>
+
+<script>
+const steps = [
+  {
+    title: '第 1 步 ｜ 初始状态：整块 1024KB 空闲',
+    badge: '初始状态',
+    blocks: [{ w: 100, cls: 'blk-free', label: '空闲 1024K', sub: '[0 ~ 1024K)' }],
+    lists: { 1024: ['[0~1024K)'], 512: [], 256: [], 128: [] },
+    req: '0 KB', alloc: '0 KB', frag: '0 KB',
+    text: '系统初始拥有一块完整连续的 1024KB（2¹⁰）空闲物理内存，挂在 1024K 空闲链表上。'
+  },
+  {
+    title: '第 2 步 ｜ 进程 A 申请 70KB → 向上取整为 128KB',
+    badge: '向上取整',
+    blocks: [{ w: 100, cls: 'blk-free', label: '准备劈开 1024K', sub: '目标：切出 128K' }],
+    lists: { 1024: ['[0~1024K)'], 512: [], 256: [], 128: [] },
+    req: '0 KB', alloc: '0 KB', frag: '0 KB',
+    text: '进程 A 申请 70KB。因为伙伴系统只分配 2ⁿ 大小的块，64K < 70K ≤ 128K，必须向上取整分配 128KB（产生 58KB 内部碎片）。当前只有 1024K 块，开始逐级对半劈开！'
+  },
+  {
+    title: '第 3 步 ｜ 1024K 一路对半分裂，分配 [0~128K) 给进程 A',
+    badge: '连续对半分裂',
+    blocks: [
+      { w: 12.5, cls: 'blk-pa', label: 'A (128K)', sub: '用70K' },
+      { w: 12.5, cls: 'blk-free', label: '128K', sub: '[128~256)' },
+      { w: 25, cls: 'blk-free', label: '空闲 256K', sub: '[256~512K)' },
+      { w: 50, cls: 'blk-free', label: '空闲 512K', sub: '[512~1024K)' }
+    ],
+    lists: { 1024: [], 512: ['[512~1024K)'], 256: ['[256~512K)'], 128: ['[128~256K)'] },
+    req: '70 KB', alloc: '128 KB', frag: '58 KB',
+    text: '1024K → 劈成两个 512K → 左边再劈成两个 256K → 左边再劈成两个 128K！把最左侧 [0~128K) 分给进程 A，沿途劈出来的 [128~256K)、[256~512K)、[512~1024K) 分别挂入对应空闲链表。'
+  },
+  {
+    title: '第 4 步 ｜ 进程 B 申请 200KB → 向上取整为 256KB',
+    badge: '直接命中空闲链',
+    blocks: [
+      { w: 12.5, cls: 'blk-pa', label: 'A (128K)', sub: '用70K' },
+      { w: 12.5, cls: 'blk-free', label: '128K', sub: '[128~256)' },
+      { w: 25, cls: 'blk-pb', label: '进程 B (256K)', sub: '实需200K' },
+      { w: 50, cls: 'blk-free', label: '空闲 512K', sub: '[512~1024K)' }
+    ],
+    lists: { 1024: [], 512: ['[512~1024K)'], 256: [], 128: ['[128~256K)'] },
+    req: '270 KB', alloc: '384 KB', frag: '114 KB',
+    text: '进程 B 申请 200KB，向上取整为 256KB。检查 256K 空闲链表正好有 [256~512K)，无需分裂，直接摘下分配给 B！'
+  },
+  {
+    title: '第 5 步 ｜ 进程 C 申请 100KB → 取整为 128KB',
+    badge: '命中 128K 链',
+    blocks: [
+      { w: 12.5, cls: 'blk-pa', label: 'A (128K)', sub: '用70K' },
+      { w: 12.5, cls: 'blk-pc', label: 'C (128K)', sub: '用100K' },
+      { w: 25, cls: 'blk-pb', label: '进程 B (256K)', sub: '实需200K' },
+      { w: 50, cls: 'blk-free', label: '空闲 512K', sub: '[512~1024K)' }
+    ],
+    lists: { 1024: [], 512: ['[512~1024K)'], 256: [], 128: [] },
+    req: '370 KB', alloc: '512 KB', frag: '142 KB',
+    text: '进程 C 申请 100KB，取整为 128KB。检查 128K 空闲链表正好有 [128~256K)（它是 A 的亲伙伴），直接分配给 C！此时内存排得严丝合缝。'
+  },
+  {
+    title: '第 6 步 ｜ 进程 B 释放 [256~512K)，能否与右侧 512K 合并？',
+    badge: '大小不同不合并',
+    blocks: [
+      { w: 12.5, cls: 'blk-pa', label: 'A (128K)', sub: '占用' },
+      { w: 12.5, cls: 'blk-pc', label: 'C (128K)', sub: '占用' },
+      { w: 25, cls: 'blk-free', label: '释放 256K', sub: '[256~512K)' },
+      { w: 50, cls: 'blk-free', label: '空闲 512K', sub: '[512~1024K)' }
+    ],
+    lists: { 1024: [], 512: ['[512~1024K)'], 256: ['[256~512K)'], 128: [] },
+    req: '170 KB', alloc: '256 KB', frag: '86 KB',
+    text: 'B 释放 256K 的 [256~512K)。它的亲伙伴是左侧的 [0~256K)（目前被 A 和 C 占着，未完全空闲），而右侧虽然空闲但大小是 512K，无法合并，[256~512K) 挂入 256K 链表。'
+  },
+  {
+    title: '第 7 步 ｜ 【408 高频陷阱】进程 C 释放 [128~256K)！',
+    badge: '非亲伙伴·禁合并',
+    blocks: [
+      { w: 12.5, cls: 'blk-pa', label: 'A (128K)', sub: '占用(伙伴)' },
+      { w: 12.5, cls: 'blk-trap', label: '刚放128K', sub: '[128~256)' },
+      { w: 25, cls: 'blk-trap', label: '空闲 256K', sub: '[256~512K)' },
+      { w: 50, cls: 'blk-free', label: '空闲 512K', sub: '[512~1024K)' }
+    ],
+    lists: { 1024: [], 512: ['[512~1024K)'], 256: ['[256~512K)'], 128: ['[128~256K) ⚠非伙伴不合'] },
+    req: '70 KB', alloc: '128 KB', frag: '58 KB',
+    text: '注意看黄色高亮两块：[128~256K) 和 [256~512K) 地址紧挨着且都空闲！但 [128~256K) 的亲伙伴是左侧的 A [0~128K)，而 A 还在占用！因此绝不能和右侧合并，只能老实挂在 128K 链表！'
+  },
+  {
+    title: '第 8 步 ｜ 进程 A 释放 [0~128K) → 亲伙伴就位，触发第1次合并！',
+    badge: '亲伙伴合并 ①',
+    blocks: [
+      { w: 25, cls: 'blk-free', label: '合并为 256K!', sub: '[0~256K) 刚合成' },
+      { w: 25, cls: 'blk-free', label: '空闲 256K', sub: '[256~512K)' },
+      { w: 50, cls: 'blk-free', label: '空闲 512K', sub: '[512~1024K)' }
+    ],
+    lists: { 1024: [], 512: ['[512~1024K)'], 256: ['[0~256K)', '[256~512K)'], 128: [] },
+    req: '0 KB', alloc: '0 KB', frag: '0 KB',
+    text: '进程 A 释放 [0~128K)，系统一查它的亲伙伴 [128~256K) 正好空闲！两块 128K 立刻原配合并成 256K 的 [0~256K)！'
+  },
+  {
+    title: '第 9 步 ｜ 级联向上合并：[0~256K) + [256~512K) → 512K → 1024K！',
+    badge: '级联向上合并 ②',
+    blocks: [
+      { w: 100, cls: 'blk-free', label: '完整恢复为空闲 1024K!', sub: '[0 ~ 1024K) 级联合并完成' }
+    ],
+    lists: { 1024: ['[0~1024K)'], 512: [], 256: [], 128: [] },
+    req: '0 KB', alloc: '0 KB', frag: '0 KB',
+    text: '刚合成的 [0~256K) 继续向上检查它的亲伙伴 [256~512K)，发现也空闲 → 合并成 [0~512K)；再向上检查 [512~1024K) 也空闲 → 最终还原为整块 1024K！'
+  },
+  {
+    title: '第 10 步 ｜ 伙伴算法 408 考点一句话总结',
+    badge: '考场速记',
+    blocks: [
+      { w: 100, cls: 'blk-free', label: '空闲 1024K', sub: '分配劈一半 · 回收合亲伴' }
+    ],
+    lists: { 1024: ['[0~1024K)'], 512: [], 256: [], 128: [] },
+    req: '0 KB', alloc: '0 KB', frag: '0 KB',
+    text: '① 大小死卡 2ⁿ，消除外部碎片但产生较大内部碎片；② 只有从同一个父块劈出来的“亲伙伴”同时空闲才能合并（地址相邻但非亲伙伴绝不合并）；③ 合并具有级联传递性，能合就一直往上合。'
+  }
+];
+
+let idx = 0, timer = null;
+
+function render() {
+  const s = steps[idx];
+  document.getElementById('stepBadge').textContent = `${idx + 1} / ${steps.length}`;
+  document.getElementById('explainTitle').innerHTML = `${s.title}<span class="badge">${s.badge}</span>`;
+  document.getElementById('explainText').textContent = s.text;
+
+  document.getElementById('statReq').textContent = s.req;
+  document.getElementById('statAlloc').textContent = s.alloc;
+  document.getElementById('statFrag').textContent = s.frag;
+
+  const mb = document.getElementById('memBar');
+  mb.innerHTML = s.blocks.map(b => `
+    <div class="mem-block ${b.cls}" style="width:${b.w}%;">
+      <span>${b.label}</span>
+      <span class="blk-sub">${b.sub}</span>
+    </div>
+  `).join('');
+
+  [1024, 512, 256, 128].forEach(sz => {
+    const el = document.getElementById('l' + sz);
+    const arr = s.lists[sz];
+    if (!arr.length) {
+      el.innerHTML = '<span class="empty-txt">空</span>';
+    } else {
+      el.innerHTML = arr.map(txt => `<span class="chip ${txt.includes('⚠') ? 'warn' : ''}">${txt}</span>`).join('');
+    }
+  });
+
+  document.getElementById('prevBtn').disabled = idx === 0;
+  document.getElementById('nextBtn').disabled = idx === steps.length - 1;
+}
+
+function nextStep() { if (idx < steps.length - 1) { idx++; render(); } else stopPlay(); }
+function prevStep() { if (idx > 0) { idx--; render(); } }
+function resetSteps() { stopPlay(); idx = 0; render(); }
+function togglePlay() {
+  if (timer) stopPlay();
+  else {
+    if (idx === steps.length - 1) idx = 0;
+    render();
+    document.getElementById('playBtn').textContent = '⏸ 暂停';
+    timer = setInterval(() => { if (idx < steps.length - 1) { idx++; render(); } else stopPlay(); }, 2000);
+  }
+}
+function stopPlay() { if (timer) { clearInterval(timer); timer = null; } document.getElementById('playBtn').textContent = '▶ 自动播放'; }
+
+render();
+</script>
+</body>
+</html>

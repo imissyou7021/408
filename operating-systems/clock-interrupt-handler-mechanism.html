@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>408真题动画：时钟中断更新机制（极简白版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #ffffff;
+      color: #111827;
+    }
+
+    /* 卡片更新时的蓝色边框高亮微动画 */
+    @keyframes card-flash-blue {
+      0% {
+        border-color: #2563eb;
+        background-color: #f8fafc;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+      }
+      100% {
+        border-color: #e5e7eb;
+        background-color: #ffffff;
+        transform: translateY(0);
+        box-shadow: none;
+      }
+    }
+    .flash-active {
+      animation: card-flash-blue 0.55s ease-out;
+    }
+
+    /* 数字跳动微动画 */
+    @keyframes num-bump {
+      0% { transform: scale(1.12); color: #2563eb; }
+      100% { transform: scale(1); color: #111827; }
+    }
+    .num-bump {
+      display: inline-block;
+      animation: num-bump 0.35s ease-out;
+    }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="min-h-screen bg-white text-[#111827] py-5 px-4 sm:py-8 sm:px-6">
+  <main class="max-w-3xl mx-auto space-y-5">
+
+    <!-- 1. 顶部标题区 -->
+    <header class="border-b border-[#e5e7eb] pb-4">
+      <span class="inline-block text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md mb-2">
+        2018 统考真题 第25题
+      </span>
+      <h1 class="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight">
+        时钟中断服务程序更新的 3 项内容
+      </h1>
+      <p class="text-sm text-gray-600 mt-1.5 leading-relaxed">
+        硬件定时器每 10ms 敲一次钟，操作系统同步更新以下三本账（答案选 D：I、II、III）
+      </p>
+    </header>
+
+    <!-- 2. 控制区（浅灰卡片） -->
+    <section class="bg-gray-50 border border-[#e5e7eb] rounded-xl p-4 sm:p-5 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-sm sm:text-base font-semibold text-[#111827] flex items-center gap-2">
+          <span>正在使用 CPU：</span>
+          <span id="procBadge" class="inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold bg-green-100 text-green-800 transition-colors">
+            进程 A（微信）
+          </span>
+        </div>
+        <div class="text-xs sm:text-sm text-gray-500 font-medium">
+          规定每次时间片上限：30 ms
+        </div>
+      </div>
+
+      <!-- 操作按钮组 -->
+      <div class="flex items-center gap-2.5">
+        <button id="tickBtn" onclick="handleTick()"
+          class="flex-1 bg-[#111827] hover:bg-gray-800 active:scale-[0.99] text-white font-semibold text-sm sm:text-base py-3 px-4 rounded-xl transition cursor-pointer shadow-xs">
+          敲一次钟（+10ms 时钟中断）
+        </button>
+        <button onclick="resetSim()"
+          class="bg-white hover:bg-gray-100 active:scale-[0.99] text-gray-700 font-semibold text-sm sm:text-base py-3 px-4 sm:px-5 rounded-xl border border-gray-300 transition cursor-pointer">
+          重置
+        </button>
+      </div>
+
+      <!-- 状态提示栏 -->
+      <div id="toastMsg"
+        class="bg-white border border-[#e5e7eb] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-gray-700 font-medium transition-colors min-h-[42px] flex items-center">
+        点击上方黑色按钮，观察每次时钟中断时下方 3 张卡片如何同时变化。
+      </div>
+    </section>
+
+    <!-- 3. 三张核心数据卡片 -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+      
+      <!-- 卡片 1（选项 I） -->
+      <div id="card1" class="bg-white border-[1.5px] border-[#e5e7eb] rounded-xl p-4 flex flex-col justify-between transition-all">
+        <div>
+          <div class="text-xs font-bold text-blue-600 mb-1">选项 I</div>
+          <h2 class="text-sm sm:text-base font-bold text-[#111827] mb-2">内核中时钟变量的值</h2>
+          <div id="sysClockVal" class="text-2xl sm:text-3xl font-extrabold text-[#111827] mb-1">0 ms</div>
+          <div id="sysClockDelta" class="text-xs font-semibold text-emerald-600 min-h-[18px] mb-2.5">等待触发</div>
+          <div class="text-xs text-gray-600 bg-gray-50 border border-gray-100 rounded-lg px-2.5 py-1.5 mb-2.5">
+            系统全局总表（开机至今）
+          </div>
+        </div>
+        <p class="text-xs text-gray-500 leading-relaxed">
+          系统全局总表（开机至今），每次中断固定 +10ms，保证系统时间走字。
+        </p>
+      </div>
+
+      <!-- 卡片 2（选项 II） -->
+      <div id="card2" class="bg-white border-[1.5px] border-[#e5e7eb] rounded-xl p-4 flex flex-col justify-between transition-all">
+        <div>
+          <div class="text-xs font-bold text-blue-600 mb-1">选项 II</div>
+          <h2 class="text-sm sm:text-base font-bold text-[#111827] mb-2">当前进程占用 CPU 时间</h2>
+          <div id="procTotalVal" class="text-2xl sm:text-3xl font-extrabold text-[#111827] mb-1">0 ms</div>
+          <div id="procTotalDelta" class="text-xs font-semibold text-emerald-600 min-h-[18px] mb-2.5">等待触发</div>
+          <div id="allProcsSummary" class="text-xs text-gray-700 font-medium bg-gray-50 border border-gray-100 rounded-lg px-2.5 py-1.5 mb-2.5">
+            微信累计: 0ms ｜ 音乐累计: 0ms
+          </div>
+        </div>
+        <p class="text-xs text-gray-500 leading-relaxed">
+          记录进程从启动至今的累计总工时，切换进程后<strong class="text-gray-700">不会清零</strong>。
+        </p>
+      </div>
+
+      <!-- 卡片 3（选项 III） -->
+      <div id="card3" class="bg-white border-[1.5px] border-[#e5e7eb] rounded-xl p-4 flex flex-col justify-between transition-all">
+        <div>
+          <div class="text-xs font-bold text-blue-600 mb-1">选项 III</div>
+          <h2 class="text-sm sm:text-base font-bold text-[#111827] mb-2">时间片内剩余执行时间</h2>
+          <div id="sliceRemVal" class="text-2xl sm:text-3xl font-extrabold text-[#111827] mb-1">30 ms</div>
+          <div id="sliceRemDelta" class="text-xs font-semibold text-amber-600 min-h-[18px] mb-2.5">本轮初始额度 30ms</div>
+          <div class="text-xs text-gray-600 bg-gray-50 border border-gray-100 rounded-lg px-2.5 py-1.5 mb-2.5">
+            本轮可用余额倒计时
+          </div>
+        </div>
+        <p class="text-xs text-gray-500 leading-relaxed">
+          本轮可用余额倒计时，减到 <strong class="text-gray-700">0ms</strong> 立刻切换进程，防止霸占 CPU。
+        </p>
+      </div>
+
+    </section>
+
+    <!-- 4. 底部极简操作提示 -->
+    <footer class="border-t border-[#e5e7eb] pt-4 text-xs sm:text-sm text-gray-700">
+      <h3 class="font-bold text-[#111827] mb-2">点 4 下按钮就能彻底看懂：</h3>
+      <ul class="list-disc pl-5 space-y-1.5 text-gray-600">
+        <li><strong class="text-gray-800">点第 1、2 下：</strong>I、II、III 三张卡片数字同时跳动，说明每次时钟中断三者都会更新。</li>
+        <li><strong class="text-gray-800">点第 3 下：</strong>微信的“剩余时间片”减为 0ms，触发调度，CPU 交给 <strong class="text-gray-800">进程 B（音乐）</strong>。</li>
+        <li><strong class="text-gray-800">点第 4 下：</strong>注意看卡片 II，微信刚才干的 30ms <strong class="text-gray-800">保留不清零</strong>；音乐从 0 开始累加，并拥有全新的 30ms 时间片。</li>
+      </ul>
+    </footer>
+
+  </main>
+
+  <script>
+    // 核心模拟常量与状态
+    const TICK_MS = 10;
+    const SLICE_LIMIT = 30;
+
+    let sysClock = 0;
+    let current = 'A'; // 'A' 代表微信，'B' 代表音乐
+    let totalCPU = { A: 0, B: 0 };
+    let sliceRemaining = SLICE_LIMIT;
+    let stepCount = 0;
+    let switchTimer = null;
+
+    // 触发三张卡片边框闪烁与数字跳动
+    function triggerCardAnimations() {
+      ['card1', 'card2', 'card3'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('flash-active');
+        void el.offsetWidth; // 强制浏览器重排以重新播放动画
+        el.classList.add('flash-active');
+      });
+
+      ['sysClockVal', 'procTotalVal', 'sliceRemVal'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('num-bump');
+        void el.offsetWidth;
+        el.classList.add('num-bump');
+      });
+    }
+
+    // 更新当前运行进程胶囊标签样式
+    function updateProcBadge() {
+      const badge = document.getElementById('procBadge');
+      if (current === 'A') {
+        badge.textContent = '进程 A（微信）';
+        badge.className = 'inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold bg-green-100 text-green-800 transition-colors';
+      } else {
+        badge.textContent = '进程 B（音乐）';
+        badge.className = 'inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold bg-amber-100 text-amber-800 transition-colors';
+      }
+    }
+
+    // 点击“敲一次钟”触发时钟中断服务程序
+    function handleTick() {
+      // 如果上一次刚触发调度切换且延迟更新尚未完成，先立即完成状态同步
+      if (switchTimer) {
+        clearTimeout(switchTimer);
+        switchTimer = null;
+        updateProcBadge();
+      }
+
+      stepCount++;
+
+      // 1. 更新内核中时钟变量的值
+      sysClock += TICK_MS;
+      // 2. 更新当前进程占用 CPU 时间
+      totalCPU[current] += TICK_MS;
+      // 3. 更新当前进程在时间片内的剩余执行时间
+      sliceRemaining -= TICK_MS;
+
+      const curName = current === 'A' ? '微信' : '音乐';
+
+      // 刷新卡片 I 与卡片 II 数值
+      document.getElementById('sysClockVal').textContent = `${sysClock} ms`;
+      document.getElementById('sysClockDelta').textContent = '本次中断 +10 ms';
+
+      document.getElementById('procTotalVal').textContent = `${totalCPU[current]} ms`;
+      document.getElementById('procTotalDelta').textContent = `${curName} 累计 +10 ms`;
+      document.getElementById('allProcsSummary').textContent = `微信累计: ${totalCPU.A}ms ｜ 音乐累计: ${totalCPU.B}ms`;
+
+      const toast = document.getElementById('toastMsg');
+
+      if (sliceRemaining <= 0) {
+        // 时间片耗尽，触发进程调度
+        document.getElementById('sliceRemVal').textContent = '0 ms';
+        document.getElementById('sliceRemDelta').textContent = '本次 -10 ms（已耗尽！）';
+
+        const nextProc = current === 'A' ? 'B' : 'A';
+        const nextName = nextProc === 'A' ? '进程 A（微信）' : '进程 B（音乐）';
+
+        toast.className = 'bg-blue-50 border border-blue-300 rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-blue-700 font-semibold transition-colors min-h-[42px] flex items-center';
+        toast.textContent = `第 ${stepCount} 次中断：${curName}时间片减为 0ms！触发调度，CPU 切换给 ${nextName}（新时间片 30ms）。`;
+
+        current = nextProc;
+        sliceRemaining = SLICE_LIMIT;
+
+        // 短暂停顿让看清“归零”瞬间后，切换显示新进程的初始面板状态
+        switchTimer = setTimeout(() => {
+          updateProcBadge();
+          document.getElementById('procTotalVal').textContent = `${totalCPU[current]} ms`;
+          document.getElementById('procTotalDelta').textContent = '已切换进程（保留各自累计）';
+          document.getElementById('sliceRemVal').textContent = `${sliceRemaining} ms`;
+          document.getElementById('sliceRemDelta').textContent = '新进程获得 30ms 额度';
+          switchTimer = null;
+        }, 650);
+      } else {
+        // 正常扣减时间片
+        document.getElementById('sliceRemVal').textContent = `${sliceRemaining} ms`;
+        document.getElementById('sliceRemDelta').textContent = '本次中断 -10 ms';
+
+        toast.className = 'bg-white border border-[#e5e7eb] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-gray-700 font-medium transition-colors min-h-[42px] flex items-center';
+        toast.textContent = `第 ${stepCount} 次中断：${curName}继续运行，三项数据已同步更新。`;
+      }
+
+      triggerCardAnimations();
+    }
+
+    // 重置所有状态
+    function resetSim() {
+      if (switchTimer) {
+        clearTimeout(switchTimer);
+        switchTimer = null;
+      }
+
+      sysClock = 0;
+      current = 'A';
+      totalCPU = { A: 0, B: 0 };
+      sliceRemaining = SLICE_LIMIT;
+      stepCount = 0;
+
+      updateProcBadge();
+      document.getElementById('sysClockVal').textContent = '0 ms';
+      document.getElementById('sysClockDelta').textContent = '等待触发';
+      document.getElementById('procTotalVal').textContent = '0 ms';
+      document.getElementById('procTotalDelta').textContent = '等待触发';
+      document.getElementById('allProcsSummary').textContent = '微信累计: 0ms ｜ 音乐累计: 0ms';
+      document.getElementById('sliceRemVal').textContent = '30 ms';
+      document.getElementById('sliceRemDelta').textContent = '本轮初始额度 30ms';
+
+      const toast = document.getElementById('toastMsg');
+      toast.className = 'bg-white border border-[#e5e7eb] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-gray-700 font-medium transition-colors min-h-[42px] flex items-center';
+      toast.textContent = '已重置。点击上方黑色按钮开始演示。';
+    }
+  </script>
+</body>
+</html>

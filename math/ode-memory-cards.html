@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>微分方程极简记忆卡片</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FFFFFF;
+      color: #0F172A;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .math-font {
+      font-family: 'Times New Roman', Georgia, serif;
+      letter-spacing: 0.02em;
+    }
+    .card-shadow {
+      box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+    }
+    .fade-slide {
+      animation: fadeSlide 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    @keyframes pulseCrash {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .crash-anim {
+      animation: pulseCrash 0.45s ease-in-out;
+    }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col items-center justify-between">
+
+  <!-- 顶部极简导航栏 -->
+  <header class="w-full max-w-[480px] px-5 pt-5 pb-2 flex items-center justify-between">
+    <div>
+      <span class="text-xs font-bold tracking-wider uppercase text-[#1E40AF] bg-blue-50 px-2.5 py-1 rounded-full">
+        考研微分方程 · 画面记忆
+      </span>
+    </div>
+    <div id="step-counter" class="text-sm font-extrabold text-slate-400">
+      1 / 5
+    </div>
+  </header>
+
+  <!-- 主卡片内容区 -->
+  <main id="card-container" class="w-full max-w-[480px] flex-1 px-4 py-2 flex flex-col justify-center">
+    <!-- 动态渲染每一步卡片 -->
+  </main>
+
+  <!-- 底部控制栏（进度点 + 上一步/下一步） -->
+  <footer class="w-full max-w-[480px] px-5 pb-6 pt-3 bg-white">
+    <!-- 进度点 -->
+    <div id="progress-dots" class="flex items-center justify-center gap-2.5 mb-4"></div>
+
+    <!-- 拇指友好大按钮 -->
+    <div class="grid grid-cols-2 gap-3">
+      <button id="btn-prev" onclick="changeStep(-1)"
+        class="py-3.5 px-4 rounded-2xl font-bold text-base border-2 border-slate-200 text-slate-600 active:scale-95 transition-all disabled:opacity-30 disabled:pointer-events-none">
+        ← 上一步
+      </button>
+      <button id="btn-next" onclick="changeStep(1)"
+        class="py-3.5 px-4 rounded-2xl font-bold text-base bg-[#1E40AF] text-white shadow-md shadow-blue-900/15 active:scale-95 transition-all">
+        下一步 →
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    // ==================== 全局状态管理 ====================
+    let currentStep = 1;
+    const totalSteps = 5;
+
+    // 第2步状态：tab ('bernoulli' | 'reduce'), 动画触发状态
+    let step2Tab = 'bernoulli';
+    let bernoulliCut = false;
+    let reduceBridged = false;
+
+    // 第3步状态：特征根类型 ('diff' | 'equal' | 'complex')
+    let step3Type = 'diff';
+
+    // 第4步状态：特征根组合与右端 lambda
+    let rootPreset = 'double2'; // 'double2': r1=2,r2=2 | 'single23': r1=2,r2=3 | 'none': 无实根
+    let lambdaVal = 2; // 1 或 2
+
+    // ==================== 步骤切换逻辑 ====================
+    function changeStep(delta) {
+      const next = currentStep + delta;
+      if (next >= 1 && next <= totalSteps) {
+        currentStep = next;
+        renderApp();
+      }
+    }
+
+    function goToStep(step) {
+      currentStep = step;
+      renderApp();
+    }
+
+    // ==================== 各步骤交互操作 ====================
+    function setStep2Tab(tab) {
+      step2Tab = tab;
+      bernoulliCut = false;
+      reduceBridged = false;
+      renderApp();
+    }
+
+    function toggleBernoulliCut() {
+      bernoulliCut = !bernoulliCut;
+      renderApp();
+    }
+
+    function toggleReduceBridge() {
+      reduceBridged = !reduceBridged;
+      renderApp();
+    }
+
+    function setStep3Type(type) {
+      step3Type = type;
+      renderApp();
+    }
+
+    function setRootPreset(preset) {
+      rootPreset = preset;
+      renderApp();
+    }
+
+    function setLambda(val) {
+      lambdaVal = val;
+      renderApp();
+    }
+
+    // ==================== 渲染各页内容 ====================
+    function getStepHTML(step) {
+      switch (step) {
+        // 第1步：总纲【降维打击 & 防撞车】
+        case 1:
+          return `
+            <div class="fade-slide bg-white border border-slate-100 rounded-3xl p-6 card-shadow">
+              <div class="mb-5">
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">别背长公式，只记2个动作</h1>
+                <p class="text-sm text-slate-500 mt-1">伯努利往后所有难题，全靠这两招破解。</p>
+              </div>
+
+              <!-- 极简流程图 -->
+              <div class="bg-slate-50 rounded-2xl p-4 mb-5 border border-slate-100">
+                <div class="flex items-center justify-between text-center gap-2">
+                  <div class="flex-1 bg-white py-3 px-2 rounded-xl border border-slate-200 font-bold text-sm text-slate-700">
+                    复杂方程
+                  </div>
+                  <div class="text-[#1E40AF] font-black text-lg">→</div>
+                  <div class="flex-1 bg-[#1E40AF] py-3 px-2 rounded-xl font-bold text-sm text-white shadow-sm">
+                    2个核心动作
+                  </div>
+                  <div class="text-[#059669] font-black text-lg">→</div>
+                  <div class="flex-1 bg-emerald-50 py-3 px-2 rounded-xl border border-emerald-200 font-bold text-sm text-[#059669]">
+                    秒变基础题
+                  </div>
+                </div>
+              </div>
+
+              <!-- 动作卡片 -->
+              <div class="space-y-3.5">
+                <div class="p-4 rounded-2xl bg-blue-50/70 border border-blue-100">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="bg-[#1E40AF] text-white text-xs font-black px-2 py-0.5 rounded-lg">动作 1 · 降维</span>
+                    <span class="font-extrabold text-slate-900 text-base">看到怪尾巴 / 高阶</span>
+                  </div>
+                  <p class="text-sm text-slate-700 font-medium">
+                    整体<span class="text-[#1E40AF] font-bold">换元砍掉</span>，直接降成一阶线性。
+                  </p>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-100">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="bg-[#E11D48] text-white text-xs font-black px-2 py-0.5 rounded-lg">动作 2 · 防撞车</span>
+                    <span class="font-extrabold text-slate-900 text-base">设特解遇到重根</span>
+                  </div>
+                  <p class="text-sm text-slate-700 font-medium">
+                    前面乘 <span class="text-[#E11D48] font-black math-font text-base">x<sup>k</sup></span> 强行错开，防止被归零。
+                  </p>
+                </div>
+              </div>
+            </div>
+          `;
+
+        // 第2步：伯努利 & 可降阶【砍尾巴动作】
+        case 2:
+          return `
+            <div class="fade-slide bg-white border border-slate-100 rounded-3xl p-6 card-shadow">
+              <h2 class="text-xl font-black text-slate-900">降维打击：换元砍尾巴</h2>
+              <p class="text-xs text-slate-500 mt-1 mb-4">点击切换方程，直接看变形动作</p>
+
+              <!-- Tab 切换 -->
+              <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl mb-5">
+                <button onclick="setStep2Tab('bernoulli')"
+                  class="py-2.5 px-3 rounded-xl text-sm font-extrabold transition-all ${step2Tab === 'bernoulli' ? 'bg-white text-[#1E40AF] shadow-sm' : 'text-slate-500'}">
+                  A. 伯努利方程
+                </button>
+                <button onclick="setStep2Tab('reduce')"
+                  class="py-2.5 px-3 rounded-xl text-sm font-extrabold transition-all ${step2Tab === 'reduce' ? 'bg-white text-[#1E40AF] shadow-sm' : 'text-slate-500'}">
+                  B. 可降阶缺 x
+                </button>
+              </div>
+
+              ${step2Tab === 'bernoulli' ? `
+                <!-- Tab A: 伯努利方程 -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 text-center mb-4">
+                  <div class="text-xs font-bold text-slate-400 mb-2">讨厌右边多出来的尾巴 y<sup>n</sup></div>
+                  <div class="math-font text-xl font-bold text-slate-900 py-2">
+                    ${!bernoulliCut
+                      ? `y' + P(x)y = Q(x)<span class="bg-rose-100 text-[#E11D48] px-1.5 py-0.5 rounded-lg border border-rose-300">y<sup>n</sup></span>`
+                      : `y<sup>-n</sup>y' + P(x)<span class="bg-emerald-100 text-[#059669] px-1.5 py-0.5 rounded-lg border border-emerald-300">y<sup>1-n</sup></span> = Q(x)`
+                    }
+                  </div>
+                  ${bernoulliCut ? `
+                    <div class="mt-3 pt-3 border-t border-slate-200 fade-slide">
+                      <span class="text-xs font-bold text-[#059669]">打包中间项：令 z = y<sup>1-n</sup></span>
+                      <div class="math-font text-lg font-extrabold text-[#1E40AF] mt-1">
+                        z' + (1-n)P(x)z = (1-n)Q(x)
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <button onclick="toggleBernoulliCut()"
+                  class="w-full py-3.5 rounded-2xl font-extrabold text-sm transition-all active:scale-95 ${bernoulliCut ? 'bg-slate-800 text-white' : 'bg-[#E11D48] text-white shadow-md shadow-rose-600/20'}">
+                  ${bernoulliCut ? '↺ 还原看原方程' : '✂️ 一键砍尾巴（两边同除 yⁿ）'}
+                </button>
+              ` : `
+                <!-- Tab B: 可降阶缺 x -->
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 text-center mb-4">
+                  <div class="text-xs font-bold text-slate-400 mb-2">方程 y'' = f(y, y') 没 x 可导，令 y' = p</div>
+                  <div class="math-font text-xl font-bold text-slate-900 py-2 flex items-center justify-center gap-2 flex-wrap">
+                    <span>y'' =</span>
+                    ${!reduceBridged
+                      ? `<span class="bg-rose-100 text-[#E11D48] px-2 py-0.5 rounded-lg">dp / dx</span>`
+                      : `<span class="text-slate-500 text-base">(dp/dy)·(dy/dx)</span> <span class="text-[#1E40AF]">→</span> <span class="bg-rose-100 text-[#E11D48] px-2.5 py-1 rounded-xl border border-rose-300 font-black">p · (dp/dy)</span>`
+                    }
+                  </div>
+                  <div class="mt-2 text-xs font-extrabold text-[#1E40AF]">
+                    口诀：缺 x 乘个 <span class="text-[#E11D48] text-sm math-font">p</span>，对 y 求导
+                  </div>
+                </div>
+
+                <button onclick="toggleReduceBridge()"
+                  class="w-full py-3.5 rounded-2xl font-extrabold text-sm transition-all active:scale-95 ${reduceBridged ? 'bg-slate-800 text-white' : 'bg-[#1E40AF] text-white shadow-md shadow-blue-900/20'}">
+                  ${reduceBridged ? '↺ 还原看原导数' : '🔗 链式搭桥（借 y 过渡）'}
+                </button>
+              `}
+            </div>
+          `;
+
+        // 第3步：二阶齐次通解【特征根画面】
+        case 3:
+          const step3Data = {
+            diff: {
+              badge: 'Δ > 0 · 不等实根',
+              metaphor: '🚶‍♂️ 两人各走各的路',
+              desc: '两个根互不干扰，直接各自上指数相加。',
+              formula: `Y = C<sub>1</sub>e<sup>r<sub>1</sub>x</sup> + C<sub>2</sub>e<sup>r<sub>2</sub>x</sup>`
+            },
+            equal: {
+              badge: 'Δ = 0 · 相等实根',
+              metaphor: '👯‍♂️ 双胞胎发根拐杖',
+              desc: '长一样会合并，给老二乘个 <span class="text-[#E11D48] font-black">x</span> 区分开。',
+              formula: `Y = (C<sub>1</sub> + C<sub>2</sub><span class="bg-rose-100 text-[#E11D48] px-1.5 py-0.5 rounded-md border border-rose-300 font-black">x</span>)e<sup>rx</sup>`
+            },
+            complex: {
+              badge: 'Δ < 0 · 共轭复根 α ± βi',
+              metaphor: '💓 谈恋爱心率上下波动',
+              desc: '实部 α 稳坐指数，虚部 β 变成 cos/sin 波浪。',
+              formula: `Y = e<sup><span class="text-[#1E40AF]">α</span>x</sup>(C<sub>1</sub>cos<span class="text-[#E11D48]">β</span>x + C<sub>2</sub>sin<span class="text-[#E11D48]">β</span>x)`
+            }
+          }[step3Type];
+
+          return `
+            <div class="fade-slide bg-white border border-slate-100 rounded-3xl p-6 card-shadow">
+              <h2 class="text-xl font-black text-slate-900">齐次通解：看根想画面</h2>
+              <p class="text-xs text-slate-500 mt-1 mb-4">特征方程 r² + pr + q = 0 算出根后，点选对应情况：</p>
+
+              <!-- 三个根按钮 -->
+              <div class="grid grid-cols-3 gap-2 mb-5">
+                <button onclick="setStep3Type('diff')"
+                  class="py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition-all ${step3Type === 'diff' ? 'border-[#1E40AF] bg-blue-50 text-[#1E40AF]' : 'border-slate-100 bg-slate-50 text-slate-600'}">
+                  Δ &gt; 0<br/><span class="font-normal opacity-80">不等实根</span>
+                </button>
+                <button onclick="setStep3Type('equal')"
+                  class="py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition-all ${step3Type === 'equal' ? 'border-[#E11D48] bg-rose-50 text-[#E11D48]' : 'border-slate-100 bg-slate-50 text-slate-600'}">
+                  Δ = 0<br/><span class="font-normal opacity-80">相等实根</span>
+                </button>
+                <button onclick="setStep3Type('complex')"
+                  class="py-2.5 px-2 rounded-xl text-xs font-extrabold border-2 transition-all ${step3Type === 'complex' ? 'border-[#059669] bg-emerald-50 text-[#059669]' : 'border-slate-100 bg-slate-50 text-slate-600'}">
+                  Δ &lt; 0<br/><span class="font-normal opacity-80">共轭复根</span>
+                </button>
+              </div>
+
+              <!-- 画面卡片 -->
+              <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200/80 text-center">
+                <div class="inline-block text-xs font-extrabold px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 mb-3">
+                  ${step3Data.badge}
+                </div>
+                <div class="text-xl font-black text-slate-900 mb-1.5">
+                  ${step3Data.metaphor}
+                </div>
+                <p class="text-xs text-slate-600 mb-4">
+                  ${step3Data.desc}
+                </p>
+                <div class="bg-white py-3.5 px-3 rounded-xl border border-slate-200 math-font text-lg font-bold text-slate-900">
+                  ${step3Data.formula}
+                </div>
+              </div>
+            </div>
+          `;
+
+        // 第4步：非齐次特解 y*【防撞车交互模拟器】
+        case 4:
+          // 计算撞车次数 k
+          let k = 0;
+          let rootsLabel = '';
+          if (rootPreset === 'double2') {
+            rootsLabel = 'r₁ = 2, r₂ = 2 (重根)';
+            k = (lambdaVal === 2) ? 2 : 0;
+          } else if (rootPreset === 'single23') {
+            rootsLabel = 'r₁ = 2, r₂ = 3 (单根)';
+            k = (lambdaVal === 2) ? 1 : 0;
+          } else {
+            rootsLabel = '无实根 (如 r = ±i)';
+            k = 0;
+          }
+
+          const shieldHTML = k === 0
+            ? `<span class="text-[#059669] font-extrabold">无护盾 (k=0)</span>`
+            : `<span class="bg-rose-100 text-[#E11D48] px-2 py-0.5 rounded-lg border border-rose-300 font-black math-font">x<sup>${k}</sup></span>`;
+
+          const yStarHTML = k === 0
+            ? `A e<sup>${lambdaVal}x</sup>`
+            : `A <span class="bg-rose-100 text-[#E11D48] px-1.5 py-0.5 rounded-md border border-rose-300 font-black">x<sup>${k === 1 ? '' : k}</sup></span> e<sup>${lambdaVal}x</sup>`;
+
+          return `
+            <div class="fade-slide bg-white border border-slate-100 rounded-3xl p-5 card-shadow">
+              <div class="flex items-center justify-between mb-1">
+                <h2 class="text-xl font-black text-slate-900">特解 y*：防撞车模拟器</h2>
+                <span class="text-xs font-extrabold text-[#E11D48] bg-rose-50 px-2 py-0.5 rounded-md">核心痛点</span>
+              </div>
+              <p class="text-xs text-slate-500 mb-3">右边指数跟左边特征根重合几次，就乘几个 x 错开！</p>
+
+              <!-- 控制区：选特征根 + 选右端 lambda -->
+              <div class="space-y-2.5 mb-3.5">
+                <div>
+                  <div class="text-[11px] font-bold text-slate-400 mb-1">1. 选左边特征根：</div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button onclick="setRootPreset('double2')"
+                      class="py-1.5 px-1 rounded-xl text-xs font-bold border ${rootPreset === 'double2' ? 'border-[#1E40AF] bg-blue-50 text-[#1E40AF]' : 'border-slate-200 text-slate-600'}">
+                      r₁=2, r₂=2
+                    </button>
+                    <button onclick="setRootPreset('single23')"
+                      class="py-1.5 px-1 rounded-xl text-xs font-bold border ${rootPreset === 'single23' ? 'border-[#1E40AF] bg-blue-50 text-[#1E40AF]' : 'border-slate-200 text-slate-600'}">
+                      r₁=2, r₂=3
+                    </button>
+                    <button onclick="setRootPreset('none')"
+                      class="py-1.5 px-1 rounded-xl text-xs font-bold border ${rootPreset === 'none' ? 'border-[#1E40AF] bg-blue-50 text-[#1E40AF]' : 'border-slate-200 text-slate-600'}">
+                      无实根
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="text-[11px] font-bold text-slate-400 mb-1">2. 选右边 f(x) = 3e<sup>λx</sup> 的 λ 值：</div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="setLambda(1)"
+                      class="py-1.5 rounded-xl text-xs font-extrabold border ${lambdaVal === 1 ? 'border-[#059669] bg-emerald-50 text-[#059669]' : 'border-slate-200 text-slate-600'}">
+                      λ = 1 (f = 3e<sup>x</sup>)
+                    </button>
+                    <button onclick="setLambda(2)"
+                      class="py-1.5 rounded-xl text-xs font-extrabold border ${lambdaVal === 2 ? 'border-[#E11D48] bg-rose-50 text-[#E11D48]' : 'border-slate-200 text-slate-600'}">
+                      λ = 2 (f = 3e<sup>2x</sup>)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 撞车检测可视化面板 -->
+              <div class="crash-anim rounded-2xl p-3.5 border-2 ${k > 0 ? 'bg-rose-50/60 border-rose-200' : 'bg-emerald-50/60 border-emerald-200'}">
+                <div class="flex items-center justify-between text-xs font-extrabold mb-2">
+                  <span class="${k > 0 ? 'text-[#E11D48]' : 'text-[#059669]'}">
+                    ${k === 0 ? '✅ 安全通行：未撞车 (0次重合)' : `💥 警告：撞车 ${k} 次！黑洞会吞掉 e<sup>2x</sup>`}
+                  </span>
+                  <span>护盾：${shieldHTML}</span>
+                </div>
+
+                <div class="bg-white rounded-xl py-2.5 px-3 border border-slate-200/80 flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-500">特解必须设为：</span>
+                  <span class="math-font text-lg font-bold text-slate-900">y* = ${yStarHTML}</span>
+                </div>
+              </div>
+
+              <!-- 三角函数极简补充 -->
+              <div class="mt-3 bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 text-[11px] text-slate-600 flex items-center gap-2">
+                <span class="font-black text-[#1E40AF] shrink-0">三角提示：</span>
+                <span><span class="math-font font-bold">cos/sin</span> 必须成对设；若 <span class="math-font font-bold">α±βi</span> 撞根则乘 <span class="text-[#E11D48] font-black math-font">x</span>。</span>
+              </div>
+            </div>
+          `;
+
+        // 第5步：欧拉方程 & 极简速查表
+        case 5:
+          return `
+            <div class="fade-slide bg-white border border-slate-100 rounded-3xl p-5 card-shadow">
+              <div class="flex items-center justify-between mb-1">
+                <h2 class="text-xl font-black text-slate-900">欧拉方程 & 终极口诀表</h2>
+                <span class="text-xs font-bold text-[#1E40AF] bg-blue-50 px-2 py-0.5 rounded-md">数一专属</span>
+              </div>
+              <p class="text-xs text-slate-500 mb-3">x 次数严格对齐导数阶数 → 令 x = e<sup>t</sup> 变常系数：</p>
+
+              <!-- 欧拉替换 -->
+              <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/80 mb-3.5 text-center">
+                <div class="math-font text-sm font-bold text-slate-700 mb-2">
+                  x<sup>2</sup>y'' + pxy' + qy = f(x)
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs font-extrabold">
+                  <div class="bg-white py-2 px-2 rounded-xl border border-slate-200">
+                    <span class="math-font text-slate-600">xy'</span> <span class="text-[#1E40AF]">→</span> <span class="math-font text-[#E11D48]">Dy</span>
+                  </div>
+                  <div class="bg-white py-2 px-2 rounded-xl border border-slate-200">
+                    <span class="math-font text-slate-600">x<sup>2</sup>y''</span> <span class="text-[#1E40AF]">→</span> <span class="math-font text-[#E11D48]">D(D-1)y</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 极简4行速查表（适合截图保存） -->
+              <div class="border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="bg-slate-900 text-white text-xs font-extrabold px-3.5 py-2 flex justify-between items-center">
+                  <span>📌 极简 4 行速查表</span>
+                  <span class="text-[10px] text-slate-300 font-normal">可截图保存复习</span>
+                </div>
+                <div class="divide-y divide-slate-100 text-xs">
+                  <div class="px-3.5 py-2.5 flex justify-between items-center bg-white">
+                    <span class="font-extrabold text-slate-800">1. 伯努利方程</span>
+                    <span class="text-slate-600 font-medium">同除 y<sup>n</sup>，打包 <span class="text-[#1E40AF] font-bold">z = y<sup>1-n</sup></span></span>
+                  </div>
+                  <div class="px-3.5 py-2.5 flex justify-between items-center bg-slate-50/50">
+                    <span class="font-extrabold text-slate-800">2. 可降阶方程</span>
+                    <span class="text-slate-600 font-medium">缺 y 用 p'；缺 x 用 <span class="text-[#E11D48] font-bold">p·dp/dy</span></span>
+                  </div>
+                  <div class="px-3.5 py-2.5 flex justify-between items-center bg-white">
+                    <span class="font-extrabold text-slate-800">3. 齐次看特征根</span>
+                    <span class="text-slate-600 font-medium">重根乘 <span class="text-[#E11D48] font-bold">x</span>；复根实指数虚三角</span>
+                  </div>
+                  <div class="px-3.5 py-2.5 flex justify-between items-center bg-slate-50/50">
+                    <span class="font-extrabold text-slate-800">4. 非齐次设特解</span>
+                    <span class="text-slate-600 font-medium">右端撞根几次，前面乘 <span class="text-[#E11D48] font-bold">x<sup>k</sup></span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+      }
+    }
+
+    // ==================== 整体页面更新 ====================
+    function renderApp() {
+      // 更新卡片内容
+      document.getElementById('card-container').innerHTML = getStepHTML(currentStep);
+
+      // 更新顶部计数器
+      document.getElementById('step-counter').textContent = `${currentStep} / ${totalSteps}`;
+
+      // 更新底部进度点
+      const dotsContainer = document.getElementById('progress-dots');
+      let dotsHTML = '';
+      for (let i = 1; i <= totalSteps; i++) {
+        const active = i === currentStep;
+        dotsHTML += `
+          <button onclick="goToStep(${i})" aria-label="第${i}步"
+            class="h-2.5 rounded-full transition-all ${active ? 'w-7 bg-[#1E40AF]' : 'w-2.5 bg-slate-200 hover:bg-slate-300'}">
+          </button>
+        `;
+      }
+      dotsContainer.innerHTML = dotsHTML;
+
+      // 更新上一步/下一步按钮状态
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      btnPrev.disabled = currentStep === 1;
+
+      if (currentStep === totalSteps) {
+        btnNext.textContent = '↺ 重新看一遍';
+        btnNext.onclick = () => goToStep(1);
+        btnNext.className = 'py-3.5 px-4 rounded-2xl font-bold text-base bg-[#059669] text-white shadow-md shadow-emerald-900/15 active:scale-95 transition-all';
+      } else {
+        btnNext.textContent = '下一步 →';
+        btnNext.onclick = () => changeStep(1);
+        btnNext.className = 'py-3.5 px-4 rounded-2xl font-bold text-base bg-[#1E40AF] text-white shadow-md shadow-blue-900/15 active:scale-95 transition-all';
+      }
+    }
+
+    // 初始化渲染
+    renderApp();
+  </script>
+</body>
+</html>

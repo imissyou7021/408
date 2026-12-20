@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>动态分区的建立时机与生命周期 - 交互演示</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* SVG 动态虚线流动动画 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.7s linear infinite;
+        }
+        /* 内部碎片斜线纹理 */
+        .internal-frag-pattern {
+            background-image: repeating-linear-gradient(
+                -45deg,
+                #FEF3C7,
+                #FEF3C7 5px,
+                #FDE68A 5px,
+                #FDE68A 10px
+            );
+        }
+        /* 高亮呼吸灯效 */
+        @keyframes pulseBlue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0); }
+        }
+        @keyframes pulsePurple {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(124, 58, 237, 0); }
+        }
+        @keyframes pulseGreen {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(22, 163, 74, 0); }
+        }
+        @keyframes pulseAmber {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0); }
+        }
+        .hl-blue {
+            border-color: #2563EB !important;
+            background-color: #EFF6FF !important;
+            animation: pulseBlue 1.8s infinite;
+        }
+        .hl-purple {
+            border-color: #7C3AED !important;
+            background-color: #F5F3FF !important;
+            animation: pulsePurple 1.8s infinite;
+        }
+        .hl-green {
+            border-color: #16A34A !important;
+            background-color: #F0FDF4 !important;
+            animation: pulseGreen 1.8s infinite;
+        }
+        .hl-amber {
+            border-color: #D97706 !important;
+            background-color: #FFFBEB !important;
+            animation: pulseAmber 1.8s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 12px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部导航栏与双模式切换 -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">动态分区建立时机</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="phase-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">
+                        初始化阶段
+                    </span>
+                    <span id="step-indicator" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
+                        0 / 3
+                    </span>
+                </div>
+            </div>
+
+            <!-- 胶囊 Tab 切换 -->
+            <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-lifecycle" onclick="switchMode('lifecycle')" class="py-1.5 text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm">
+                    1. 建立全过程
+                </button>
+                <button id="tab-compare" onclick="switchMode('compare')" class="py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800">
+                    2. 建立时机对比
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main id="canvas-container" class="relative max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col justify-center">
+        
+        <!-- SVG 动态连线层 -->
+        <svg id="connector-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                </marker>
+                <marker id="arrow-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                </marker>
+                <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                </marker>
+                <marker id="arrow-green" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A" />
+                </marker>
+            </defs>
+            <g id="svg-paths-layer"></g>
+        </svg>
+
+        <!-- ==================== 标签 1：建立全过程 ==================== -->
+        <div id="view-lifecycle" class="flex flex-col gap-2.5">
+            <!-- 顶部系统运行时间轴 -->
+            <section class="card-base p-2">
+                <div class="grid grid-cols-4 gap-1 text-center text-[10px] font-bold">
+                    <div id="tl-0" class="py-1.5 px-1 rounded-lg border border-transparent transition-all">
+                        <div class="text-[9px] opacity-70">阶段 0</div>
+                        <div>系统初始化</div>
+                    </div>
+                    <div id="tl-1" class="py-1.5 px-1 rounded-lg border border-transparent transition-all">
+                        <div class="text-[9px] opacity-70">阶段 1</div>
+                        <div>P1 装入</div>
+                    </div>
+                    <div id="tl-2" class="py-1.5 px-1 rounded-lg border border-transparent transition-all">
+                        <div class="text-[9px] opacity-70">阶段 2</div>
+                        <div>P2 装入</div>
+                    </div>
+                    <div id="tl-3" class="py-1.5 px-1 rounded-lg border border-transparent transition-all">
+                        <div class="text-[9px] opacity-70">阶段 3</div>
+                        <div>P1 退出</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 主体双列：左侧垂直物理内存条 + 右侧双表联动 -->
+            <div class="grid grid-cols-12 gap-2.5 items-stretch">
+                <!-- 左侧：物理内存条 (0K~256K) -->
+                <div class="col-span-5 card-base p-2 flex flex-col">
+                    <div class="flex justify-between items-center text-[10px] font-bold text-slate-400 mb-1">
+                        <span>物理内存</span>
+                        <span class="mono">0~256K</span>
+                    </div>
+                    <div class="relative flex-1 flex">
+                        <div class="w-7 flex flex-col justify-between text-[9px] mono text-slate-400 pr-1 text-right py-0.5">
+                            <span>0K</span>
+                            <span>32K</span>
+                            <span>92K</span>
+                            <span>182K</span>
+                            <span>256K</span>
+                        </div>
+                        <div id="lc-mem-bar" class="flex-1 h-[270px] border border-slate-300 rounded-lg overflow-hidden flex flex-col bg-slate-50">
+                            <!-- JS 动态填充内存块 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：当前动作 + 已分配分区表 + 空闲分区表 -->
+                <div class="col-span-7 flex flex-col gap-2 justify-between">
+                    <!-- 触发事件卡 -->
+                    <div id="lc-event-card" class="card-base p-2 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-600">运行事件</span>
+                        <span id="lc-event-tag" class="mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                            内核初始化
+                        </span>
+                    </div>
+
+                    <!-- 已分配分区表 -->
+                    <div id="lc-alloc-card" class="card-base p-2">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-bold text-slate-800">已分配分区表</span>
+                            <span id="lc-alloc-count" class="text-[10px] mono font-bold text-blue-600">0 个分区</span>
+                        </div>
+                        <div class="grid grid-cols-3 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                            <span>进程</span><span>起址</span><span>大小</span>
+                        </div>
+                        <div id="lc-alloc-list" class="divide-y divide-slate-100 text-[11px] mono text-center min-h-[58px] flex flex-col justify-center">
+                            <div class="text-slate-400 text-[11px] py-2">尚未建立分区</div>
+                        </div>
+                    </div>
+
+                    <!-- 空闲分区表 -->
+                    <div id="lc-free-card" class="card-base p-2">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-bold text-slate-800">空闲分区表</span>
+                            <span id="lc-free-total" class="text-[10px] mono font-bold text-emerald-600">余 224K</span>
+                        </div>
+                        <div class="grid grid-cols-3 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                            <span>序号</span><span>起址</span><span>大小</span>
+                        </div>
+                        <div id="lc-free-list" class="divide-y divide-slate-100 text-[11px] mono text-center min-h-[58px] flex flex-col justify-center">
+                            <!-- JS 渲染空闲表 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 标签 2：建立时机对比 ==================== -->
+        <div id="view-compare" class="hidden flex-col gap-2.5">
+            <!-- 阶段指示条 -->
+            <div class="card-base p-2 flex items-center justify-between bg-slate-50/70">
+                <span class="text-xs font-bold text-slate-700">当前阶段</span>
+                <span id="cp-stage-label" class="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-blue-100 text-blue-700">
+                    阶段一：系统初始化
+                </span>
+            </div>
+
+            <!-- 左右双栏对比 -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <!-- 左栏：固定分区（装入前划分） -->
+                <div id="cp-left-card" class="card-base p-2 flex flex-col gap-1.5">
+                    <div class="text-center border-b border-slate-100 pb-1">
+                        <div class="text-xs font-bold text-amber-600">固定分区</div>
+                        <div class="text-[10px] font-semibold text-slate-400">装入前预先划死</div>
+                    </div>
+                    <div id="cp-fixed-bar" class="h-[225px] border border-slate-300 rounded-lg overflow-hidden flex flex-col bg-slate-50">
+                        <!-- JS 渲染固定分区对比条 -->
+                    </div>
+                    <div id="cp-fixed-note" class="text-[10px] font-bold text-center py-1 px-1.5 rounded bg-amber-50 text-amber-700">
+                        已划好3个固定格子
+                    </div>
+                </div>
+
+                <!-- 右栏：动态分区（装入时建立） -->
+                <div id="cp-right-card" class="card-base p-2 flex flex-col gap-1.5">
+                    <div class="text-center border-b border-slate-100 pb-1">
+                        <div class="text-xs font-bold text-blue-600">动态分区</div>
+                        <div class="text-[10px] font-semibold text-slate-400">装入时现场切割</div>
+                    </div>
+                    <div id="cp-dynamic-bar" class="h-[225px] border border-slate-300 rounded-lg overflow-hidden flex flex-col bg-slate-50">
+                        <!-- JS 渲染动态分区对比条 -->
+                    </div>
+                    <div id="cp-dynamic-note" class="text-[10px] font-bold text-center py-1 px-1.5 rounded bg-blue-50 text-blue-700">
+                        整块未切分空闲区
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 底部固定控制栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3.5 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简提示语（严格 <= 20字） -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    系统初始化：仅存在整块224K空闲区
+                </p>
+            </div>
+
+            <!-- 控制按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button id="btn-reset" onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm shadow-blue-200 active:scale-95 transition">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 步骤配置（每句提示语严格 <= 20字）
+        const MODES = {
+            lifecycle: {
+                steps: [
+                    { caption: "系统初始化：仅存在整块224K空闲区", badge: "初始化阶段", dot: "bg-slate-400", btn: "bg-blue-600" },
+                    { caption: "P1装入内存：现场切割建立60K分区！", badge: "装入建分区", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "P2装入内存：再次切割建立90K分区！", badge: "装入建分区", dot: "bg-purple-600", btn: "bg-purple-600" },
+                    { caption: "P1运行结束：释放分区并转为空闲区", badge: "退出收分区", dot: "bg-amber-600", btn: "bg-amber-600" }
+                ]
+            },
+            compare: {
+                steps: [
+                    { caption: "初始化：固定已划格子，动态整块空白", badge: "阶段一", dot: "bg-slate-400", btn: "bg-blue-600" },
+                    { caption: "装入50K：固定塞格子，动态现场切50K", badge: "阶段二", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "退出回收：固定留格子，动态合并回整块", badge: "阶段三", dot: "bg-green-600", btn: "bg-green-600" }
+                ]
+            }
+        };
+
+        let currentMode = 'lifecycle';
+        let currentStep = 0;
+
+        // 获取锚点相对主容器坐标
+        function getAnchor(elId, anchor = 'center') {
+            const container = document.getElementById('canvas-container').getBoundingClientRect();
+            const el = document.getElementById(elId);
+            if (!el) return { x: 0, y: 0 };
+            const rect = el.getBoundingClientRect();
+            const x = rect.left - container.left;
+            const y = rect.top - container.top;
+            const w = rect.width;
+            const h = rect.height;
+
+            if (anchor === 'left') return { x: x, y: y + h / 2 };
+            if (anchor === 'right') return { x: x + w, y: y + h / 2 };
+            if (anchor === 'top') return { x: x + w / 2, y: y };
+            if (anchor === 'bottom') return { x: x + w / 2, y: y + h };
+            return { x: x + w / 2, y: y + h / 2 };
+        }
+
+        // 绘制 SVG 动态流动虚线箭头
+        function addSvgPath(d, color) {
+            const layer = document.getElementById('svg-paths-layer');
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const colorMap = {
+                blue: '#2563EB',
+                purple: '#7C3AED',
+                amber: '#D97706',
+                green: '#16A34A'
+            };
+            path.setAttribute('d', d);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', colorMap[color] || '#2563EB');
+            path.setAttribute('stroke-width', '2.5');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('marker-end', `url(#arrow-${color})`);
+            path.classList.add('animate-flow');
+            layer.appendChild(path);
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            currentStep = 0;
+
+            ['lifecycle', 'compare'].forEach(m => {
+                const btn = document.getElementById(`tab-${m}`);
+                const view = document.getElementById(`view-${m}`);
+                if (m === mode) {
+                    btn.className = 'py-1.5 text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            renderStep();
+        }
+
+        function renderStep() {
+            document.getElementById('svg-paths-layer').innerHTML = '';
+            document.querySelectorAll('.hl-blue, .hl-purple, .hl-green, .hl-amber').forEach(el => {
+                el.classList.remove('hl-blue', 'hl-purple', 'hl-green', 'hl-amber');
+            });
+
+            const cfg = MODES[currentMode];
+            const maxStep = cfg.steps.length - 1;
+            const sData = cfg.steps[currentStep];
+
+            document.getElementById('phase-badge').textContent = sData.badge;
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = sData.caption;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${sData.dot}`;
+            document.getElementById('progress-bar').style.width = `${(currentStep / maxStep) * 100}%`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${sData.btn}`;
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            if (currentMode === 'lifecycle') renderLifecycle();
+            else renderCompare();
+        }
+
+        // ==================== 模式 1：建立全过程 ====================
+        function renderLifecycle() {
+            // 高亮时间轴节点
+            for (let i = 0; i <= 3; i++) {
+                const tl = document.getElementById(`tl-${i}`);
+                if (i === currentStep) {
+                    const colors = [
+                        'bg-slate-100 text-slate-900 border-slate-300',
+                        'bg-blue-50 text-blue-700 border-blue-500',
+                        'bg-purple-50 text-purple-700 border-purple-500',
+                        'bg-amber-50 text-amber-700 border-amber-500'
+                    ];
+                    tl.className = `py-1.5 px-1 rounded-lg border font-bold transition-all ${colors[i]}`;
+                } else if (i < currentStep) {
+                    tl.className = 'py-1.5 px-1 rounded-lg border border-transparent text-slate-600 bg-slate-50/70 transition-all';
+                } else {
+                    tl.className = 'py-1.5 px-1 rounded-lg border border-transparent text-slate-400 transition-all';
+                }
+            }
+
+            const bar = document.getElementById('lc-mem-bar');
+            const eventCard = document.getElementById('lc-event-card');
+            const eventTag = document.getElementById('lc-event-tag');
+            const allocCard = document.getElementById('lc-alloc-card');
+            const allocCount = document.getElementById('lc-alloc-count');
+            const allocList = document.getElementById('lc-alloc-list');
+            const freeCard = document.getElementById('lc-free-card');
+            const freeTotal = document.getElementById('lc-free-total');
+            const freeList = document.getElementById('lc-free-list');
+
+            const pct = (k) => `${(k / 256) * 100}%`;
+
+            if (currentStep === 0) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(224)}" class="flex flex-col items-center justify-center text-xs font-semibold text-slate-400">
+                        <span>未分割空闲区</span>
+                        <span class="mono text-[11px] mt-0.5">(224K)</span>
+                    </div>
+                `;
+                eventTag.textContent = "系统启动完毕";
+                eventTag.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600";
+                allocCount.textContent = "0 个分区";
+                allocList.innerHTML = `<div class="text-slate-400 text-[11px] py-2">尚未建立分区</div>`;
+                freeTotal.textContent = "余 224K";
+                freeList.innerHTML = `<div class="grid grid-cols-3 py-1.5 text-slate-700 font-bold"><span>1</span><span>32K</span><span>224K</span></div>`;
+            } else if (currentStep === 1) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div id="lc-blk-p1" style="height:${pct(60)}" class="bg-blue-600 text-white border-b-2 border-dashed border-amber-300 flex flex-col items-center justify-center">
+                        <span class="text-[11px] font-bold">分区1: P1 (60K)</span>
+                        <span class="text-[9px] text-blue-100">装入时现场切割</span>
+                    </div>
+                    <div style="height:${pct(164)}" class="flex items-center justify-center text-[11px] font-semibold text-slate-400">空闲区 (164K)</div>
+                `;
+                eventTag.textContent = "P1(60K) 装入切割";
+                eventTag.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700";
+                eventCard.classList.add('hl-blue');
+                allocCard.classList.add('hl-blue');
+                allocCount.textContent = "1 个分区";
+                allocList.innerHTML = `<div id="lc-row-p1" class="grid grid-cols-3 py-1.5 text-blue-600 font-bold bg-blue-50/70 rounded"><span>P1</span><span>32K</span><span>60K</span></div>`;
+                freeTotal.textContent = "余 164K";
+                freeList.innerHTML = `<div class="grid grid-cols-3 py-1.5 text-slate-700 font-semibold"><span>1</span><span>92K</span><span>164K</span></div>`;
+
+                const p1 = getAnchor('lc-row-p1', 'left');
+                const p2 = getAnchor('lc-blk-p1', 'right');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x - 18} ${p1.y}, ${p2.x + 18} ${p2.y}, ${p2.x} ${p2.y}`, 'blue');
+            } else if (currentStep === 2) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(60)}" class="bg-blue-600 text-white border-b border-blue-700 flex items-center justify-center text-[11px] font-bold">分区1: P1 (60K)</div>
+                    <div id="lc-blk-p2" style="height:${pct(90)}" class="bg-purple-600 text-white border-b-2 border-dashed border-amber-300 flex flex-col items-center justify-center">
+                        <span class="text-[11px] font-bold">分区2: P2 (90K)</span>
+                        <span class="text-[9px] text-purple-100">装入时现场切割</span>
+                    </div>
+                    <div style="height:${pct(74)}" class="flex items-center justify-center text-[11px] font-semibold text-slate-400">空闲区 (74K)</div>
+                `;
+                eventTag.textContent = "P2(90K) 装入切割";
+                eventTag.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-700";
+                eventCard.classList.add('hl-purple');
+                allocCard.classList.add('hl-purple');
+                allocCount.textContent = "2 个分区";
+                allocList.innerHTML = `
+                    <div class="grid grid-cols-3 py-1 text-slate-600"><span>P1</span><span>32K</span><span>60K</span></div>
+                    <div id="lc-row-p2" class="grid grid-cols-3 py-1.5 text-purple-600 font-bold bg-purple-50/70 rounded"><span>P2</span><span>92K</span><span>90K</span></div>
+                `;
+                freeTotal.textContent = "余 74K";
+                freeList.innerHTML = `<div class="grid grid-cols-3 py-1.5 text-slate-700 font-semibold"><span>1</span><span>182K</span><span>74K</span></div>`;
+
+                const p1 = getAnchor('lc-row-p2', 'left');
+                const p2 = getAnchor('lc-blk-p2', 'right');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x - 18} ${p1.y}, ${p2.x + 18} ${p2.y}, ${p2.x} ${p2.y}`, 'purple');
+            } else if (currentStep === 3) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div id="lc-blk-free1" style="height:${pct(60)}" class="bg-amber-50 border-b border-amber-300 text-amber-700 flex flex-col items-center justify-center">
+                        <span class="text-[11px] font-bold">回收空闲 (60K)</span>
+                        <span class="text-[9px]">原 P1 分区已撤销</span>
+                    </div>
+                    <div style="height:${pct(90)}" class="bg-purple-600 text-white border-b border-purple-700 flex items-center justify-center text-[11px] font-bold">分区2: P2 (90K)</div>
+                    <div style="height:${pct(74)}" class="flex items-center justify-center text-[11px] font-semibold text-slate-400">空闲区 (74K)</div>
+                `;
+                eventTag.textContent = "P1 退出并回收";
+                eventTag.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800";
+                eventCard.classList.add('hl-amber');
+                freeCard.classList.add('hl-amber');
+                allocCount.textContent = "1 个分区";
+                allocList.innerHTML = `<div class="grid grid-cols-3 py-1.5 text-purple-600 font-bold"><span>P2</span><span>92K</span><span>90K</span></div>`;
+                freeTotal.textContent = "余 134K";
+                freeList.innerHTML = `
+                    <div id="lc-frow-1" class="grid grid-cols-3 py-1 text-amber-700 font-bold bg-amber-50 rounded"><span>1</span><span>32K</span><span>60K</span></div>
+                    <div class="grid grid-cols-3 py-1 text-slate-600"><span>2</span><span>182K</span><span>74K</span></div>
+                `;
+
+                const p1 = getAnchor('lc-blk-free1', 'right');
+                const p2 = getAnchor('lc-frow-1', 'left');
+                addSvgPath(`M ${p1.x} ${p1.y} C ${p1.x + 18} ${p1.y}, ${p2.x - 18} ${p2.y}, ${p2.x} ${p2.y}`, 'amber');
+            }
+        }
+
+        // ==================== 模式 2：建立时机对比 ====================
+        function renderCompare() {
+            const stageLabel = document.getElementById('cp-stage-label');
+            const fixedBar = document.getElementById('cp-fixed-bar');
+            const dynamicBar = document.getElementById('cp-dynamic-bar');
+            const fixedNote = document.getElementById('cp-fixed-note');
+            const dynamicNote = document.getElementById('cp-dynamic-note');
+            const leftCard = document.getElementById('cp-left-card');
+            const rightCard = document.getElementById('cp-right-card');
+
+            const pct = (k) => `${(k / 256) * 100}%`;
+
+            if (currentStep === 0) {
+                stageLabel.textContent = "阶段一：系统初始化";
+                stageLabel.className = "text-xs font-bold px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700";
+
+                fixedBar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[9px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(32)}" class="border-b border-dashed border-amber-400 flex items-center justify-center text-[10px] font-semibold text-amber-700 bg-amber-50/40">固定区1 (32K)</div>
+                    <div style="height:${pct(64)}" class="border-b border-dashed border-amber-400 flex items-center justify-center text-[10px] font-semibold text-amber-700 bg-amber-50/40">固定区2 (64K)</div>
+                    <div style="height:${pct(128)}" class="flex items-center justify-center text-[10px] font-semibold text-amber-700 bg-amber-50/40">固定区3 (128K)</div>
+                `;
+                dynamicBar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[9px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(224)}" class="flex flex-col items-center justify-center text-[11px] font-semibold text-slate-400">
+                        <span>整块空白 (224K)</span>
+                        <span class="text-[9px] mt-0.5">尚未建立任何分区</span>
+                    </div>
+                `;
+                fixedNote.textContent = "已提前划死 3 个格子";
+                dynamicNote.textContent = "无分区，整块大空闲";
+            } else if (currentStep === 1) {
+                stageLabel.textContent = "阶段二：作业(50K)装入内存";
+                stageLabel.className = "text-xs font-bold px-2.5 py-0.5 rounded-lg bg-blue-100 text-blue-700";
+                leftCard.classList.add('hl-amber');
+                rightCard.classList.add('hl-blue');
+
+                fixedBar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[9px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(32)}" class="border-b border-slate-300 flex items-center justify-center text-[9px] text-slate-400">区1 (32K不够)</div>
+                    <div style="height:${pct(64)}" class="border-b border-slate-300 flex flex-col">
+                        <div class="h-[78%] bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">作业 (50K)</div>
+                        <div class="h-[22%] internal-frag-pattern text-[9px] font-bold text-amber-900 flex items-center justify-center">内碎片 14K</div>
+                    </div>
+                    <div style="height:${pct(128)}" class="flex items-center justify-center text-[10px] text-slate-400">固定区3 (128K)</div>
+                `;
+                dynamicBar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[9px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(50)}" class="bg-blue-600 text-white border-b-2 border-dashed border-amber-300 flex items-center justify-center text-[10px] font-bold">新建分区 (50K)</div>
+                    <div style="height:${pct(174)}" class="flex items-center justify-center text-[10px] font-semibold text-slate-400">剩余空闲 (174K)</div>
+                `;
+                fixedNote.textContent = "塞入64K格，剩14K碎片";
+                dynamicNote.textContent = "现场切50K，零内碎片";
+            } else if (currentStep === 2) {
+                stageLabel.textContent = "阶段三：进程结束退出";
+                stageLabel.className = "text-xs font-bold px-2.5 py-0.5 rounded-lg bg-green-100 text-green-700";
+                rightCard.classList.add('hl-green');
+
+                fixedBar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[9px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(32)}" class="border-b border-dashed border-amber-400 flex items-center justify-center text-[10px] text-amber-700 bg-amber-50/40">固定区1 (32K)</div>
+                    <div style="height:${pct(64)}" class="border-b border-dashed border-amber-400 flex items-center justify-center text-[10px] font-bold text-amber-700 bg-amber-50/40">固定区2 (仍64K)</div>
+                    <div style="height:${pct(128)}" class="flex items-center justify-center text-[10px] text-amber-700 bg-amber-50/40">固定区3 (128K)</div>
+                `;
+                dynamicBar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[9px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(224)}" class="bg-emerald-50/70 flex flex-col items-center justify-center text-[11px] font-bold text-emerald-700">
+                        <span>释放并合并 (224K)</span>
+                        <span class="text-[9px] font-normal mt-0.5">恢复整块未分割状态</span>
+                    </div>
+                `;
+                fixedNote.textContent = "格子保留，状态改空闲";
+                dynamicNote.textContent = "分区撤销，合并回224K";
+            }
+        }
+
+        function nextStep() {
+            const maxStep = MODES[currentMode].steps.length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                renderStep();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+            }
+        }
+
+        function resetDemo() {
+            currentStep = 0;
+            renderStep();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => renderStep());
+        window.addEventListener('resize', () => renderStep());
+    </script>
+</body>
+</html>

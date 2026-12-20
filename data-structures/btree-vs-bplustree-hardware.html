@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研408数据结构：B树 vs B+树同屏对比与底层硬件规律图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比极简卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 虚线流动动画 */
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -20;
+            }
+        }
+        .flow-line {
+            stroke-dasharray: 5 5;
+            animation: dash-flow 0.8s linear infinite;
+        }
+
+        /* 元素弹入微动效 */
+        @keyframes pop-in {
+            0% { transform: scale(0.92); opacity: 0.35; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-node {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部标题栏 + 步骤状态胶囊 + 3 个主胶囊 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block shrink-0"></span>
+                    <h1 class="text-[13.5px] font-black text-slate-900 tracking-tight truncate">B树 vs B+树同屏对比与底层硬件规律</h1>
+                </div>
+                <span id="header-badge" class="font-mono-code text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shrink-0 ml-1">
+                    规律 1/4
+                </span>
+            </div>
+
+            <!-- 3 个主胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    1. 怪规律从哪来(硬件)
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. B树 vs B+树同屏对比
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. 速查表与防坑自测
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 怪规律从哪来(硬件底层第一性原理) ==================== -->
+        <section id="view-tab-1" class="my-auto py-1 flex-1 flex flex-col justify-between gap-1.5">
+
+            <!-- 4 条硬件规律快捷切换胶囊 -->
+            <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[9.5px] font-bold">
+                <button id="t1-sub-0" onclick="setSub1(0)" class="py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all leading-tight">
+                    <div>① 为何多叉</div>
+                    <div class="text-[8.5px] opacity-80">4KB盘块对齐</div>
+                </button>
+                <button id="t1-sub-1" onclick="setSub1(1)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>② 为何半满</div>
+                    <div class="text-[8.5px] opacity-80">⌈m/2⌉-1底线</div>
+                </button>
+                <button id="t1-sub-2" onclick="setSub1(2)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>③ 满m分裂</div>
+                    <div class="text-[8.5px] opacity-80">提拔中间数</div>
+                </button>
+                <button id="t1-sub-3" onclick="setSub1(3)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>④ 删少借并</div>
+                    <div class="text-[8.5px] opacity-80">保住半满线</div>
+                </button>
+            </div>
+
+            <!-- 互动演练操作条（随步骤动态变化） -->
+            <div id="t1-ctrl-card" class="card-pure rounded-2xl px-2.5 py-1.5 bg-slate-50/80 text-[10.5px]">
+                <!-- 由 JS 动态渲染 -->
+            </div>
+
+            <!-- 硬件原理可视化 SVG 舞台 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between relative min-h-[218px]">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span id="t1-stage-title" class="text-slate-900">硬盘 I/O 次数对比（100 万条数据）</span>
+                    <span id="t1-stage-pill" class="font-mono-code px-2 py-0.2 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                        读盘次数 = 树高
+                    </span>
+                </div>
+
+                <div class="w-full h-[182px] my-auto select-none">
+                    <svg id="t1-svg" viewBox="0 0 360 182" class="w-full h-full overflow-visible">
+                        <defs>
+                            <marker id="t1-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706" />
+                            </marker>
+                            <marker id="t1-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+                            </marker>
+                        </defs>
+                        <g id="t1-svg-layer"></g>
+                    </svg>
+                </div>
+
+                <div id="t1-bottom-analogy" class="bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1 text-[10px] text-amber-950 font-bold leading-snug">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: B树 vs B+树同屏上下对比 ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 4 组同屏对比模式胶囊 -->
+            <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 text-[9.5px] font-bold">
+                <button id="t2-sub-0" onclick="setSub2(0)" class="py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all leading-tight">
+                    <div>① 结构长相</div>
+                    <div class="text-[8.5px] opacity-80">带货vs纯路标</div>
+                </button>
+                <button id="t2-sub-1" onclick="setSub2(1)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>② 单点查找</div>
+                    <div class="text-[8.5px] opacity-80">稳定vs早停</div>
+                </button>
+                <button id="t2-sub-2" onclick="setSub2(2)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>③ 范围横扫</div>
+                    <div class="text-[8.5px] opacity-80">查[20~40]</div>
+                </button>
+                <button id="t2-sub-3" onclick="setSub2(3)" class="py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight">
+                    <div>④ 满3分裂</div>
+                    <div class="text-[8.5px] opacity-80">抽走vs留分身</div>
+                </button>
+            </div>
+
+            <!-- 同屏上下双画布对比舞台：上半区 B树，下半区 B+树 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between gap-1.5 min-h-[255px]">
+                <!-- 上半区：3阶 B 树 -->
+                <div class="bg-emerald-50/35 border border-emerald-200 rounded-xl p-1.5 flex-1 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-[9.5px] font-black px-0.5">
+                        <span class="text-emerald-800">🟢 B 树 (3阶)：每层既当路标又存真实数据 (k键 → k+1叉)</span>
+                        <span id="t2-btree-badge" class="font-mono-code px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">全员带货</span>
+                    </div>
+                    <div class="w-full h-[94px] select-none">
+                        <svg id="svg-btree" viewBox="0 0 350 94" class="w-full h-full overflow-visible">
+                            <defs>
+                                <marker id="arr-bt-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                                    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#e11d48" />
+                                </marker>
+                            </defs>
+                            <g id="layer-btree"></g>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- 下半区：3阶 B+ 树 -->
+                <div class="bg-blue-50/35 border border-blue-200 rounded-xl p-1.5 flex-1 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-[9.5px] font-black px-0.5">
+                        <span class="text-blue-800">🔵 B+ 树 (3阶)：楼上纯路标，一楼全存数据+链表 (k键 → k叉)</span>
+                        <span id="t2-bplus-badge" class="font-mono-code px-1.5 py-0.2 rounded bg-blue-100 text-blue-800">纯路标+链表</span>
+                    </div>
+                    <div class="w-full h-[104px] select-none">
+                        <svg id="svg-bplus" viewBox="0 0 350 104" class="w-full h-full overflow-visible">
+                            <defs>
+                                <marker id="arr-bp-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                                    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+                                </marker>
+                                <marker id="arr-bp-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                                    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669" />
+                                </marker>
+                            </defs>
+                            <g id="layer-bplus"></g>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 速查表与防坑自测 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 5 维度精炼对照表 -->
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="bg-slate-900 text-white px-2.5 py-1 text-[10px] font-black flex items-center justify-between">
+                    <span>📊 B 树 vs B+ 树终极对照（不用死背，看底层动机）</span>
+                    <span class="text-[9px] font-normal text-amber-300">408 高频</span>
+                </div>
+                <div class="grid grid-cols-12 bg-slate-100 px-2 py-1 text-[9.5px] font-black text-slate-600 border-b border-slate-200">
+                    <div class="col-span-3">对比点</div>
+                    <div class="col-span-4 text-emerald-700">B 树 (商场每层摆货)</div>
+                    <div class="col-span-5 text-blue-700">B+ 树 (楼上纯指示牌)</div>
+                </div>
+                <div class="divide-y divide-slate-100 text-[9.5px] leading-tight">
+                    <div class="grid grid-cols-12 px-2 py-1.5 items-center">
+                        <div class="col-span-3 font-black text-slate-800">键与叉数</div>
+                        <div class="col-span-4 font-mono-code font-bold text-emerald-800">k 个键 → k+1 叉</div>
+                        <div class="col-span-5 font-mono-code font-bold text-blue-800">k 个键 → k 叉(1对1)</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2 py-1.5 bg-slate-50/60 items-center">
+                        <div class="col-span-3 font-black text-slate-800">数据在哪</div>
+                        <div class="col-span-4 text-slate-700"><strong>每一层</strong>都存真实数据</div>
+                        <div class="col-span-5 text-slate-700"><strong>100% 在最底层叶子</strong></div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2 py-1.5 items-center">
+                        <div class="col-span-3 font-black text-slate-800">磁盘效率</div>
+                        <div class="col-span-4 text-slate-700">带数据占空间，路标较少</div>
+                        <div class="col-span-5 text-blue-800 font-bold">纯路标塞得多，树更矮！</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2 py-1.5 bg-slate-50/60 items-center">
+                        <div class="col-span-3 font-black text-slate-800">范围查询</div>
+                        <div class="col-span-4 text-rose-600">无链表，必须上下反复爬树</div>
+                        <div class="col-span-5 text-emerald-700 font-bold">顺着底部有序链表横扫</div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2 py-1.5 items-center">
+                        <div class="col-span-3 font-black text-slate-800">叶子分裂</div>
+                        <div class="col-span-4 text-slate-700">中间键直接<strong>抽走</strong>上提</div>
+                        <div class="col-span-5 text-amber-800 font-bold">中间键<strong>复制留影</strong>再上提</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部 4 道 408 真题防坑小测验 -->
+            <div class="card-pure rounded-2xl p-2 bg-amber-50/45 border-amber-200">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10.5px] font-black text-amber-900">⚡ 408 考场防坑自测 (<span id="q3-idx">1</span>/4)</span>
+                    <button onclick="nextQuiz()" class="font-mono-code text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white active:scale-95">
+                        下一题 ↻
+                    </button>
+                </div>
+                <div id="q3-question" class="text-[10.5px] font-black text-slate-900 mb-1.5 leading-snug">
+                    1. 为什么同等 4KB 磁盘块大小下，存储相同海量数据时 B+ 树通常比 B 树更矮、读盘次数更少？
+                </div>
+                <div id="q3-options" class="grid grid-cols-2 gap-1 text-[9.5px] font-bold">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态白话解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-blue-700">① 为什么非要 m 阶多叉？因为硬盘按 4KB 盘块整块搬砖！</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">规律 1/4</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    机械硬盘每次读写最小单位是 <strong>4KB 盘块</strong>，读 1 个数字和读 500 个数字花的时间几乎一样！干脆把 1 个树节点做成 4KB，塞满路标把树压成 <strong>3 层</strong>！
+                </p>
+            </div>
+
+            <!-- Tab 1 & Tab 2 步进按钮组 -->
+            <div id="step-controls" class="grid grid-cols-4 gap-2">
+                <button onclick="resetCurrent()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevAction()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextAction()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步：为何规定半满 →
+                </button>
+            </div>
+
+            <!-- Tab 3 快捷返回组 -->
+            <div id="tab3-controls" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 回看 4 条硬件规律
+                </button>
+                <button onclick="switchTab(2)" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    同屏对比 B树与B+树 →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 全局状态
+         */
+        const state = {
+            tab: 1,
+            // Tab 1: 4 条底层硬件规律
+            sub1: 0, // 0:为何多叉, 1:为何半满, 2:满m分裂, 3:删少借并
+            halfFullViolated: false, // Step 1 演示只放1键变瘦竹竿 vs 半满
+            splitTriggered: true,    // Step 2 演示插入30满3分裂
+            underflowMode: 'borrow', // Step 3: 'borrow'=向富裕兄弟借, 'merge'=兄弟也穷则合并
+
+            // Tab 2: 4 组同屏对比模式
+            sub2: 0, // 0:结构长相, 1:单点查找(查20 vs 查35), 2:范围横扫[20~40], 3:满3分裂[30,40,50]
+            pointTarget: 20, // Tab 2 模式1 可切换查找 20 或 35
+
+            // Tab 3: 自测题
+            quizIdx: 0,
+            quizPicked: -1
+        };
+
+        const QUIZ_BANK = [
+            {
+                q: '1. 为什么同等 4KB 磁盘块大小下，存储相同海量数据时 B+ 树通常比 B 树更矮、读盘次数更少？',
+                opts: ['A. B+树丢弃了一半数据', 'B. B+树非叶节点不存数据指针，同盘块能塞进更多路标(阶数m更大)', 'C. B+树每个节点只能放2个键', 'D. B+树没有根节点'],
+                ans: 1,
+                tip: '本质原因！B+ 树把真实数据指针全赶到底层叶子，上层节点变成轻装上阵的“纯路标”，同等 4KB 盘块能分出更多叉，树自然更矮！'
+            },
+            {
+                q: '2. 3 阶 B+ 树的叶子节点已有 [30, 40]，再插入 50 发生分裂时，中间关键字 40 如何处理？',
+                opts: ['A. 40 彻底抽走升入父节点，叶子只剩 [30] 和 [50]', 'B. 40 复制一份升入父节点当路标，本体仍留在右叶子 [40, 50]', 'C. 40 留在左叶子 [30, 40]', 'D. 直接丢弃 40'],
+                ans: 1,
+                tip: '记住“留影分身”！B+ 树所有真实数据都在最底层叶子链表中，如果把 40 抽走，底层就找不到 40 了，所以必须复制一份上提！'
+            },
+            {
+                q: '3. 在 m 阶 B+ 树中，若某个非叶子节点有 k 个关键字，则它有几棵子树？而 m 阶 B 树呢？',
+                opts: ['A. B+树 k 棵；B树 k+1 棵', 'B. B+树 k+1 棵；B树 k 棵', 'C. 两者都是 k+1 棵', 'D. 两者都是 k 棵'],
+                ans: 0,
+                tip: '408 必考对比！B 树是夹缝分叉（k 个键分出 k+1 叉）；B+ 树每个关键字刚好充当 1 棵子树的最值路标（k 个键对应 k 叉）！'
+            },
+            {
+                q: '4. 为什么 B 树和 B+ 树都硬性规定：除根节点外，每个节点至少要有 ⌈m/2⌉ - 1 个关键字（必须半满）？',
+                opts: ['A. 为了让代码更难写', 'B. 防止节点装太少退化成瘦高二叉树，保证磁盘空间利用率和树高够矮', 'C. 限制最多关键字数', 'D. 方便做中序遍历'],
+                ans: 1,
+                tip: '一切为了硬件！如果不规定“至少半满”，每个 4KB 盘块只放 1 个数字，树就会重新拉长成几十层的瘦竹竿，读盘次数暴增！'
+            }
+        ];
+
+        function switchTab(t) {
+            state.tab = t;
+            render();
+        }
+
+        function setSub1(idx) {
+            state.sub1 = idx;
+            render();
+        }
+
+        function setSub2(idx) {
+            state.sub2 = idx;
+            render();
+        }
+
+        function resetCurrent() {
+            if (state.tab === 1) {
+                state.sub1 = 0;
+                state.halfFullViolated = false;
+                state.splitTriggered = true;
+                state.underflowMode = 'borrow';
+            } else if (state.tab === 2) {
+                state.sub2 = 0;
+                state.pointTarget = 20;
+            }
+            render();
+        }
+
+        function prevAction() {
+            if (state.tab === 1 && state.sub1 > 0) {
+                state.sub1--;
+                render();
+            } else if (state.tab === 2 && state.sub2 > 0) {
+                state.sub2--;
+                render();
+            }
+        }
+
+        function nextAction() {
+            if (state.tab === 1 && state.sub1 < 3) {
+                state.sub1++;
+                render();
+            } else if (state.tab === 2 && state.sub2 < 3) {
+                state.sub2++;
+                render();
+            }
+        }
+
+        function pickQuiz(idx) {
+            state.quizPicked = idx;
+            renderTab3();
+        }
+
+        function nextQuiz() {
+            state.quizIdx = (state.quizIdx + 1) % QUIZ_BANK.length;
+            state.quizPicked = -1;
+            renderTab3();
+        }
+
+        function render() {
+            // 1. 顶部 3 个主胶囊 Tab 样式
+            [1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                const view = document.getElementById(`view-tab-${i}`);
+                if (state.tab === i) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            const badge = document.getElementById('header-badge');
+            const stepCtrl = document.getElementById('step-controls');
+            const tab3Ctrl = document.getElementById('tab3-controls');
+
+            if (state.tab === 1) {
+                stepCtrl.classList.remove('hidden');
+                stepCtrl.classList.add('grid');
+                tab3Ctrl.classList.add('hidden');
+                tab3Ctrl.classList.remove('grid');
+                badge.textContent = `规律 ${state.sub1 + 1}/4`;
+                renderTab1();
+            } else if (state.tab === 2) {
+                stepCtrl.classList.remove('hidden');
+                stepCtrl.classList.add('grid');
+                tab3Ctrl.classList.add('hidden');
+                tab3Ctrl.classList.remove('grid');
+                badge.textContent = `对比 ${state.sub2 + 1}/4`;
+                renderTab2();
+            } else {
+                stepCtrl.classList.add('hidden');
+                stepCtrl.classList.remove('grid');
+                tab3Ctrl.classList.remove('hidden');
+                tab3Ctrl.classList.add('grid');
+                badge.textContent = '速查与自测';
+                renderTab3();
+            }
+        }
+
+        function updateBottomNav(cur, max, nextLabels, doneLabel) {
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = cur === 0;
+            btnPrev.className = cur === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (cur === max) {
+                btnNext.disabled = true;
+                btnNext.textContent = doneLabel;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = nextLabels[cur];
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+        }
+
+        // 通用 SVG 节点盒子绘制辅助函数
+        function svgNodeBox(x, y, keys, opts = {}) {
+            const {
+                cellW = 28,
+                h = 22,
+                fill = '#ffffff',
+                stroke = '#64748b',
+                hlIdxs = [],
+                hlFill = '#dbeafe',
+                hlStroke = '#2563eb',
+                subTag = '',
+                subColor = '#2563eb',
+                hasDataDot = false
+            } = opts;
+
+            const totalW = keys.length * cellW;
+            const left = x - totalW / 2;
+            const top = y - h / 2;
+
+            let s = `<g class="pop-node">`;
+            s += `<rect x="${left}" y="${top}" width="${totalW}" height="${h}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="1.7" />`;
+
+            keys.forEach((k, idx) => {
+                const cx = left + idx * cellW;
+                const isHl = hlIdxs.includes(idx);
+                if (isHl) {
+                    s += `<rect x="${cx + 1}" y="${top + 1}" width="${cellW - 2}" height="${h - 2}" rx="3.5" fill="${hlFill}" stroke="${hlStroke}" stroke-width="1.4" />`;
+                }
+                if (idx > 0) {
+                    s += `<line x1="${cx}" y1="${top}" x2="${cx}" y2="${top + h}" stroke="${stroke}" stroke-width="1.1" />`;
+                }
+                s += `<text x="${cx + cellW / 2}" y="${y + 3.5}" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" fill="#0f172a">${k}</text>`;
+                if (hasDataDot) {
+                    // 小圆点表示该关键字自带有真实数据记录指针
+                    s += `<circle cx="${cx + cellW - 4.5}" cy="${top + 4.5}" r="2.2" fill="#059669" />`;
+                }
+            });
+
+            if (subTag) {
+                s += `<text x="${x}" y="${top - 3.5}" text-anchor="middle" font-size="8" font-weight="900" fill="${subColor}">${subTag}</text>`;
+            }
+            s += `</g>`;
+            return s;
+        }
+
+        /**
+         * ==================== TAB 1：怪规律从哪来(硬件底层原理) ====================
+         */
+        function renderTab1() {
+            [0, 1, 2, 3].forEach(i => {
+                document.getElementById(`t1-sub-${i}`).className = state.sub1 === i
+                    ? 'py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all leading-tight'
+                    : 'py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight';
+            });
+
+            updateBottomNav(
+                state.sub1, 3,
+                ['下一步：② 为何规定半满 →', '下一步：③ 满m为何分裂 →', '下一步：④ 删少为何借并 →'],
+                '4条底层硬件规律全通 ✓'
+            );
+
+            const ctrl = document.getElementById('t1-ctrl-card');
+            const title = document.getElementById('t1-stage-title');
+            const pill = document.getElementById('t1-stage-pill');
+            const layer = document.getElementById('t1-svg-layer');
+            const analogy = document.getElementById('t1-bottom-analogy');
+
+            let html = '';
+
+            if (state.sub1 === 0) {
+                // ① 为何非要多叉（m阶），不能用二叉树？
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-black text-slate-900">物理前提：磁盘每次读取最小单位 = 1个盘块 (4KB)</span>
+                        <span class="font-mono-code text-[9.5px] font-black text-amber-800 bg-amber-100 px-1.5 rounded">1节点 = 1盘块</span>
+                    </div>
+                `;
+                title.textContent = '存 100 万条数据：瘦高二叉树 vs 矮胖多叉 B/B+ 树';
+                pill.textContent = '读盘次数：20次 → 3次';
+                pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                // 左侧：瘦高二叉树 (20层，只放1个键浪费4KB)
+                html += `<rect x="10" y="10" width="150" height="162" rx="12" fill="#fff1f2" stroke="#fda4af" stroke-width="1.3" />`;
+                html += `<text x="85" y="26" text-anchor="middle" font-size="9.5" font-weight="900" fill="#be123c">❌ 二叉树 (20层瘦竹竿)</text>`;
+                // 4KB 盘块只装1个数字示意图
+                html += `<rect x="26" y="34" width="118" height="22" rx="5" fill="#ffffff" stroke="#fb7185" />`;
+                html += `<rect x="28" y="36" width="24" height="18" rx="3" fill="#e11d48" />`;
+                html += `<text x="40" y="48" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="800" fill="#ffffff">50</text>`;
+                html += `<text x="98" y="48" text-anchor="middle" font-size="8" font-weight="700" fill="#94a3b8">其余 99% 空间全空!</text>`;
+
+                // 竖向串联示意 20 次 I/O
+                [72, 102, 132].forEach((yy, idx) => {
+                    html += `<circle cx="85" cy="${yy}" r="9" fill="#ffffff" stroke="#e11d48" stroke-width="1.8" />`;
+                    if (idx < 2) html += `<line x1="85" y1="${yy + 9}" x2="85" y2="${yy + 21}" stroke="#e11d48" stroke-width="1.6" />`;
+                });
+                html += `<text x="85" y="160" text-anchor="middle" font-size="9" font-weight="900" fill="#be123c">上下爬 20 层 = 读盘 20 次！</text>`;
+
+                // 右侧：矮胖多叉树 (3层，1个4KB盘块塞满500个路标)
+                html += `<rect x="174" y="10" width="176" height="162" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.3" />`;
+                html += `<text x="262" y="26" text-anchor="middle" font-size="9.5" font-weight="900" fill="#047857">✅ 多叉 B/B+ 树 (仅 3 层)</text>`;
+                // 4KB 盘块塞满路标
+                html += `<rect x="186" y="34" width="152" height="22" rx="5" fill="#059669" />`;
+                html += `<text x="262" y="48" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="900" fill="#ffffff">[10|20|30|...|500] 塞满4KB!</text>`;
+
+                // 3层宽扇出结构
+                html += `<rect x="226" y="68" width="72" height="16" rx="4" fill="#ffffff" stroke="#059669" stroke-width="1.6" />`;
+                html += `<text x="262" y="79" text-anchor="middle" font-size="8" font-weight="800" fill="#065f46">第1层 (1盘块)</text>`;
+                html += `<line x1="242" y1="84" x2="212" y2="102" stroke="#059669" stroke-width="1.5" />`;
+                html += `<line x1="262" y1="84" x2="262" y2="102" stroke="#059669" stroke-width="1.5" />`;
+                html += `<line x1="282" y1="84" x2="312" y2="102" stroke="#059669" stroke-width="1.5" />`;
+
+                [212, 262, 312].forEach(xx => {
+                    html += `<rect x="${xx - 20}" y="102" width="40" height="14" rx="3" fill="#ffffff" stroke="#059669" stroke-width="1.4" />`;
+                    html += `<line x1="${xx}" y1="116" x2="${xx}" y2="128" stroke="#059669" stroke-width="1.4" />`;
+                    html += `<rect x="${xx - 22}" y="128" width="44" height="14" rx="3" fill="#d1fae5" stroke="#059669" stroke-width="1.4" />`;
+                });
+                html += `<text x="262" y="160" text-anchor="middle" font-size="9" font-weight="900" fill="#047857">500³ = 1.25亿数据仅需 3 次读盘！</text>`;
+
+                analogy.innerHTML = `🚚 <strong>卡车类比：</strong>硬盘就像一辆每次必须发车的大卡车（4KB），<strong>拉 1 块砖和拉 500 块砖油费一样</strong>，所以必须把每个节点装满路标！`;
+                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', '规律 1/4 · 多路原因', '① 为什么非要多叉（m 阶）？因为硬盘 I/O 极慢！', '内存读写是纳秒级，硬盘读写是毫秒级（慢 10 万倍）。所以 B/B+ 树设计的核心指标就是<strong>把树高压缩到最低</strong>。');
+
+            } else if (state.sub1 === 1) {
+                // ② 为何规定至少“半满” (ceil(m/2) - 1)
+                const bad = state.halfFullViolated;
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-900">假设允许每个盘块只放 1 个数字：</span>
+                        <button onclick="state.halfFullViolated=!state.halfFullViolated;renderTab1()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${bad ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white shadow-2xs'}">
+                            ${bad ? '↺ 恢复“至少半满”规则' : '⚠️ 取消半满限制看看后果'}
+                        </button>
+                    </div>
+                `;
+                title.textContent = bad ? '❌ 没有半满限制：树重新退化成高瘦竹竿！' : '✅ 强制至少半满 (⌈m/2⌉-1)：保证盘块利用率 ≥ 50%';
+                pill.textContent = bad ? '空间浪费 · 树高暴增' : '下限 = ⌈m/2⌉ - 1';
+                pill.className = bad
+                    ? 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300'
+                    : 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+
+                if (bad) {
+                    // 退化单链
+                    html += svgNodeBox(180, 26, [10, '空', '空', '空'], { stroke: '#e11d48', hlIdxs: [0], hlFill: '#ffe4e6', hlStroke: '#e11d48', subTag: '只装1个，浪费3槽!', subColor: '#e11d48' });
+                    html += `<line x1="180" y1="37" x2="180" y2="62" stroke="#e11d48" stroke-width="2" />`;
+                    html += svgNodeBox(180, 73, [20, '空', '空', '空'], { stroke: '#e11d48', hlIdxs: [0], hlFill: '#ffe4e6', hlStroke: '#e11d48' });
+                    html += `<line x1="180" y1="84" x2="180" y2="109" stroke="#e11d48" stroke-width="2" />`;
+                    html += svgNodeBox(180, 120, [30, '空', '空', '空'], { stroke: '#e11d48', hlIdxs: [0], hlFill: '#ffe4e6', hlStroke: '#e11d48' });
+                    html += `<text x="180" y="160" text-anchor="middle" font-size="9.5" font-weight="900" fill="#be123c">如果不设下限，多叉树直接退化成单链表，白忙活一场！</text>`;
+                } else {
+                    // 5阶树示例：上限 m-1 = 4 键，下限 ceil(5/2)-1 = 2 键
+                    html += svgNodeBox(180, 34, [20, 40, '空', '空'], { stroke: '#2563eb', hlIdxs: [0, 1], hlFill: '#dbeafe', hlStroke: '#2563eb', subTag: '5阶盘块 (上限4键，下限至少2键)', subColor: '#1d4ed8' });
+                    html += `<line x1="152" y1="45" x2="86" y2="96" stroke="#2563eb" stroke-width="1.8" />`;
+                    html += `<line x1="180" y1="45" x2="180" y2="96" stroke="#2563eb" stroke-width="1.8" />`;
+                    html += `<line x1="208" y1="45" x2="274" y2="96" stroke="#2563eb" stroke-width="1.8" />`;
+
+                    html += svgNodeBox(86, 108, [10, 15, '空', '空'], { stroke: '#059669', hlIdxs: [0, 1], hlFill: '#d1fae5', hlStroke: '#059669', subTag: '≥2键 达标!', subColor: '#047857' });
+                    html += svgNodeBox(180, 108, [25, 30, 35, '空'], { stroke: '#059669', hlIdxs: [0, 1, 2], hlFill: '#d1fae5', hlStroke: '#059669', subTag: '3键 达标!', subColor: '#047857' });
+                    html += svgNodeBox(274, 108, [45, 50, '空', '空'], { stroke: '#059669', hlIdxs: [0, 1], hlFill: '#d1fae5', hlStroke: '#059669', subTag: '≥2键 达标!', subColor: '#047857' });
+                    html += `<text x="180" y="156" text-anchor="middle" font-size="9.5" font-weight="900" fill="#047857">每个盘块都逼着装一半以上，保证树永远“又矮又胖”！</text>`;
+                }
+
+                analogy.innerHTML = `🚌 <strong>公交车类比：</strong>规定“每辆大巴至少坐满一半人才准发车”（<code class="font-mono-code">⌈m/2⌉-1</code>），否则满大街跑只拉 1 个人的空车，路全堵死了！`;
+                setExplain('bg-blue-50/75 border-blue-200', 'text-blue-800', '规律 2/4 · 半满底线', '② 为什么非要规定 ⌈m/2⌉ - 1 的怪公式？其实就是“至少半满”！', '上限是 <code class="font-mono-code font-bold">m - 1</code>，把满节点从正中间一劈两半时，左右两边刚好剩下 <code class="font-mono-code font-bold">⌈m/2⌉ - 1</code> 个——这就是下限公式的来历！');
+
+            } else if (state.sub1 === 2) {
+                // ③ 为什么满 m 个要“提拔中间数分裂”？
+                const sp = state.splitTriggered;
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-900">3阶盘块最多装 2 键，现插入第 3 个键 [30]：</span>
+                        <button onclick="state.splitTriggered=!state.splitTriggered;renderTab1()" class="px-2.5 py-0.5 rounded-full font-black text-[10px] transition-all active:scale-95 ${sp ? 'bg-amber-600 text-white' : 'bg-blue-600 text-white shadow-2xs'}">
+                            ${sp ? '看分裂前撑爆瞬间' : '执行一分为二分裂 →'}
+                        </button>
+                    </div>
+                `;
+                title.textContent = sp ? '✅ 一分为二分裂：左右各留 1 键（刚好半满），中间 20 升当路标' : '🚨 4KB 盘块物理容量溢出：[10, 20, 30] 塞不下！';
+                pill.textContent = sp ? '分裂完成 · 全部达标' : '上溢 Overflow!';
+                pill.className = sp
+                    ? 'font-mono-code px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : 'font-mono-code px-2 py-0.2 rounded-full bg-rose-100 text-rose-700 border border-rose-300';
+
+                if (!sp) {
+                    html += svgNodeBox(180, 82, [10, 20, 30], { cellW: 38, h: 28, stroke: '#e11d48', hlIdxs: [1], hlFill: '#ffe4e6', hlStroke: '#e11d48', subTag: '🚨 超过上限 2 键，盘块撑爆！提拔中间 [20]', subColor: '#e11d48' });
+                    html += `<text x="180" y="138" text-anchor="middle" font-size="9.5" font-weight="800" fill="#475569">点击右上角按钮看盘块如何“一分为二”</text>`;
+                } else {
+                    html += `<line x1="168" y1="48" x2="115" y2="108" stroke="#059669" stroke-width="2" />`;
+                    html += `<line x1="192" y1="48" x2="245" y2="108" stroke="#059669" stroke-width="2" />`;
+                    html += svgNodeBox(180, 36, [20], { cellW: 34, stroke: '#d97706', hlIdxs: [0], hlFill: '#fef3c7', hlStroke: '#d97706', subTag: '中间键 20 提拔当路标', subColor: '#b45309' });
+                    html += svgNodeBox(115, 118, [10], { cellW: 34, stroke: '#059669', hlIdxs: [0], hlFill: '#d1fae5', hlStroke: '#059669', subTag: '左半留1键(达半满)', subColor: '#047857' });
+                    html += svgNodeBox(245, 118, [30], { cellW: 34, stroke: '#059669', hlIdxs: [0], hlFill: '#d1fae5', hlStroke: '#059669', subTag: '右半留1键(达半满)', subColor: '#047857' });
+                    html += `<text x="180" y="160" text-anchor="middle" font-size="9.5" font-weight="900" fill="#047857">左右两半各有 1 个键，完美卡在“至少半满”的底线上！</text>`;
+                }
+
+                analogy.innerHTML = `📦 <strong>搬家装箱类比：</strong>一个纸箱最多装 2 本书，硬塞进第 3 本箱子就破了——只能<strong>再拿一个新箱子对半平分</strong>，把中间那本拿出来贴在箱子外面当标签！`;
+                setExplain('bg-amber-50/75 border-amber-200', 'text-amber-900', '规律 3/4 · 满m分裂', '③ 为什么满 m 个必须从中间劈开？为了分裂后两边依然“半满”！', '如果偏心切（比如一边 2 个、一边 0 个），0 个的那边立刻违规！所以只有<strong>从正中间 ⌈m/2⌉ 劈开</strong>，才能保证分裂出的两个新节点全都合法。');
+
+            } else {
+                // ④ 为什么删少了要“向兄弟借位 / 合并”？
+                const um = state.underflowMode;
+                ctrl.innerHTML = `
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="font-black text-slate-900">左节点删空了 (0 &lt; 1 违规下溢)：</span>
+                        <div class="flex gap-1 bg-white p-0.5 rounded-xl border border-slate-200 text-[9.5px] font-bold">
+                            <button onclick="state.underflowMode='borrow';renderTab1()" class="px-2 py-0.5 rounded-lg ${um==='borrow' ? 'bg-blue-600 text-white' : 'text-slate-600'}">情况A:兄弟富裕(借)</button>
+                            <button onclick="state.underflowMode='merge';renderTab1()" class="px-2 py-0.5 rounded-lg ${um==='merge' ? 'bg-purple-600 text-white' : 'text-slate-600'}">情况B:兄弟也穷(并)</button>
+                        </div>
+                    </div>
+                `;
+                title.textContent = um === 'borrow' ? '情况 A：右兄弟有 2 键(够借) → “父下兄上”借一个！' : '情况 B：右兄弟只有 1 键(借不起) → “父下合并”成一家！';
+                pill.textContent = um === 'borrow' ? '父下兄上 (保住大小序)' : '两块并一块 (省盘块)';
+                pill.className = 'font-mono-code px-2 py-0.2 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
+
+                if (um === 'borrow') {
+                    // 父[20], 左[空], 右[30, 40] -> 20下来给左，30上去当父 -> 父[30], 左[20], 右[40]
+                    html += `<line x1="168" y1="44" x2="96" y2="104" stroke="#2563eb" stroke-width="2" />`;
+                    html += `<line x1="192" y1="44" x2="264" y2="104" stroke="#2563eb" stroke-width="2" />`;
+
+                    // 旋转箭头提示
+                    html += `<path d="M 164 44 Q 115 62 102 92" fill="none" stroke="#d97706" stroke-width="2" class="flow-line" marker-end="url(#t1-arr-amber)" />`;
+                    html += `<path d="M 248 94 Q 232 62 196 44" fill="none" stroke="#2563eb" stroke-width="2" class="flow-line" marker-end="url(#t1-arr-blue)" />`;
+
+                    html += svgNodeBox(180, 34, [30], { cellW: 32, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb', subTag: '兄30顶上来当父', subColor: '#1d4ed8' });
+                    html += svgNodeBox(96, 114, [20], { cellW: 32, stroke: '#d97706', hlIdxs: [0], hlFill: '#fef3c7', hlStroke: '#d97706', subTag: '原父20下来救急', subColor: '#b45309' });
+                    html += svgNodeBox(264, 114, [40], { cellW: 32, stroke: '#059669', subTag: '右兄剩40仍达标', subColor: '#047857' });
+                    html += `<text x="180" y="162" text-anchor="middle" font-size="9.5" font-weight="900" fill="#1d4ed8">口诀“父下兄上”：不直接把30给左边，是为了维持左&lt;根&lt;右！</text>`;
+                } else {
+                    // 父[20, 50], 左[空] + 父[20] + 右[30] 合并成 [20, 30]
+                    html += `<line x1="168" y1="44" x2="115" y2="104" stroke="#9333ea" stroke-width="2" />`;
+                    html += `<line x1="192" y1="44" x2="255" y2="104" stroke="#64748b" stroke-width="1.8" />`;
+
+                    html += svgNodeBox(180, 34, [50], { cellW: 32, stroke: '#9333ea', subTag: '20被拉下来参与合并', subColor: '#7e22ce' });
+                    html += svgNodeBox(115, 114, [20, 30], { cellW: 32, stroke: '#9333ea', hlIdxs: [0, 1], hlFill: '#f3e8ff', hlStroke: '#9333ea', subTag: '左空 + 父20 + 右30 合并!', subColor: '#7e22ce' });
+                    html += svgNodeBox(255, 114, [60], { cellW: 32, stroke: '#64748b' });
+                    html += `<text x="180" y="162" text-anchor="middle" font-size="9.5" font-weight="900" fill="#7e22ce">两个半残盘块合并成一个满盘块，顺便释放掉 1 个空闲磁盘块！</text>`;
+                }
+
+                analogy.innerHTML = `🤝 <strong>拼车类比：</strong>车上人太少亏本，先问旁边车能不能匀 1 个乘客过来（<strong>借位</strong>）；旁边车也只有 1 个人，干脆两车人合并坐一辆车（<strong>合并</strong>）！`;
+                setExplain('bg-purple-50/75 border-purple-200', 'text-purple-900', '规律 4/4 · 删少借并', '④ 为什么删少了要“父下兄上”或“合并”？为了维持大小顺序+保半满！', '如果直接把右兄弟的 30 跨过父节点 20 搬到左边，就会破坏“左子树 < 20”的搜索规则，所以必须让父节点 20 下来、兄弟 30 顶上去！');
+            }
+
+            layer.innerHTML = html;
+        }
+
+        /**
+         * ==================== TAB 2：B树 vs B+树同屏上下对比 ====================
+         */
+        function renderTab2() {
+            [0, 1, 2, 3].forEach(i => {
+                document.getElementById(`t2-sub-${i}`).className = state.sub2 === i
+                    ? 'py-1.5 px-1 rounded-xl bg-white text-blue-600 shadow-2xs transition-all leading-tight'
+                    : 'py-1.5 px-1 rounded-xl text-slate-600 transition-all leading-tight';
+            });
+
+            updateBottomNav(
+                state.sub2, 3,
+                ['下一步：② 单点查找对比 →', '下一步：③ 范围横扫对比 →', '下一步：④ 满3分裂对比 →'],
+                'B树 vs B+树 4大核心对比完成 ✓'
+            );
+
+            const m = state.sub2;
+            const btBadge = document.getElementById('t2-btree-badge');
+            const bpBadge = document.getElementById('t2-bplus-badge');
+            const btLayer = document.getElementById('layer-btree');
+            const bpLayer = document.getElementById('layer-bplus');
+
+            let btHtml = '';
+            let bpHtml = '';
+
+            if (m === 0) {
+                // ① 结构长相对比（全员带货 vs 楼上纯路标+一楼全存数据）
+                btBadge.textContent = '每层都有绿色数据点●';
+                bpBadge.textContent = '数据●全在一楼+链表';
+
+                // B树：根[20, 40]，孩子[10], [30, 35], [50]
+                btHtml += `<line x1="155" y1="30" x2="72" y2="68" stroke="#10b981" stroke-width="1.6" />`;
+                btHtml += `<line x1="175" y1="30" x2="175" y2="68" stroke="#10b981" stroke-width="1.6" />`;
+                btHtml += `<line x1="195" y1="30" x2="278" y2="68" stroke="#10b981" stroke-width="1.6" />`;
+
+                btHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, stroke: '#059669', hasDataDot: true });
+                btHtml += svgNodeBox(72, 74, [10], { cellW: 32, h: 20, stroke: '#059669', hasDataDot: true });
+                btHtml += svgNodeBox(175, 74, [30, 35], { cellW: 32, h: 20, stroke: '#059669', hasDataDot: true });
+                btHtml += svgNodeBox(278, 74, [50], { cellW: 32, h: 20, stroke: '#059669', hasDataDot: true });
+
+                // B+树：根纯路标[20, 40]（无数据点），底层叶子[10, 20] -> [30, 35] -> [40, 50]（全带数据点+链表）
+                bpHtml += `<line x1="155" y1="30" x2="66" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
+                bpHtml += `<line x1="175" y1="30" x2="175" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
+                bpHtml += `<line x1="195" y1="30" x2="284" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
+
+                bpHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, fill: '#eff6ff', stroke: '#2563eb', hasDataDot: false });
+                bpHtml += svgNodeBox(66, 74, [10, 20], { cellW: 30, h: 20, fill: '#ecfdf5', stroke: '#059669', hasDataDot: true });
+                bpHtml += svgNodeBox(175, 74, [30, 35], { cellW: 30, h: 20, fill: '#ecfdf5', stroke: '#059669', hasDataDot: true });
+                bpHtml += svgNodeBox(284, 74, [40, 50], { cellW: 30, h: 20, fill: '#ecfdf5', stroke: '#059669', hasDataDot: true });
+
+                // 叶子链表箭头
+                bpHtml += `<line x1="98" y1="74" x2="141" y2="74" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-bp-green)" />`;
+                bpHtml += `<line x1="207" y1="74" x2="250" y2="74" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-bp-green)" />`;
+                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">绿色圆点● = 真实数据（B+树把数据全赶到底层，20和40在上面只是路标影子）</text>`;
+
+                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', '同屏对比 1/4', '① 结构长相：B树“全员带货”，B+树“楼上纯指示牌、一楼全摆货”', '看图上的<strong>绿色圆点●（代表真实数据指针）</strong>：B 树每一层都有；B+ 树上层彻底去掉了数据指针，所以同等 4KB 盘块能塞进双倍路标！');
+
+            } else if (m === 1) {
+                // ② 单点查找对比（查找关键字 20）
+                btBadge.textContent = '1次I/O早停(耗时波动)';
+                bpBadge.textContent = '固定2次I/O(绝对稳定)';
+
+                // B树：在根节点 [20, 40] 第一眼就命中 20！
+                btHtml += `<line x1="155" y1="30" x2="72" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                btHtml += `<line x1="175" y1="30" x2="175" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                btHtml += `<line x1="195" y1="30" x2="278" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+
+                btHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, stroke: '#059669', hlIdxs: [0], hlFill: '#a7f3d0', hlStroke: '#059669', hasDataDot: true });
+                btHtml += `<text x="258" y="25" font-size="8.5" font-weight="900" fill="#047857">⚡ 根直接命中20!</text>`;
+                btHtml += svgNodeBox(72, 74, [10], { cellW: 32, h: 20, stroke: '#cbd5e1' });
+                btHtml += svgNodeBox(175, 74, [30, 35], { cellW: 32, h: 20, stroke: '#cbd5e1' });
+                btHtml += svgNodeBox(278, 74, [50], { cellW: 32, h: 20, stroke: '#cbd5e1' });
+
+                // B+树：根里的 20 只是路标，必须走到叶子 [10, 20] 才算找到！
+                bpHtml += `<line x1="155" y1="30" x2="66" y2="68" stroke="#2563eb" stroke-width="2.4" class="flow-line" />`;
+                bpHtml += `<line x1="175" y1="30" x2="175" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                bpHtml += `<line x1="195" y1="30" x2="284" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+
+                bpHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb' });
+                bpHtml += `<text x="258" y="25" font-size="8.5" font-weight="900" fill="#1d4ed8">仅路标,继续往下↓</text>`;
+                bpHtml += svgNodeBox(66, 74, [10, 20], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [1], hlFill: '#a7f3d0', hlStroke: '#059669', hasDataDot: true });
+                bpHtml += svgNodeBox(175, 74, [30, 35], { cellW: 30, h: 20, stroke: '#cbd5e1' });
+                bpHtml += svgNodeBox(284, 74, [40, 50], { cellW: 30, h: 20, stroke: '#cbd5e1' });
+                bpHtml += `<line x1="98" y1="74" x2="141" y2="74" stroke="#cbd5e1" stroke-width="1.5" />`;
+                bpHtml += `<line x1="207" y1="74" x2="250" y2="74" stroke="#cbd5e1" stroke-width="1.5" />`;
+                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#1d4ed8">✅ 走到最底层叶子才拿到真实数据 20（每次查询耗时绝对稳定）</text>`;
+
+                setExplain('bg-blue-50/75 border-blue-200', 'text-blue-800', '同屏对比 2/4', '② 单点查找 [20]：B树可能早停，B+树必须走到最底层叶子', '考场必考概念：B 树查找在<strong>非叶节点就可能结束</strong>（运气好 1 次盘，运气差 h 次盘）；B+ 树无论找谁都必须走完完整的树高到达叶子！');
+
+            } else if (m === 2) {
+                // ③ 范围查询对比（查 [20 ~ 40]）
+                btBadge.textContent = '❌ 反复上下爬树折返';
+                bpBadge.textContent = '✅ 底部链表一路横扫';
+
+                // B树：根20 -> 下探[30,35] -> 爬回根40
+                btHtml += `<line x1="155" y1="30" x2="72" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                btHtml += `<path d="M 164 32 L 164 62" stroke="#e11d48" stroke-width="2" class="flow-line" marker-end="url(#arr-bt-rose)" />`;
+                btHtml += `<path d="M 186 62 L 186 34" stroke="#e11d48" stroke-width="2" class="flow-line" marker-end="url(#arr-bt-rose)" />`;
+                btHtml += `<line x1="195" y1="30" x2="278" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+
+                btHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, stroke: '#e11d48', hlIdxs: [0, 1], hlFill: '#ffe4e6', hlStroke: '#e11d48' });
+                btHtml += svgNodeBox(72, 74, [10], { cellW: 32, h: 20, stroke: '#cbd5e1' });
+                btHtml += svgNodeBox(175, 74, [30, 35], { cellW: 32, h: 20, stroke: '#e11d48', hlIdxs: [0, 1], hlFill: '#ffe4e6', hlStroke: '#e11d48' });
+                btHtml += svgNodeBox(278, 74, [50], { cellW: 32, h: 20, stroke: '#cbd5e1' });
+                btHtml += `<text x="275" y="25" font-size="8" font-weight="900" fill="#be123c">上下反复爬树!</text>`;
+
+                // B+树：下探到叶子20 -> 顺着绿色链表横扫 20 -> 30 -> 35 -> 40
+                bpHtml += `<line x1="155" y1="30" x2="66" y2="68" stroke="#2563eb" stroke-width="2.2" class="flow-line" />`;
+                bpHtml += `<line x1="175" y1="30" x2="175" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                bpHtml += `<line x1="195" y1="30" x2="284" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+
+                bpHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb' });
+                bpHtml += svgNodeBox(66, 74, [10, 20], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [1], hlFill: '#a7f3d0', hlStroke: '#059669' });
+                bpHtml += svgNodeBox(175, 74, [30, 35], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [0, 1], hlFill: '#a7f3d0', hlStroke: '#059669' });
+                bpHtml += svgNodeBox(284, 74, [40, 50], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [0], hlFill: '#a7f3d0', hlStroke: '#059669' });
+
+                bpHtml += `<line x1="98" y1="74" x2="141" y2="74" stroke="#059669" stroke-width="2.8" class="flow-line" marker-end="url(#arr-bp-green)" />`;
+                bpHtml += `<line x1="207" y1="74" x2="250" y2="74" stroke="#059669" stroke-width="2.8" class="flow-line" marker-end="url(#arr-bp-green)" />`;
+                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">🚀 定位到 20 后，顺着底部链表一路横扫到 40，完全不用再爬树！</text>`;
+
+                setExplain('bg-emerald-50/75 border-emerald-200', 'text-emerald-800', '同屏对比 3/4', '③ 范围查询 [20 ~ 40]：B+ 树靠底部链表实现“一马平川”', '这也是为什么所有关系型数据库（MySQL 等）都用 B+ 树——范围查询和全表排序直接顺着底层链表顺序读盘！');
+
+            } else {
+                // ④ 分裂机制对比（叶子节点 [30, 40, 50] 满 3 分裂）
+                btBadge.textContent = '中间40直接抽走上提';
+                bpBadge.textContent = '中间40复制留影分身';
+
+                // B树：40抽走上提，底层只剩 [30] 和 [50]
+                btHtml += `<line x1="162" y1="30" x2="115" y2="68" stroke="#059669" stroke-width="1.8" />`;
+                btHtml += `<line x1="188" y1="30" x2="235" y2="68" stroke="#059669" stroke-width="1.8" />`;
+                btHtml += svgNodeBox(175, 22, [40], { cellW: 34, h: 20, stroke: '#d97706', hlIdxs: [0], hlFill: '#fef3c7', hlStroke: '#d97706', hasDataDot: true });
+                btHtml += `<text x="242" y="25" font-size="8" font-weight="900" fill="#b45309">40直接抽走!</text>`;
+                btHtml += svgNodeBox(115, 74, [30], { cellW: 34, h: 20, stroke: '#059669', hasDataDot: true });
+                btHtml += svgNodeBox(235, 74, [50], { cellW: 34, h: 20, stroke: '#059669', hasDataDot: true });
+
+                // B+树：40复制一份上提当路标，底层右叶子依然保留 [40, 50]！
+                bpHtml += `<line x1="162" y1="30" x2="110" y2="68" stroke="#2563eb" stroke-width="1.8" />`;
+                bpHtml += `<line x1="188" y1="30" x2="240" y2="68" stroke="#2563eb" stroke-width="1.8" />`;
+                bpHtml += svgNodeBox(175, 22, [40], { cellW: 34, h: 20, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb' });
+                bpHtml += `<text x="246" y="25" font-size="8" font-weight="900" fill="#1d4ed8">40复制路标</text>`;
+                bpHtml += svgNodeBox(110, 74, [30], { cellW: 30, h: 20, stroke: '#059669', hasDataDot: true });
+                bpHtml += svgNodeBox(240, 74, [40, 50], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [0], hlFill: '#fef3c7', hlStroke: '#d97706', hasDataDot: true });
+                bpHtml += `<line x1="127" y1="74" x2="206" y2="74" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-bp-green)" />`;
+                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#b45309">✨ 右叶子依然留着 [40] 留影分身，保证底层链表 [30]→[40,50] 完整！</text>`;
+
+                setExplain('bg-amber-50/75 border-amber-200', 'text-amber-900', '同屏对比 4/4', '④ 满3分裂对比：B树“抽走”，B+树叶子“复制留影分身”', '因为 B+ 树所有真实数据都在最底层叶子链表上，如果把 40 抽走，一楼超市货架就少了一件货！所以必须<strong>复制一份上提当指示牌</strong>。');
+            }
+
+            btLayer.innerHTML = btHtml;
+            bpLayer.innerHTML = bpHtml;
+        }
+
+        /**
+         * ==================== TAB 3：速查表与防坑自测 ====================
+         */
+        function renderTab3() {
+            const q = QUIZ_BANK[state.quizIdx];
+            document.getElementById('q3-idx').textContent = state.quizIdx + 1;
+            document.getElementById('q3-question').textContent = q.q;
+
+            const optsEl = document.getElementById('q3-options');
+            optsEl.innerHTML = q.opts.map((text, idx) => {
+                let cls = 'py-1.5 px-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-left active:scale-95 transition-all leading-tight';
+                if (state.quizPicked !== -1) {
+                    if (idx === q.ans) {
+                        cls = 'py-1.5 px-2 rounded-xl bg-emerald-600 text-white border border-emerald-700 text-left leading-tight';
+                    } else if (idx === state.quizPicked) {
+                        cls = 'py-1.5 px-2 rounded-xl bg-rose-600 text-white border border-rose-700 text-left leading-tight';
+                    } else {
+                        cls = 'py-1.5 px-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 text-left leading-tight';
+                    }
+                }
+                return `<button onclick="pickQuiz(${idx})" class="${cls}">${text}</button>`;
+            }).join('');
+
+            if (state.quizPicked === -1) {
+                setExplain(
+                    'bg-slate-50 border-slate-200', 'text-slate-900', '考前速记',
+                    '一页背死：B树 = 商场每层摆货；B+树 = 楼上纯指示牌 + 一楼超市货架排成一排',
+                    '做一下上方 4 道 408 防坑真题自测，检验是不是彻底告别死记硬背了！'
+                );
+            } else {
+                const isRight = state.quizPicked === q.ans;
+                setExplain(
+                    isRight ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200',
+                    isRight ? 'text-emerald-800' : 'text-rose-800',
+                    isRight ? '秒杀成功 ✓' : '解析看这里',
+                    isRight ? '完全掌握！这一题稳拿分' : '差一点点，看底层原因就通了',
+                    q.tip
+                );
+            }
+        }
+
+        function setExplain(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

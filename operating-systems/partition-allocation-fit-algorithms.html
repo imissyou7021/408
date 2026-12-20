@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>分区存储管理（连续分配） - 交互演示</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* SVG 动态虚线流动动画 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.7s linear infinite;
+        }
+        /* 内部碎片斜线阴影纹理 */
+        .internal-frag-pattern {
+            background-image: repeating-linear-gradient(
+                -45deg,
+                #FEF3C7,
+                #FEF3C7 5px,
+                #FDE68A 5px,
+                #FDE68A 10px
+            );
+        }
+        /* 外部碎片虚线呼吸提示 */
+        @keyframes extFragPulse {
+            0%, 100% { border-color: #F43F5E; background-color: #FFF1F2; }
+            50% { border-color: #FDA4AF; background-color: #FFFFFF; }
+        }
+        .external-frag-box {
+            border: 1.5px dashed #F43F5E;
+            animation: extFragPulse 1.6s infinite;
+        }
+        /* 高亮呼吸灯 */
+        @keyframes pulseBlue {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0); }
+        }
+        @keyframes pulseGreen {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(22, 163, 74, 0); }
+        }
+        @keyframes pulseRose {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+            50% { box-shadow: 0 0 0 4px rgba(225, 29, 72, 0); }
+        }
+        .hl-blue {
+            border-color: #2563EB !important;
+            background-color: #EFF6FF !important;
+            animation: pulseBlue 1.8s infinite;
+        }
+        .hl-green {
+            border-color: #16A34A !important;
+            background-color: #F0FDF4 !important;
+            animation: pulseGreen 1.8s infinite;
+        }
+        .hl-rose {
+            border-color: #E11D48 !important;
+            background-color: #FFF1F2 !important;
+            animation: pulseRose 1.8s infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 12px;
+            transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .mem-block {
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏 -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">分区存储管理</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="frag-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        碎片: 0K
+                    </span>
+                    <span id="step-indicator" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 mono">
+                        0 / 4
+                    </span>
+                </div>
+            </div>
+
+            <!-- 3 个模式切换胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-fixed" onclick="switchMode('fixed')" class="py-1.5 text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm">
+                    1. 固定分区
+                </button>
+                <button id="tab-dynamic" onclick="switchMode('dynamic')" class="py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800">
+                    2. 动态分区
+                </button>
+                <button id="tab-algo" onclick="switchMode('algo')" class="py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800">
+                    3. 适应算法
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主舞台区域 -->
+    <main id="canvas-container" class="relative max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col justify-center">
+        
+        <!-- SVG 动态连线层 -->
+        <svg id="connector-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="arrow-green" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A" />
+                </marker>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                </marker>
+            </defs>
+            <g id="svg-paths-layer"></g>
+        </svg>
+
+        <!-- ==================== 模式 1：固定分区分配 ==================== -->
+        <div id="view-fixed" class="grid grid-cols-12 gap-2.5 items-stretch">
+            <!-- 左侧：垂直物理内存条 (0K ~ 256K, 高 300px) -->
+            <div class="col-span-5 card-base p-2 flex flex-col">
+                <div class="flex justify-between items-center text-[10px] font-bold text-slate-400 mb-1">
+                    <span>物理内存</span>
+                    <span class="mono">0K~256K</span>
+                </div>
+                <div class="relative flex-1 flex">
+                    <!-- 地址刻度 -->
+                    <div class="w-7 flex flex-col justify-between text-[9px] mono text-slate-400 pr-1 text-right py-0.5">
+                        <span>0K</span>
+                        <span>32K</span>
+                        <span>64K</span>
+                        <span>128K</span>
+                        <span>256K</span>
+                    </div>
+                    <!-- 内存条本体 (300px 比例划分: 32, 32, 64, 128) -->
+                    <div class="flex-1 h-[300px] border border-slate-300 rounded-lg overflow-hidden flex flex-col bg-slate-50">
+                        <!-- OS 32K (12.5%) -->
+                        <div class="h-[12.5%] bg-slate-200/90 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">
+                            OS (32K)
+                        </div>
+                        <!-- 分区1: 32K (12.5%) -->
+                        <div id="fx-mem-p1" class="h-[12.5%] border-b border-slate-300 flex flex-col overflow-hidden relative">
+                            <div class="flex-1 flex items-center justify-center text-[10px] font-semibold text-slate-400">分区1 (32K)</div>
+                        </div>
+                        <!-- 分区2: 64K (25%) -->
+                        <div id="fx-mem-p2" class="h-[25%] border-b border-slate-300 flex flex-col overflow-hidden relative">
+                            <div class="flex-1 flex items-center justify-center text-[10px] font-semibold text-slate-400">分区2 (64K)</div>
+                        </div>
+                        <!-- 分区3: 128K (50%) -->
+                        <div id="fx-mem-p3" class="h-[50%] flex flex-col overflow-hidden relative">
+                            <div class="flex-1 flex items-center justify-center text-[10px] font-semibold text-slate-400">分区3 (128K)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：分区说明表 + 作业请求 + 重定位机构 -->
+            <div class="col-span-7 flex flex-col gap-2 justify-between">
+                <!-- 分区说明表 -->
+                <div class="card-base p-2">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-bold text-slate-800">分区说明表</span>
+                        <span class="text-[10px] text-amber-600 font-semibold">斜线=内部碎片</span>
+                    </div>
+                    <div class="grid grid-cols-4 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                        <span>号</span><span>大小</span><span>起址</span><span>状态</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 text-[11px] mono text-center">
+                        <div id="fx-row-1" class="grid grid-cols-4 py-1.5 rounded transition-all">
+                            <span>1</span><span>32K</span><span>32K</span><span id="fx-st-1" class="text-slate-400">空闲</span>
+                        </div>
+                        <div id="fx-row-2" class="grid grid-cols-4 py-1.5 rounded transition-all">
+                            <span>2</span><span>64K</span><span>64K</span><span id="fx-st-2" class="text-slate-400">空闲</span>
+                        </div>
+                        <div id="fx-row-3" class="grid grid-cols-4 py-1.5 rounded transition-all">
+                            <span>3</span><span>128K</span><span>128K</span><span id="fx-st-3" class="text-slate-400">空闲</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 作业请求状态卡 -->
+                <div id="fx-req-card" class="card-base p-2 flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-slate-600">当前事件</span>
+                    <span id="fx-req-badge" class="mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500">
+                        等待作业装入
+                    </span>
+                </div>
+
+                <!-- CPU 硬件重定位机构 -->
+                <div id="fx-mmu-card" class="card-base p-2.5 flex flex-col gap-1.5">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-800">重定位机构</span>
+                        <span id="fx-mmu-check" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-100 text-green-700 mono">
+                            10K &lt; 64K ✓
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 text-center mono text-[10px]">
+                        <div class="p-1 rounded bg-slate-50 border border-slate-200">
+                            <div class="text-slate-400">基址 Base</div>
+                            <div id="fx-base-val" class="font-bold text-slate-700">--</div>
+                        </div>
+                        <div class="p-1 rounded bg-slate-50 border border-slate-200">
+                            <div class="text-slate-400">界限 Limit</div>
+                            <div id="fx-limit-val" class="font-bold text-slate-700">--</div>
+                        </div>
+                    </div>
+                    <div id="fx-addr-calc" class="text-center mono text-[11px] font-bold py-1 rounded bg-slate-50 border border-slate-200 text-slate-400">
+                        逻辑地址 + 基址 = ?
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 模式 2：动态分区与紧凑技术 ==================== -->
+        <div id="view-dynamic" class="hidden grid-cols-12 gap-2.5 items-stretch">
+            <!-- 左侧：动态内存条 (300px) -->
+            <div class="col-span-5 card-base p-2 flex flex-col">
+                <div class="flex justify-between items-center text-[10px] font-bold text-slate-400 mb-1">
+                    <span>动态内存</span>
+                    <span class="mono">0K~256K</span>
+                </div>
+                <div class="relative flex-1 flex">
+                    <div class="w-7 flex flex-col justify-between text-[9px] mono text-slate-400 pr-1 text-right py-0.5">
+                        <span>0K</span>
+                        <span>32K</span>
+                        <span>128K</span>
+                        <span>256K</span>
+                    </div>
+                    <div id="dy-mem-bar" class="flex-1 h-[300px] border border-slate-300 rounded-lg overflow-hidden flex flex-col bg-slate-50">
+                        <!-- 动态渲染块 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：空闲分区表 + 碎片/紧凑状态 -->
+            <div class="col-span-7 flex flex-col gap-2 justify-between">
+                <!-- 空闲分区表 -->
+                <div class="card-base p-2">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-bold text-slate-800">空闲分区表</span>
+                        <span id="dy-free-sum" class="text-[10px] mono font-bold text-blue-600">总空闲: 224K</span>
+                    </div>
+                    <div class="grid grid-cols-3 text-[10px] text-slate-400 pb-1 border-b border-slate-100 text-center">
+                        <span>序号</span><span>起址</span><span>大小</span>
+                    </div>
+                    <div id="dy-free-list" class="divide-y divide-slate-100 text-[11px] mono text-center min-h-[84px]">
+                        <!-- 动态渲染表项 -->
+                    </div>
+                </div>
+
+                <!-- 外部碎片警告卡 -->
+                <div id="dy-alert-card" class="card-base p-2.5 flex flex-col gap-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-800">外部碎片分析</span>
+                        <span id="dy-status-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                            正常
+                        </span>
+                    </div>
+                    <p id="dy-detail-text" class="text-[11px] text-slate-500 leading-snug">
+                        按进程实际大小动态切割，无内部碎片。
+                    </p>
+                </div>
+
+                <!-- 动态重定位寄存器 -->
+                <div id="dy-reloc-card" class="card-base p-2.5 flex flex-col gap-1">
+                    <span class="text-xs font-bold text-slate-800">动态重定位</span>
+                    <div class="flex items-center justify-between text-[11px] mono bg-slate-50 px-2 py-1.5 rounded border border-slate-200">
+                        <span class="text-slate-500">P3 基址寄存器</span>
+                        <span id="dy-p3-base" class="font-bold text-slate-800">172K</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 模式 3：适应算法对比 (FF vs BF) ==================== -->
+        <div id="view-algo" class="hidden flex-col gap-2.5">
+            <!-- 顶部请求说明横幅 -->
+            <div class="card-base p-2.5 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                    <span class="text-xs font-bold text-slate-800">空闲链(按地址递增)</span>
+                </div>
+                <span class="mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-300">
+                    新请求: 40K
+                </span>
+            </div>
+
+            <!-- 双列对比主舞台：左侧 FF vs 右侧 BF -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <!-- 左列：首次适应 FF -->
+                <div id="algo-ff-card" class="card-base p-2.5 flex flex-col gap-2">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                        <span class="text-xs font-bold text-blue-600">首次适应 (FF)</span>
+                        <span class="text-[10px] text-slate-400">从头顺序找</span>
+                    </div>
+                    <div id="ff-chain-list" class="flex flex-col gap-1.5 mono text-xs">
+                        <!-- JS 渲染 4 个空闲块 -->
+                    </div>
+                    <div id="ff-result-note" class="mt-auto text-[11px] font-semibold text-slate-400 bg-slate-50 p-1.5 rounded-lg text-center">
+                        等待匹配...
+                    </div>
+                </div>
+
+                <!-- 右列：最佳适应 BF -->
+                <div id="algo-bf-card" class="card-base p-2.5 flex flex-col gap-2">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                        <span class="text-xs font-bold text-emerald-600">最佳适应 (BF)</span>
+                        <span class="text-[10px] text-slate-400">选最小够用块</span>
+                    </div>
+                    <div id="bf-chain-list" class="flex flex-col gap-1.5 mono text-xs">
+                        <!-- JS 渲染 4 个空闲块 -->
+                    </div>
+                    <div id="bf-result-note" class="mt-auto text-[11px] font-semibold text-slate-400 bg-slate-50 p-1.5 rounded-lg text-center">
+                        等待匹配...
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部核心差异总结卡 -->
+            <div class="card-base p-2.5 flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-700">核心权衡</span>
+                <span id="algo-summary-text" class="text-[11px] font-semibold text-slate-500">
+                    FF查找快但拆碎大块；BF留大块但易生微碎片
+                </span>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 底部固定操作栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3.5 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简步骤提示文字 (严格 <= 20字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    初始划分为32K、64K、128K固定分区
+                </p>
+            </div>
+
+            <!-- 控制按钮组 -->
+            <div class="grid grid-cols-4 gap-2">
+                <button id="btn-reset" onclick="resetDemo()" class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="col-span-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-sm shadow-blue-200 active:scale-95 transition">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 三种模式的步骤脚本（每条提示严格 <= 20字）
+        const MODES = {
+            fixed: {
+                steps: [
+                    { caption: "初始划分为32K、64K、128K固定分区", badge: "内部碎片: 0K", dot: "bg-slate-400", btn: "bg-blue-600" },
+                    { caption: "装入作业A(20K)，分区1产生12K内部碎片", badge: "内部碎片: 12K", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "装入作业B(50K)，分区2产生14K内部碎片", badge: "内部碎片: 26K", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "作业C(140K)超最大分区128K，装入失败", badge: "内部碎片: 26K", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "访问作业B地址10K，基址64K+10K=74K", badge: "内部碎片: 26K", dot: "bg-green-600", btn: "bg-green-600" }
+                ]
+            },
+            dynamic: {
+                steps: [
+                    { caption: "初始整块空闲区224K（32K~256K）", badge: "外部碎片: 0K", dot: "bg-slate-400", btn: "bg-blue-600" },
+                    { caption: "P1(60K)、P2(80K)、P3(50K)按需切割装入", badge: "外部碎片: 0K", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "P2(80K)释放，形成80K与34K两段空闲", badge: "外部碎片: 0K", dot: "bg-amber-600", btn: "bg-amber-600" },
+                    { caption: "P4(100K)到达，总空闲114K但不连续！", badge: "外部碎片: 114K", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "执行紧凑合并空闲区，成功装入P4(100K)", badge: "外部碎片: 0K", dot: "bg-green-600", btn: "bg-green-600" }
+                ]
+            },
+            algo: {
+                steps: [
+                    { caption: "空闲链[20K,100K,45K,80K]来40K请求", badge: "算法对比", dot: "bg-slate-400", btn: "bg-blue-600" },
+                    { caption: "首次适应(FF)从头找，选中100K切割", badge: "FF 拆碎大块", dot: "bg-blue-600", btn: "bg-blue-600" },
+                    { caption: "最佳适应(BF)选最小够用45K，保留100K", badge: "BF 留5K微碎片", dot: "bg-emerald-600", btn: "bg-emerald-600" }
+                ]
+            }
+        };
+
+        let currentMode = 'fixed';
+        let currentStep = 0;
+
+        // 获取元素相对画布坐标
+        function getAnchor(elId, anchor = 'center') {
+            const container = document.getElementById('canvas-container').getBoundingClientRect();
+            const el = document.getElementById(elId);
+            if (!el) return { x: 0, y: 0 };
+            const rect = el.getBoundingClientRect();
+            const x = rect.left - container.left;
+            const y = rect.top - container.top;
+            const w = rect.width;
+            const h = rect.height;
+
+            if (anchor === 'left') return { x: x, y: y + h / 2 };
+            if (anchor === 'right') return { x: x + w, y: y + h / 2 };
+            if (anchor === 'top') return { x: x + w / 2, y: y };
+            if (anchor === 'bottom') return { x: x + w / 2, y: y + h };
+            return { x: x + w / 2, y: y + h / 2 };
+        }
+
+        function addSvgPath(d, color) {
+            const layer = document.getElementById('svg-paths-layer');
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            const colorMap = { green: '#16A34A', blue: '#2563EB' };
+            path.setAttribute('d', d);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', colorMap[color] || '#2563EB');
+            path.setAttribute('stroke-width', '2.5');
+            path.setAttribute('stroke-linecap', 'round');
+            path.setAttribute('marker-end', `url(#arrow-${color})`);
+            path.classList.add('animate-flow');
+            layer.appendChild(path);
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = ['fixed', 'dynamic', 'algo'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const view = document.getElementById(`view-${t}`);
+                if (t === mode) {
+                    btn.className = 'py-1.5 text-xs font-bold rounded-lg transition-all bg-white text-blue-600 shadow-sm';
+                    view.classList.remove('hidden');
+                    view.classList.add(t === 'algo' ? 'flex' : 'grid');
+                } else {
+                    btn.className = 'py-1.5 text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex', 'grid');
+                }
+            });
+
+            renderStep();
+        }
+
+        function renderStep() {
+            document.getElementById('svg-paths-layer').innerHTML = '';
+            document.querySelectorAll('.hl-blue, .hl-green, .hl-rose').forEach(el => {
+                el.classList.remove('hl-blue', 'hl-green', 'hl-rose');
+            });
+
+            const cfg = MODES[currentMode];
+            const maxStep = cfg.steps.length - 1;
+            const sData = cfg.steps[currentStep];
+
+            document.getElementById('frag-badge').textContent = sData.badge;
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = sData.caption;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${sData.dot}`;
+            document.getElementById('progress-bar').style.width = `${(currentStep / maxStep) * 100}%`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            const btnNext = document.getElementById('btn-next');
+            btnNext.className = `col-span-2 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm active:scale-95 transition ${sData.btn}`;
+            btnNext.textContent = (currentStep === maxStep) ? "完成 (点击重播)" : "下一步";
+
+            if (currentMode === 'fixed') renderFixed();
+            else if (currentMode === 'dynamic') renderDynamic();
+            else if (currentMode === 'algo') renderAlgo();
+        }
+
+        // ==================== 1. 固定分区渲染 ====================
+        function renderFixed() {
+            const p1 = document.getElementById('fx-mem-p1');
+            const p2 = document.getElementById('fx-mem-p2');
+            const p3 = document.getElementById('fx-mem-p3');
+
+            // 重置分区1
+            if (currentStep >= 1) {
+                p1.innerHTML = `
+                    <div class="h-[62.5%] bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">作业A (20K)</div>
+                    <div class="h-[37.5%] internal-frag-pattern text-[9px] font-bold text-amber-800 flex items-center justify-center">内碎片 12K</div>
+                `;
+                document.getElementById('fx-st-1').textContent = "已分配";
+                document.getElementById('fx-st-1').className = "text-blue-600 font-bold";
+            } else {
+                p1.innerHTML = `<div class="flex-1 flex items-center justify-center text-[10px] font-semibold text-slate-400">分区1 (32K)</div>`;
+                document.getElementById('fx-st-1').textContent = "空闲";
+                document.getElementById('fx-st-1').className = "text-slate-400";
+            }
+
+            // 重置分区2
+            if (currentStep >= 2) {
+                p2.innerHTML = `
+                    <div id="fx-job-b" class="h-[78%] bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">作业B (50K)</div>
+                    <div class="h-[22%] internal-frag-pattern text-[9px] font-bold text-amber-800 flex items-center justify-center">内碎片 14K</div>
+                `;
+                document.getElementById('fx-st-2').textContent = "已分配";
+                document.getElementById('fx-st-2').className = "text-indigo-600 font-bold";
+            } else {
+                p2.innerHTML = `<div class="flex-1 flex items-center justify-center text-[10px] font-semibold text-slate-400">分区2 (64K)</div>`;
+                document.getElementById('fx-st-2').textContent = "空闲";
+                document.getElementById('fx-st-2').className = "text-slate-400";
+            }
+
+            // 分区3
+            p3.innerHTML = `<div class="flex-1 flex items-center justify-center text-[10px] font-semibold text-slate-400">分区3 (128K)</div>`;
+            document.getElementById('fx-st-3').textContent = "空闲";
+            document.getElementById('fx-st-3').className = "text-slate-400";
+
+            const reqBadge = document.getElementById('fx-req-badge');
+            const reqCard = document.getElementById('fx-req-card');
+            const mmuCard = document.getElementById('fx-mmu-card');
+            const mmuCheck = document.getElementById('fx-mmu-check');
+            const baseVal = document.getElementById('fx-base-val');
+            const limitVal = document.getElementById('fx-limit-val');
+            const addrCalc = document.getElementById('fx-addr-calc');
+
+            mmuCheck.classList.add('hidden');
+            baseVal.textContent = "--";
+            limitVal.textContent = "--";
+            addrCalc.textContent = "逻辑地址 + 基址 = ?";
+            addrCalc.className = "text-center mono text-[11px] font-bold py-1 rounded bg-slate-50 border border-slate-200 text-slate-400";
+
+            if (currentStep === 0) {
+                reqBadge.textContent = "等待作业装入";
+                reqBadge.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500";
+            } else if (currentStep === 1) {
+                reqBadge.textContent = "作业A(20K) → 分区1";
+                reqBadge.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700";
+                document.getElementById('fx-row-1').classList.add('hl-blue');
+            } else if (currentStep === 2) {
+                reqBadge.textContent = "作业B(50K) → 分区2";
+                reqBadge.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700";
+                document.getElementById('fx-row-2').classList.add('hl-blue');
+            } else if (currentStep === 3) {
+                reqBadge.textContent = "作业C(140K) > 128K 拒绝";
+                reqBadge.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700";
+                reqCard.classList.add('hl-rose');
+                document.getElementById('fx-row-3').classList.add('hl-rose');
+            } else if (currentStep === 4) {
+                reqBadge.textContent = "CPU读作业B逻辑地址 10K";
+                reqBadge.className = "mono text-[11px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700";
+                mmuCard.classList.add('hl-green');
+                mmuCheck.classList.remove('hidden');
+                baseVal.textContent = "64K";
+                limitVal.textContent = "64K";
+                addrCalc.textContent = "10K + 64K = 74K (物理)";
+                addrCalc.className = "text-center mono text-[11px] font-bold py-1 rounded bg-green-100 border border-green-300 text-green-800";
+
+                const pStart = getAnchor('mmu-card', 'left');
+                const mStart = getAnchor('fx-mmu-card', 'left');
+                const mEnd = getAnchor('fx-job-b', 'right');
+                addSvgPath(`M ${mStart.x} ${mStart.y} C ${mStart.x - 18} ${mStart.y}, ${mEnd.x + 18} ${mEnd.y}, ${mEnd.x} ${mEnd.y}`, 'green');
+            }
+        }
+
+        // ==================== 2. 动态分区渲染 ====================
+        function renderDynamic() {
+            const bar = document.getElementById('dy-mem-bar');
+            const list = document.getElementById('dy-free-list');
+            const sumEl = document.getElementById('dy-free-sum');
+            const alertCard = document.getElementById('dy-alert-card');
+            const pill = document.getElementById('dy-status-pill');
+            const detail = document.getElementById('dy-detail-text');
+            const p3Base = document.getElementById('dy-p3-base');
+
+            // 总高度 256K -> 百分比换算: size / 256 * 100
+            const pct = (k) => `${(k / 256) * 100}%`;
+
+            if (currentStep === 0) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(224)}" class="flex items-center justify-center text-xs font-semibold text-slate-400">空闲区 (224K)</div>
+                `;
+                sumEl.textContent = "总空闲: 224K";
+                list.innerHTML = `<div class="grid grid-cols-3 py-1.5 text-slate-700 font-semibold"><span>1</span><span>32K</span><span>224K</span></div>`;
+                pill.textContent = "初始空闲";
+                pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500";
+                detail.textContent = "按进程实际大小动态切割，无内部碎片。";
+                p3Base.textContent = "--";
+            } else if (currentStep === 1) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(60)}" class="bg-blue-600 text-white border-b border-blue-700 flex items-center justify-center text-[11px] font-bold">P1 (60K)</div>
+                    <div style="height:${pct(80)}" class="bg-indigo-600 text-white border-b border-indigo-700 flex items-center justify-center text-[11px] font-bold">P2 (80K)</div>
+                    <div style="height:${pct(50)}" class="bg-violet-600 text-white border-b border-violet-700 flex items-center justify-center text-[11px] font-bold">P3 (50K)</div>
+                    <div style="height:${pct(34)}" class="flex items-center justify-center text-[10px] font-semibold text-slate-500">空闲 (34K)</div>
+                `;
+                sumEl.textContent = "总空闲: 34K";
+                list.innerHTML = `<div class="grid grid-cols-3 py-1.5 text-blue-600 font-bold"><span>1</span><span>222K</span><span>34K</span></div>`;
+                pill.textContent = "按需分配";
+                pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700";
+                detail.textContent = "P1、P2、P3 紧密排列，剩余 34K 连续空闲。";
+                p3Base.textContent = "172K";
+            } else if (currentStep === 2) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(60)}" class="bg-blue-600 text-white border-b border-blue-700 flex items-center justify-center text-[11px] font-bold">P1 (60K)</div>
+                    <div style="height:${pct(80)}" class="bg-amber-50 text-amber-700 border-b border-amber-300 flex items-center justify-center text-[11px] font-bold">空闲1 (80K)</div>
+                    <div style="height:${pct(50)}" class="bg-violet-600 text-white border-b border-violet-700 flex items-center justify-center text-[11px] font-bold">P3 (50K)</div>
+                    <div style="height:${pct(34)}" class="bg-amber-50 text-amber-700 flex items-center justify-center text-[10px] font-bold">空闲2 (34K)</div>
+                `;
+                sumEl.textContent = "总空闲: 114K";
+                list.innerHTML = `
+                    <div class="grid grid-cols-3 py-1.5 text-amber-700 font-bold"><span>1</span><span>92K</span><span>80K</span></div>
+                    <div class="grid grid-cols-3 py-1.5 text-amber-700 font-bold"><span>2</span><span>222K</span><span>34K</span></div>
+                `;
+                pill.textContent = "出现两段空闲";
+                pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700";
+                detail.textContent = "P2退出后，80K与34K空闲被P3隔开。";
+                p3Base.textContent = "172K";
+            } else if (currentStep === 3) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(60)}" class="bg-blue-600 text-white border-b border-blue-700 flex items-center justify-center text-[11px] font-bold">P1 (60K)</div>
+                    <div style="height:${pct(80)}" class="external-frag-box text-rose-600 flex items-center justify-center text-[11px] font-bold">外碎片 80K</div>
+                    <div style="height:${pct(50)}" class="bg-violet-600 text-white border-b border-violet-700 flex items-center justify-center text-[11px] font-bold">P3 (50K)</div>
+                    <div style="height:${pct(34)}" class="external-frag-box text-rose-600 flex items-center justify-center text-[10px] font-bold">外碎片 34K</div>
+                `;
+                sumEl.textContent = "总空闲: 114K";
+                list.innerHTML = `
+                    <div class="grid grid-cols-3 py-1.5 text-rose-600 font-bold"><span>1</span><span>92K</span><span>80K &lt; 100K</span></div>
+                    <div class="grid grid-cols-3 py-1.5 text-rose-600 font-bold"><span>2</span><span>222K</span><span>34K &lt; 100K</span></div>
+                `;
+                alertCard.classList.add('hl-rose');
+                pill.textContent = "外部碎片阻塞";
+                pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700";
+                detail.textContent = "总空闲114K > 100K，但单块均不够装P4！";
+                p3Base.textContent = "172K";
+            } else if (currentStep === 4) {
+                bar.innerHTML = `
+                    <div style="height:${pct(32)}" class="bg-slate-200 border-b border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-600">OS (32K)</div>
+                    <div style="height:${pct(60)}" class="bg-blue-600 text-white border-b border-blue-700 flex items-center justify-center text-[11px] font-bold">P1 (60K)</div>
+                    <div style="height:${pct(50)}" class="bg-violet-600 text-white border-b border-violet-700 flex items-center justify-center text-[11px] font-bold">P3 上移(50K)</div>
+                    <div style="height:${pct(100)}" class="bg-emerald-600 text-white border-b border-emerald-700 flex items-center justify-center text-[11px] font-bold">P4 装入(100K)</div>
+                    <div style="height:${pct(14)}" class="bg-slate-100 text-slate-500 flex items-center justify-center text-[9px] font-bold">余 14K</div>
+                `;
+                sumEl.textContent = "总空闲: 14K";
+                list.innerHTML = `<div class="grid grid-cols-3 py-1.5 text-emerald-600 font-bold"><span>1</span><span>242K</span><span>14K</span></div>`;
+                alertCard.classList.add('hl-green');
+                document.getElementById('dy-reloc-card').classList.add('hl-green');
+                pill.textContent = "紧凑完成";
+                pill.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700";
+                detail.textContent = "P3向低地址移动，基址改为92K，腾出连续区。";
+                p3Base.textContent = "172K → 92K";
+            }
+        }
+
+        // ==================== 3. 适应算法对比渲染 ====================
+        function renderAlgo() {
+            const blocks = [
+                { id: 1, addr: "40K", size: 20 },
+                { id: 2, addr: "80K", size: 100 },
+                { id: 3, addr: "210K", size: 45 },
+                { id: 4, addr: "280K", size: 80 }
+            ];
+
+            const ffList = document.getElementById('ff-chain-list');
+            const bfList = document.getElementById('bf-chain-list');
+            const ffCard = document.getElementById('algo-ff-card');
+            const bfCard = document.getElementById('algo-bf-card');
+            const ffNote = document.getElementById('ff-result-note');
+            const bfNote = document.getElementById('bf-result-note');
+
+            // 渲染 FF 列表
+            ffList.innerHTML = blocks.map(b => {
+                if (currentStep >= 1 && b.id === 2) {
+                    return `
+                        <div class="p-1.5 rounded-lg border-2 border-blue-600 bg-blue-50 flex flex-col gap-1">
+                            <div class="flex justify-between text-[10px] text-blue-700 font-bold">
+                                <span>#${b.id} (${b.addr})</span><span>命中 100K!</span>
+                            </div>
+                            <div class="grid grid-cols-12 gap-1 text-[10px] text-center font-bold">
+                                <div class="col-span-5 bg-blue-600 text-white py-0.5 rounded">40K</div>
+                                <div class="col-span-7 bg-white border border-blue-300 text-blue-700 py-0.5 rounded">余60K</div>
+                            </div>
+                        </div>
+                    `;
+                }
+                const dim = (currentStep >= 1 && b.id === 1) ? 'opacity-50' : '';
+                return `
+                    <div class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 flex justify-between items-center ${dim}">
+                        <span class="text-[10px] text-slate-400">#${b.id} (${b.addr})</span>
+                        <span class="font-bold text-slate-700">${b.size}K</span>
+                    </div>
+                `;
+            }).join('');
+
+            // 渲染 BF 列表
+            bfList.innerHTML = blocks.map(b => {
+                if (currentStep >= 2 && b.id === 3) {
+                    return `
+                        <div class="p-1.5 rounded-lg border-2 border-emerald-600 bg-emerald-50 flex flex-col gap-1">
+                            <div class="flex justify-between text-[10px] text-emerald-700 font-bold">
+                                <span>#${b.id} (${b.addr})</span><span>最佳 45K!</span>
+                            </div>
+                            <div class="grid grid-cols-12 gap-1 text-[10px] text-center font-bold">
+                                <div class="col-span-9 bg-emerald-600 text-white py-0.5 rounded">40K</div>
+                                <div class="col-span-3 internal-frag-pattern text-amber-800 py-0.5 rounded">5K</div>
+                            </div>
+                        </div>
+                    `;
+                }
+                const bigTag = (currentStep >= 2 && b.id === 2) ? 'text-emerald-600 underline' : 'text-slate-700';
+                return `
+                    <div class="p-1.5 rounded-lg border border-slate-200 bg-slate-50 flex justify-between items-center">
+                        <span class="text-[10px] text-slate-400">#${b.id} (${b.addr})</span>
+                        <span class="font-bold ${bigTag}">${b.size}K</span>
+                    </div>
+                `;
+            }).join('');
+
+            if (currentStep === 0) {
+                ffNote.textContent = "待分配 40K...";
+                ffNote.className = "mt-auto text-[11px] font-semibold text-slate-400 bg-slate-50 p-1.5 rounded-lg text-center";
+                bfNote.textContent = "待分配 40K...";
+                bfNote.className = "mt-auto text-[11px] font-semibold text-slate-400 bg-slate-50 p-1.5 rounded-lg text-center";
+            } else if (currentStep === 1) {
+                ffCard.classList.add('hl-blue');
+                ffNote.textContent = "100K被拆成60K，大块受损";
+                ffNote.className = "mt-auto text-[11px] font-bold text-blue-700 bg-blue-100 p-1.5 rounded-lg text-center";
+                bfNote.textContent = "待对比最佳适应...";
+            } else if (currentStep === 2) {
+                bfCard.classList.add('hl-green');
+                ffNote.textContent = "100K被拆成60K，大块受损";
+                ffNote.className = "mt-auto text-[11px] font-bold text-blue-700 bg-blue-100 p-1.5 rounded-lg text-center";
+                bfNote.textContent = "完整保留100K大块(余5K)";
+                bfNote.className = "mt-auto text-[11px] font-bold text-emerald-700 bg-emerald-100 p-1.5 rounded-lg text-center";
+            }
+        }
+
+        function nextStep() {
+            const maxStep = MODES[currentMode].steps.length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                renderStep();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderStep();
+            }
+        }
+
+        function resetDemo() {
+            currentStep = 0;
+            renderStep();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => renderStep());
+        window.addEventListener('resize', () => renderStep());
+    </script>
+</body>
+</html>

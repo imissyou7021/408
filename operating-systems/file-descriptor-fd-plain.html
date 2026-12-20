@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>文件描述符 (fd) 大白话交互图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 6, 6;
+            animation: dashFlow 0.65s linear infinite;
+        }
+        @keyframes ticketBounce {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-4px) scale(1.04); }
+        }
+        .ticket-pop {
+            animation: ticketBounce 1.4s ease-in-out infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 16px;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
+                    文件描述符 (fd) 大白话交互图解
+                </h1>
+                <span id="step-indicator" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 mono shrink-0">
+                    0 / 3
+                </span>
+            </div>
+
+            <!-- 3 胶囊 Tab 切换 -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-analogy" onclick="switchMode('analogy')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all bg-white text-amber-700 shadow-sm truncate px-1">
+                    1. 取餐小号牌类比
+                </button>
+                <button id="tab-zero12" onclick="switchMode('zero12')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. 为啥新文件总是3？
+                </button>
+                <button id="tab-layers" onclick="switchMode('layers')" class="py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. 408考场三层关系
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示画布 -->
+    <main class="max-w-md w-full mx-auto px-3 pt-2.5 pb-2 flex-1 flex flex-col gap-2.5">
+
+        <!-- 一句话大白话核心定位卡片 -->
+        <div class="px-3 py-2 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center gap-2.5">
+            <span class="text-xl shrink-0">🎫</span>
+            <div class="text-xs leading-snug text-amber-950">
+                <b>fd 就是操作系统发给你的“数字小号牌”：</b>以后读写文件不用再报一长串路径名字，直接举牌喊号码就行！
+            </div>
+        </div>
+
+        <!-- ==================== Tab 1：取餐小号牌大白话类比 ==================== -->
+        <section id="view-analogy" class="card-base p-2.5 flex flex-col items-center">
+            <svg id="svg-analogy" viewBox="0 0 360 325" class="w-full h-auto overflow-visible"></svg>
+        </section>
+
+        <!-- ==================== Tab 2：为什么新文件总是 3？ ==================== -->
+        <section id="view-zero12" class="hidden flex-col gap-2.5">
+            <div class="card-base p-2.5 flex flex-col items-center">
+                <svg id="svg-zero12" viewBox="0 0 360 285" class="w-full h-auto overflow-visible"></svg>
+            </div>
+            <div class="p-3 rounded-2xl bg-blue-50/60 border border-blue-200 text-xs leading-relaxed text-slate-700">
+                <b class="text-blue-800">💡 考场秒懂规律：</b>任何程序刚启动，系统就默认把 <b>0、1、2</b> 号牌塞给你（对应键盘和屏幕）。所以你亲手打开的第一个文件，永远按顺序领到 <b class="text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded mono">fd = 3</b>！
+            </div>
+        </section>
+
+        <!-- ==================== Tab 3：408 考场三层关系图 ==================== -->
+        <section id="view-layers" class="hidden flex-col gap-2.5">
+            <div class="card-base p-2.5 flex flex-col items-center">
+                <svg id="svg-layers" viewBox="0 0 360 250" class="w-full h-auto overflow-visible"></svg>
+            </div>
+
+            <!-- 底部 3 行精简对照表 -->
+            <div class="card-base p-2.5">
+                <div class="text-xs font-bold text-slate-900 mb-1.5 px-0.5">408 考场三层结构对照表（一眼分清各自存啥）</div>
+                <div class="overflow-hidden rounded-xl border border-slate-200 text-[11px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="py-1.5 px-2 w-24">层级名称</th>
+                                <th class="py-1.5 px-2">大白话角色</th>
+                                <th class="py-1.5 px-2">里面到底存了啥？</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            <tr>
+                                <td class="py-1.5 px-2 font-bold text-blue-700">① 进程描述符表</td>
+                                <td class="py-1.5 px-2 font-semibold">你手里的号牌架</td>
+                                <td class="py-1.5 px-2"><b>fd=3</b>（只在本程序里有效）</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1.5 px-2 font-bold text-purple-700">② 系统打开文件表</td>
+                                <td class="py-1.5 px-2 font-semibold">后台订单小本本</td>
+                                <td class="py-1.5 px-2"><b>当前读到第几个字节</b>(偏移量)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-1.5 px-2 font-bold text-emerald-700">③ 内存 inode</td>
+                                <td class="py-1.5 px-2 font-semibold">文件本体档案袋</td>
+                                <td class="py-1.5 px-2">文件大小、<b>在硬盘哪个盘块</b></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 底部固定单手操作控制栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 极简大白话字幕 -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    第0步：文件路径名字太长，每次读写都报全名太麻烦！
+                </p>
+            </div>
+
+            <!-- 4 键控制栏 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="resetDemo()" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="py-2 rounded-xl bg-amber-500 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+                <button id="btn-auto" onclick="toggleAutoPlay()" class="py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-bold active:scale-95 transition">
+                    自动播放
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const MODE_STEPS = {
+            analogy: [
+                "第0步：文件路径名字太长，每次读写都报全名太麻烦！",
+                "第1步：喊一声 open()，系统登记好并递给你【3号牌】",
+                "第2步：以后想读文件，直接举牌喊 read(3) 就行！",
+                "第3步：系统凭3号牌找到文件递数据；用完 close(3) 退牌"
+            ],
+            zero12: [
+                "程序一启动，系统自动先发好 0、1、2 三张默认号牌",
+                "0号牌绑死【键盘】：程序想收打字输入，就找 0 号",
+                "1号和2号牌绑死【屏幕】：打印文字和报红字错都找它俩",
+                "所以你亲手 open 第一个文件，顺理成章领到【3号牌】！"
+            ],
+            layers: [
+                "第1层：你手里的【fd=3 号牌】，只在本程序内部有效",
+                "第2层：号牌连向【系统小本本】，记着当前读到第几字节",
+                "第3层：小本本连向【文件本体档案】，找到硬盘里的真实数据"
+            ]
+        };
+
+        let currentMode = 'analogy';
+        let currentStep = 0;
+        let autoTimer = null;
+
+        function stopAutoPlay() {
+            if (autoTimer) {
+                clearInterval(autoTimer);
+                autoTimer = null;
+            }
+            const btn = document.getElementById('btn-auto');
+            if (btn) btn.textContent = "自动播放";
+        }
+
+        function toggleAutoPlay() {
+            if (autoTimer) {
+                stopAutoPlay();
+                return;
+            }
+            document.getElementById('btn-auto').textContent = "暂停";
+            autoTimer = setInterval(() => {
+                const maxStep = MODE_STEPS[currentMode].length - 1;
+                if (currentStep < maxStep) {
+                    currentStep++;
+                    render();
+                } else {
+                    stopAutoPlay();
+                }
+            }, 1750);
+        }
+
+        function switchMode(mode) {
+            stopAutoPlay();
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                analogy: { id: 'tab-analogy', text: 'text-amber-700' },
+                zero12:  { id: 'tab-zero12',  text: 'text-blue-600' },
+                layers:  { id: 'tab-layers',  text: 'text-purple-700' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                const view = document.getElementById(`view-${k}`);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].text} shadow-sm truncate px-1`;
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 text-[10.5px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            render();
+        }
+
+        function render() {
+            const steps = MODE_STEPS[currentMode];
+            const maxStep = steps.length - 1;
+
+            document.getElementById('step-indicator').textContent = `${currentStep} / ${maxStep}`;
+            document.getElementById('step-caption').textContent = steps[currentStep];
+            document.getElementById('progress-bar').style.width = `${(currentStep / maxStep) * 100}%`;
+
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            document.getElementById('btn-next').textContent = (currentStep === maxStep) ? "重播" : "下一步";
+
+            const colorMap = {
+                analogy: { bar: 'bg-amber-500', btn: 'bg-amber-500', dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700' },
+                zero12:  { bar: 'bg-blue-600',  btn: 'bg-blue-600',  dot: 'bg-blue-600',  badge: 'bg-blue-50 text-blue-700' },
+                layers:  { bar: 'bg-purple-600',btn: 'bg-purple-600',dot: 'bg-purple-600',badge: 'bg-purple-50 text-purple-700' }
+            };
+            const cm = colorMap[currentMode];
+            document.getElementById('progress-bar').className = `h-full transition-all duration-300 ${cm.bar}`;
+            document.getElementById('btn-next').className = `py-2 rounded-xl text-white text-xs font-bold shadow-sm active:scale-95 transition ${cm.btn}`;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full shrink-0 ${cm.dot}`;
+            document.getElementById('step-indicator').className = `text-[11px] font-bold px-2.5 py-0.5 rounded-full mono shrink-0 ${cm.badge}`;
+
+            if (currentMode === 'analogy') renderAnalogySvg();
+            else if (currentMode === 'zero12') renderZero12Svg();
+            else renderLayersSvg();
+        }
+
+        // ==================== Tab 1: 取餐小号牌类比 SVG ====================
+        function renderAnalogySvg() {
+            const st = currentStep;
+            let html = `
+                <defs>
+                    <marker id="arr-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+                    </marker>
+                    <marker id="arr-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                    </marker>
+                    <marker id="arr-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                    </marker>
+                </defs>
+
+                <!-- 左侧：你的程序（顾客） -->
+                <rect x="10" y="14" width="132" height="150" rx="14" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2" />
+                <text x="76" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#1D4ED8">🧑 你的程序</text>
+                <text x="76" y="52" text-anchor="middle" font-size="10" font-weight="600" fill="#3B82F6">(就像去餐厅点餐的顾客)</text>
+
+                <!-- 右侧：操作系统后台（餐厅柜台） -->
+                <rect x="218" y="14" width="132" height="150" rx="14" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2" />
+                <text x="284" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#B45309">🏢 操作系统后台</text>
+                <text x="284" y="52" text-anchor="middle" font-size="10" font-weight="600" fill="#D97706">(就像管理订单的前台)</text>
+
+                <!-- 下方：硬盘里的真实文件（后厨做好的菜） -->
+                <rect x="24" y="218" width="312" height="94" rx="14" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.8" />
+                <text x="180" y="239" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">💾 硬盘深处的真实文件 (后厨)</text>
+                <rect x="42" y="249" width="276" height="48" rx="10" fill="#FFFFFF" stroke="${st === 3 ? '#059669' : '#CBD5E1'}" stroke-width="2" />
+                <text x="180" y="270" text-anchor="middle" font-size="11" font-weight="700" fill="#0F172A" class="mono">C:/学习资料/考研408/笔记.txt</text>
+                <text x="180" y="287" text-anchor="middle" font-size="10" font-weight="600" fill="#64748B">路径又长又绕，每次找它都要翻半天硬盘</text>
+            `;
+
+            if (st === 0) {
+                // 第0步：展示路径太长的烦恼
+                html += `
+                    <rect x="22" y="72" width="108" height="74" rx="10" fill="#FFFFFF" stroke="#93C5FD" />
+                    <text x="76" y="96" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E3A8A">我想读那个笔记</text>
+                    <text x="76" y="116" text-anchor="middle" font-size="9.5" font-weight="600" fill="#64748B">难道每次读写都要</text>
+                    <text x="76" y="132" text-anchor="middle" font-size="9.5" font-weight="700" fill="#E11D48">写一长串路径名？</text>
+
+                    <rect x="230" y="72" width="108" height="74" rx="10" fill="#FFFFFF" stroke="#FDE68A" />
+                    <text x="284" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400E">后台小本本</text>
+                    <text x="284" y="122" text-anchor="middle" font-size="10" font-weight="600" fill="#94A3B8">(暂无登记记录)</text>
+                `;
+            } else if (st === 1) {
+                // 第1步：open 领号牌 fd = 3
+                html += `
+                    <!-- 顾客拿到 3号小号牌 -->
+                    <rect x="24" y="68" width="104" height="82" rx="12" fill="#FEF3C7" stroke="#D97706" stroke-width="2.5" class="ticket-pop" />
+                    <text x="76" y="90" text-anchor="middle" font-size="10" font-weight="700" fill="#92400E">🎫 领到小号牌</text>
+                    <text x="76" y="118" text-anchor="middle" font-size="22" font-weight="700" fill="#B45309" class="mono">fd = 3</text>
+                    <text x="76" y="138" text-anchor="middle" font-size="9.5" font-weight="700" fill="#78350F">以后就凭数字 3 办事!</text>
+
+                    <!-- 后台小本本登记 -->
+                    <rect x="228" y="68" width="112" height="82" rx="10" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.8" />
+                    <text x="284" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="#B45309">📒 后台小本本登记</text>
+                    <rect x="236" y="96" width="96" height="44" rx="7" fill="#FFFBEB" />
+                    <text x="284" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F172A" class="mono">3号 → 笔记.txt</text>
+                    <text x="284" y="131" text-anchor="middle" font-size="9.5" font-weight="600" fill="#D97706">已绑定硬盘位置</text>
+
+                    <!-- 中间递牌箭头 -->
+                    <path d="M 216 108 L 146 108" fill="none" stroke="#D97706" stroke-width="3" marker-end="url(#arr-amber)" class="animate-flow" />
+                    <rect x="148" y="76" width="64" height="22" rx="6" fill="#D97706" />
+                    <text x="180" y="90" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">open发牌!</text>
+                `;
+            } else if (st === 2) {
+                // 第2步：举牌喊 read(3)
+                html += `
+                    <rect x="24" y="68" width="104" height="82" rx="12" fill="#DBEAFE" stroke="#2563EB" stroke-width="2.5" class="ticket-pop" />
+                    <text x="76" y="90" text-anchor="middle" font-size="10" font-weight="700" fill="#1E40AF">🙋‍♂️ 举起 3 号牌</text>
+                    <text x="76" y="116" text-anchor="middle" font-size="16" font-weight="700" fill="#1D4ED8" class="mono">read(3)</text>
+                    <text x="76" y="137" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1E3A8A">不用写长路径啦!</text>
+
+                    <rect x="228" y="68" width="112" height="82" rx="10" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.8" />
+                    <text x="284" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="#B45309">📒 收到请求：3号</text>
+                    <rect x="236" y="96" width="96" height="44" rx="7" fill="#FEF3C7" />
+                    <text x="284" y="114" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400E" class="mono">查3号 → 笔记.txt</text>
+                    <text x="284" y="131" text-anchor="middle" font-size="9.5" font-weight="700" fill="#059669">秒速定位完成!</text>
+
+                    <path d="M 144 108 L 214 108" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arr-blue)" class="animate-flow" />
+                    <rect x="148" y="76" width="64" height="22" rx="6" fill="#2563EB" />
+                    <text x="180" y="90" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">喊号读数据</text>
+                `;
+            } else {
+                // 第3步：后台取数据递给程序 + close(3) 退牌
+                html += `
+                    <rect x="24" y="68" width="104" height="82" rx="12" fill="#ECFDF5" stroke="#059669" stroke-width="2.2" />
+                    <text x="76" y="90" text-anchor="middle" font-size="10.5" font-weight="700" fill="#065F46">✅ 拿到笔记内容</text>
+                    <text x="76" y="113" text-anchor="middle" font-size="11" font-weight="700" fill="#047857" class="mono">close(3)</text>
+                    <text x="76" y="133" text-anchor="middle" font-size="9.5" font-weight="600" fill="#059669">用完归还3号牌</text>
+
+                    <rect x="228" y="68" width="112" height="82" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="1.8" />
+                    <text x="284" y="90" text-anchor="middle" font-size="10" font-weight="700" fill="#065F46">🚚 后台提取数据</text>
+                    <text x="284" y="113" text-anchor="middle" font-size="10" font-weight="700" fill="#0F172A">从硬盘搬出数据</text>
+                    <text x="284" y="133" text-anchor="middle" font-size="9.5" font-weight="600" fill="#047857">回收3号牌备用</text>
+
+                    <!-- 硬盘 -> 后台 -> 程序 数据流箭头 -->
+                    <path d="M 284 246 L 284 156" fill="none" stroke="#059669" stroke-width="2.8" marker-end="url(#arr-emerald)" class="animate-flow" />
+                    <path d="M 216 108 L 146 108" fill="none" stroke="#059669" stroke-width="2.8" marker-end="url(#arr-emerald)" class="animate-flow" />
+                    <rect x="148" y="76" width="64" height="22" rx="6" fill="#059669" />
+                    <text x="180" y="90" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">递送数据!</text>
+                `;
+            }
+
+            document.getElementById('svg-analogy').innerHTML = html;
+        }
+
+        // ==================== Tab 2: 为什么新文件总是 3？ SVG ====================
+        function renderZero12Svg() {
+            const st = currentStep;
+            const slots = [
+                { fd: 0, name: "标准输入 (stdin)",  device: "⌨️ 键盘", desc: "程序收打字找 0 号", active: st >= 1, color: "#2563EB", bg: "#EFF6FF" },
+                { fd: 1, name: "标准输出 (stdout)", device: "🖥️ 屏幕", desc: "程序打印字找 1 号", active: st >= 2, color: "#7C3AED", bg: "#F5F3FF" },
+                { fd: 2, name: "标准错误 (stderr)", device: "🚨 屏幕报错", desc: "程序报红错找 2 号", active: st >= 2, color: "#E11D48", bg: "#FFF1F2" },
+                { fd: 3, name: "你打开的第一个文件", device: "📄 笔记.txt", desc: "最小空位！领走 3 号", active: st >= 3, color: "#059669", bg: "#ECFDF5" }
+            ];
+
+            let html = `
+                <text x="180" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1E293B">每个程序口袋里的“号牌架” (数组下标 0, 1, 2, 3...)</text>
+            `;
+
+            slots.forEach((s, idx) => {
+                const y = 36 + idx * 60;
+                const isHighlight = (st === 1 && idx === 0) || (st === 2 && (idx === 1 || idx === 2)) || (st === 3 && idx === 3);
+                const stroke = s.active ? s.color : "#CBD5E1";
+                const fill = s.active ? s.bg : "#F8FAFC";
+                const strokeW = isHighlight ? "2.6" : "1.6";
+
+                html += `
+                    <rect x="14" y="${y}" width="332" height="50" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
+                    <!-- 左侧号牌数字 -->
+                    <rect x="24" y="${y + 8}" width="64" height="34" rx="8" fill="${s.active ? s.color : '#94A3B8'}" />
+                    <text x="56" y="${y + 30}" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF" class="mono">fd = ${s.fd}</text>
+
+                    <!-- 中间设备/文件 -->
+                    <text x="102" y="${y + 23}" font-size="12" font-weight="700" fill="#0F172A">${s.device}</text>
+                    <text x="102" y="${y + 40}" font-size="10" font-weight="600" fill="#64748B">${s.name}</text>
+
+                    <!-- 右侧大白话状态标签 -->
+                    <rect x="218" y="${y + 12}" width="118" height="26" rx="7" fill="#FFFFFF" stroke="${stroke}" stroke-width="1" />
+                    <text x="277" y="${y + 29}" text-anchor="middle" font-size="10" font-weight="700" fill="${s.active ? s.color : '#94A3B8'}">
+                        ${s.fd === 3 && st < 3 ? '⏳ 空闲等待分配' : s.desc}
+                    </text>
+                `;
+            });
+
+            document.getElementById('svg-zero12').innerHTML = html;
+        }
+
+        // ==================== Tab 3: 408 考场三层关系 SVG ====================
+        function renderLayersSvg() {
+            const st = currentStep;
+            const c1 = st >= 0 ? "#2563EB" : "#CBD5E1";
+            const c2 = st >= 1 ? "#7C3AED" : "#CBD5E1";
+            const c3 = st >= 2 ? "#059669" : "#CBD5E1";
+
+            let html = `
+                <defs>
+                    <marker id="ly-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED" />
+                    </marker>
+                    <marker id="ly-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                    </marker>
+                </defs>
+
+                <!-- 第1层 -->
+                <rect x="16" y="10" width="328" height="58" rx="12" fill="#EFF6FF" stroke="${c1}" stroke-width="${st === 0 ? '2.6' : '1.8'}" />
+                <text x="30" y="32" font-size="11.5" font-weight="700" fill="#1D4ED8">① 你手里的号牌：fd = 3</text>
+                <text x="30" y="52" font-size="10.5" font-weight="600" fill="#334155">只在本程序里有效（别人也有3号牌，互不冲突）</text>
+
+                <!-- 第2层 -->
+                <rect x="16" y="96" width="328" height="58" rx="12" fill="${st >= 1 ? '#F5F3FF' : '#F8FAFC'}" stroke="${c2}" stroke-width="${st === 1 ? '2.6' : '1.8'}" />
+                <text x="30" y="118" font-size="11.5" font-weight="700" fill="${st >= 1 ? '#6D28D9' : '#94A3B8'}">② 后台小本本：系统打开文件表</text>
+                <text x="30" y="138" font-size="10.5" font-weight="600" fill="${st >= 1 ? '#334155' : '#94A3B8'}">核心作用：专门记着【当前读到第几个字节了】</text>
+
+                <!-- 第3层 -->
+                <rect x="16" y="182" width="328" height="58" rx="12" fill="${st >= 2 ? '#ECFDF5' : '#F8FAFC'}" stroke="${c3}" stroke-width="${st === 2 ? '2.6' : '1.8'}" />
+                <text x="30" y="204" font-size="11.5" font-weight="700" fill="${st >= 2 ? '#047857' : '#94A3B8'}">③ 文件本体档案：内存 inode</text>
+                <text x="30" y="224" font-size="10.5" font-weight="600" fill="${st >= 2 ? '#334155' : '#94A3B8'}">核心作用：指明文件在【硬盘哪几个盘块】里</text>
+            `;
+
+            if (st >= 1) {
+                html += `<path d="M 180 68 L 180 92" fill="none" stroke="#7C3AED" stroke-width="2.8" marker-end="url(#ly-purple)" class="animate-flow" />`;
+            }
+            if (st >= 2) {
+                html += `<path d="M 180 154 L 180 178" fill="none" stroke="#059669" stroke-width="2.8" marker-end="url(#ly-emerald)" class="animate-flow" />`;
+            }
+
+            document.getElementById('svg-layers').innerHTML = html;
+        }
+
+        function nextStep() {
+            stopAutoPlay();
+            const maxStep = MODE_STEPS[currentMode].length - 1;
+            if (currentStep < maxStep) {
+                currentStep++;
+                render();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            stopAutoPlay();
+            if (currentStep > 0) {
+                currentStep--;
+                render();
+            }
+        }
+
+        function resetDemo() {
+            stopAutoPlay();
+            currentStep = 0;
+            render();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => render());
+    </script>
+</body>
+</html>

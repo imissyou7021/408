@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>从静态程序到动态进程与多线程：内部数据与硬件占用全景动画</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 14px 12px 44px;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    /* 顶部控制栏 */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-size: 18.5px;
+      font-weight: 800;
+      color: #111827;
+    }
+    .ctrl-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-indicator {
+      font-size: 13px;
+      font-weight: 800;
+      background: #f3f4f6;
+      padding: 6px 11px;
+      border-radius: 8px;
+      color: #111827;
+    }
+    .btn {
+      appearance: none;
+      border: 1.5px solid #111827;
+      background: #111827;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: #374151;
+    }
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .btn-outline {
+      background: #ffffff;
+      color: #111827;
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: #f3f4f6;
+    }
+
+    /* 状态提示条 */
+    .status-strip {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #2563eb;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .hint-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    /* 三大硬件舞台：磁盘 -> 内存 -> CPU */
+    .stage {
+      display: grid;
+      grid-template-columns: 0.85fr 1.45fr 1.15fr;
+      gap: 10px;
+      align-items: stretch;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 720px) {
+      .stage {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hw-col {
+      background: #fafafa;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+    .hw-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #111827;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed #d1d5db;
+    }
+    .hw-subtag {
+      font-size: 11px;
+      font-weight: 700;
+      color: #6b7280;
+    }
+
+    /* 通用可点击数据块 */
+    .mem-block {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 9px;
+      cursor: pointer;
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+    }
+    .mem-block:hover {
+      border-color: #111827;
+      transform: translateY(-1px);
+    }
+    .mem-block.selected {
+      outline: 2.5px solid #111827;
+      outline-offset: 1px;
+    }
+    .blk-head {
+      font-size: 12.5px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+    .blk-meta {
+      font-size: 11px;
+      color: #4b5563;
+      margin-top: 2px;
+    }
+
+    /* 隐藏/显现动画状态 */
+    .hidden-slot {
+      opacity: 0.16;
+      border-style: dashed;
+      filter: grayscale(1);
+    }
+    .active-kernel {
+      border-color: #ea580c;
+      background: #fff7ed;
+    }
+    .active-shared {
+      border-color: #16a34a;
+      background: #f0fdf4;
+    }
+    .active-t1 {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .active-t2 {
+      border-color: #7c3aed;
+      background: #f5f3ff;
+    }
+    .pulse-flow {
+      animation: pulseGlow 0.9s ease;
+    }
+    @keyframes pulseGlow {
+      0% { transform: scale(0.96); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+      50% { transform: scale(1.02); box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+
+    /* 内存分区框 */
+    .ram-zone {
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      padding: 7px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .zone-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: #6b7280;
+      display: flex;
+      justify-content: space-between;
+    }
+    .stack-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .tcb-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    /* CPU 内部核心与硬件部件 */
+    .cpu-shared-hw {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .core-box {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 7px 8px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    .core-box.run-c1 {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .core-box.run-c2 {
+      border-color: #7c3aed;
+      background: #f5f3ff;
+    }
+    .reg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin-top: 5px;
+    }
+    .reg-chip {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 3px 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-align: center;
+      color: #111827;
+    }
+
+    /* 共享 vs 私有图例条 */
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .lg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid #e5e7eb;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    /* 底部 X 光检查器 */
+    .inspector {
+      background: #ffffff;
+      border: 1.5px solid #111827;
+      border-radius: 11px;
+      padding: 11px 13px;
+    }
+    .ins-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .ins-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #111827;
+    }
+    .ins-badge {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      color: #111827;
+    }
+    .ins-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 12.8px;
+      color: #374151;
+    }
+    @media (max-width: 560px) {
+      .ins-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .ins-cell {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 7px;
+      padding: 7px 9px;
+    }
+    .ins-cell strong {
+      display: block;
+      font-size: 11.5px;
+      color: #6b7280;
+      margin-bottom: 2px;
+    }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <span class="badge">考研 408 操作系统 · 动画解剖图</span>
+        <h1>静态程序 → 动态进程 → 多线程：内部数据与硬件占用</h1>
+      </div>
+      <div class="ctrl-bar">
+        <button id="prevBtn" class="btn btn-outline" onclick="changeStep(-1)" disabled>◀ 上一步</button>
+        <span id="stepText" class="step-indicator">第 0 / 4 步</span>
+        <button id="nextBtn" class="btn" onclick="changeStep(1)">下一步 ▶</button>
+      </div>
+    </header>
+
+    <div class="status-strip">
+      <span id="stepBanner">第 0 步（静态程序）：仅躺在硬盘里的 App.exe 文件，不占任何内存和 CPU</span>
+      <span class="hint-pill">👆 点击任意方块可 X 光查看内部数据与硬件占用</span>
+    </div>
+
+    <!-- 图例 -->
+    <div class="legend-bar">
+      <span class="lg-item" style="background:#fff7ed; border-color:#fed7aa;"><span class="dot" style="background:#ea580c;"></span>内核管理区（OS 独占）</span>
+      <span class="lg-item" style="background:#f0fdf4; border-color:#bbf7d0;"><span class="dot" style="background:#16a34a;"></span>进程资源（全线程共享）</span>
+      <span class="lg-item" style="background:#eff6ff; border-color:#bfdbfe;"><span class="dot" style="background:#2563eb;"></span>线程 1 私有（Worker 1）</span>
+      <span class="lg-item" style="background:#f5f3ff; border-color:#ddd6fe;"><span class="dot" style="background:#7c3aed;"></span>线程 2 私有（Worker 2）</span>
+    </div>
+
+    <!-- 三大硬件舞台 -->
+    <div class="stage">
+      <!-- 1. 硬盘（外存） -->
+      <section class="hw-col">
+        <div class="hw-title">
+          <span>💽 硬盘（外存）</span>
+          <span class="hw-subtag">静态存储</span>
+        </div>
+
+        <div id="blk-exe" class="mem-block" style="border-color:#4b5563;" onclick="inspect('exe')">
+          <div class="blk-head"><span>📄 App.exe（静态程序）</span></div>
+          <div class="blk-meta">死文件：只有指令机器码 + 全局变量初值</div>
+        </div>
+
+        <div id="blk-diskio" class="mem-block hidden-slot" onclick="inspect('diskio')">
+          <div class="blk-head"><span>🔌 磁盘控制器 / DMA</span></div>
+          <div class="blk-meta">负责把代码段与数据段搬运进主存 RAM</div>
+        </div>
+
+        <div id="blk-files" class="mem-block hidden-slot" onclick="inspect('files')">
+          <div class="blk-head"><span>📂 打开的文件 / Socket</span></div>
+          <div class="blk-meta">进程申请的 I/O 句柄（所有线程共用）</div>
+        </div>
+      </section>
+
+      <!-- 2. 主存（RAM 物理内存） -->
+      <section class="hw-col">
+        <div class="hw-title">
+          <span>🧠 主存（RAM 物理内存）</span>
+          <span class="hw-subtag">进程实体驻地</span>
+        </div>
+
+        <!-- 内核空间 -->
+        <div class="ram-zone">
+          <div class="zone-label">
+            <span>内核空间（高地址 · 受硬件保护）</span>
+            <span>OS 管控</span>
+          </div>
+          <div id="blk-pcb" class="mem-block hidden-slot" onclick="inspect('pcb')">
+            <div class="blk-head"><span>🪪 PCB（进程控制块）</span><span style="font-size:11px; color:#c2410c;">进程唯一标志</span></div>
+            <div class="blk-meta">PID、页表指针、打开文件表、资源清单</div>
+          </div>
+
+          <div id="blk-pt" class="mem-block hidden-slot" onclick="inspect('pt')">
+            <div class="blk-head"><span>🗺️ 进程页表（Page Table）</span><span style="font-size:11px; color:#c2410c;">地址翻译地图</span></div>
+            <div class="blk-meta">虚拟页号 → 物理页框号（全进程共用一张）</div>
+          </div>
+
+          <div class="tcb-pair">
+            <div id="blk-tcb1" class="mem-block hidden-slot" onclick="inspect('tcb1')">
+              <div class="blk-head"><span>🎫 TCB 1 + 内核栈 1</span></div>
+              <div class="blk-meta">TID=1、状态、现场快照</div>
+            </div>
+            <div id="blk-tcb2" class="mem-block hidden-slot" onclick="inspect('tcb2')">
+              <div class="blk-head"><span>🎫 TCB 2 + 内核栈 2</span></div>
+              <div class="blk-meta">TID=2、状态、现场快照</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 用户空间 -->
+        <div class="ram-zone">
+          <div class="zone-label">
+            <span>用户空间（进程独立虚拟地址空间）</span>
+            <span>4GB 沙盒</span>
+          </div>
+          <div id="blk-text" class="mem-block hidden-slot" onclick="inspect('text')">
+            <div class="blk-head"><span>📜 代码段（Text）</span><span style="font-size:11px; color:#15803d;">共享·只读</span></div>
+            <div class="blk-meta">机器指令（如 main / func 函数体）</div>
+          </div>
+          <div id="blk-data" class="mem-block hidden-slot" onclick="inspect('data')">
+            <div class="blk-head"><span>📦 数据段（Data / BSS）</span><span style="font-size:11px; color:#15803d;">共享·可读写</span></div>
+            <div class="blk-meta">全局变量、static 静态变量</div>
+          </div>
+          <div id="blk-heap" class="mem-block hidden-slot" onclick="inspect('heap')">
+            <div class="blk-head"><span>🏗️ 堆空间（Heap）</span><span style="font-size:11px; color:#15803d;">共享·动态扩展</span></div>
+            <div class="blk-meta">malloc() / new 动态申请的对象内存</div>
+          </div>
+          <div class="stack-pair">
+            <div id="blk-s1" class="mem-block hidden-slot" onclick="inspect('s1')">
+              <div class="blk-head"><span>📚 用户栈 1</span><span style="font-size:10.5px; color:#1d4ed8;">T1 私有</span></div>
+              <div class="blk-meta">T1 局部变量、返回地址</div>
+            </div>
+            <div id="blk-s2" class="mem-block hidden-slot" onclick="inspect('s2')">
+              <div class="blk-head"><span>📚 用户栈 2</span><span style="font-size:10.5px; color:#6d28d9;">T2 私有</span></div>
+              <div class="blk-meta">T2 局部变量、返回地址</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. CPU 处理器 -->
+      <section class="hw-col">
+        <div class="hw-title">
+          <span>⚙️ CPU 处理器（执行引擎）</span>
+          <span class="hw-subtag">硬件算力</span>
+        </div>
+
+        <div class="cpu-shared-hw">
+          <div id="blk-cr3" class="mem-block hidden-slot" onclick="inspect('cr3')">
+            <div class="blk-head"><span>🧭 CR3 寄存器</span></div>
+            <div class="blk-meta">存进程页表物理基址</div>
+          </div>
+          <div id="blk-mmu" class="mem-block hidden-slot" onclick="inspect('mmu')">
+            <div class="blk-head"><span>⚡ MMU + TLB</span></div>
+            <div class="blk-meta">查页表与快表缓存</div>
+          </div>
+        </div>
+
+        <!-- Core 1 -->
+        <div id="blk-c1" class="core-box hidden-slot" onclick="inspect('c1')">
+          <div class="blk-head">
+            <span>🖥️ CPU Core 1（算术逻辑 ALU + 控制器）</span>
+            <span id="c1-tag" style="font-size:11px; color:#6b7280;">空闲</span>
+          </div>
+          <div class="blk-meta">正在运行：<strong>线程 1</strong>（按 PC₁ 取指执行）</div>
+          <div class="reg-grid">
+            <div class="reg-chip">PC₁</div>
+            <div class="reg-chip">SP₁</div>
+            <div class="reg-chip">GPRs₁</div>
+          </div>
+        </div>
+
+        <!-- Core 2 -->
+        <div id="blk-c2" class="core-box hidden-slot" onclick="inspect('c2')">
+          <div class="blk-head">
+            <span>🖥️ CPU Core 2（算术逻辑 ALU + 控制器）</span>
+            <span id="c2-tag" style="font-size:11px; color:#6b7280;">空闲</span>
+          </div>
+          <div class="blk-meta">正在运行：<strong>线程 2</strong>（按 PC₂ 取指执行）</div>
+          <div class="reg-grid">
+            <div class="reg-chip">PC₂</div>
+            <div class="reg-chip">SP₂</div>
+            <div class="reg-chip">GPRs₂</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 底部 X 光详情卡片 -->
+    <section class="inspector">
+      <div class="ins-top">
+        <span id="insTitle" class="ins-title">📄 App.exe（硬盘上的静态程序）</span>
+        <span id="insBadge" class="ins-badge">外存静态文件</span>
+      </div>
+      <div class="ins-grid">
+        <div class="ins-cell">
+          <strong>里面存了什么具体数据？</strong>
+          <span id="insData">编译好的二进制机器指令、只读常量、已初始化的全局变量初值（没有栈、没有堆、没有 PCB）。</span>
+        </div>
+        <div class="ins-cell">
+          <strong>占用了哪些硬件 & 归谁所有？</strong>
+          <span id="insHw">仅占用硬盘扇区空间；不占内存、不占 CPU、不占页表。双击运行后才由 OS 孵化为进程。</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let currentStep = 0;
+
+    const INFO = {
+      exe: {
+        title: '📄 App.exe（硬盘上的静态程序）',
+        badge: '外存静态文件',
+        data: '二进制机器指令（代码段模板）+ 全局变量初值表。内部没有堆、没有栈，也没有运行状态。',
+        hw: '仅占用硬盘存储扇区；双击启动时，操作系统按它的蓝图在内存中创建进程。'
+      },
+      diskio: {
+        title: '🔌 磁盘控制器与 DMA 通道',
+        badge: '外设 I/O 硬件',
+        data: '负责按页（通常 4KB）把硬盘扇区里的可执行文件指令和数据搬运到物理内存框中。',
+        hw: '占用主板 I/O 总线与 DMA 通道，搬运完成后发送外中断通知 CPU。'
+      },
+      files: {
+        title: '📂 打开的文件 / 网络 Socket',
+        badge: '进程级共享资源',
+        data: '进程打开的文件描述符表、读写指针、网络连接句柄。',
+        hw: '占用外设资源与内核文件表项；同一进程内所有线程均可读写这些文件。'
+      },
+      pcb: {
+        title: '🪪 PCB（进程控制块）',
+        badge: '内核区 · 进程存在的唯一标志',
+        data: '进程号（PID）、用户权限、页表起始地址、打开文件清单、资源分配记录。',
+        hw: '驻留在物理内存（RAM）受保护的内核空间中，由操作系统内核直接读写。'
+      },
+      pt: {
+        title: '🗺️ 进程页表（Page Table）',
+        badge: '内核区 · 全进程共享一张',
+        data: '虚拟页号到物理页框号的映射条目、读写/用户态权限位。',
+        hw: '存放在主存内核区；同一进程的所有线程共用这张页表，切换线程无需换页表。'
+      },
+      tcb1: {
+        title: '🎫 TCB 1 + 内核栈 1',
+        badge: '内核区 · 线程 1 私有',
+        data: '线程 ID（TID=1）、运行状态（就绪/运行/阻塞）、优先级，以及被切换下 CPU 时保存的寄存器快照。',
+        hw: '占用主存内核区；内核栈 1 专供线程 1 执行系统调用或陷入内核时使用。'
+      },
+      tcb2: {
+        title: '🎫 TCB 2 + 内核栈 2',
+        badge: '内核区 · 线程 2 私有',
+        data: '线程 ID（TID=2）、独立运行状态与寄存器快照，使线程 2 能独立于线程 1 接受 CPU 调度。',
+        hw: '占用主存内核区；在多核 CPU 上可与 TCB 1 同时被调度运行。'
+      },
+      text: {
+        title: '📜 代码段（Text Segment）',
+        badge: '用户空间 · 全进程共享',
+        data: '程序编译后的机器指令（如 main、渲染函数、网络接收函数）。属性为只读。',
+        hw: '占用主存物理页框；多个线程可同时执行同一段代码而互不破坏。'
+      },
+      data: {
+        title: '📦 数据段（Data / BSS）',
+        badge: '用户空间 · 全进程共享',
+        data: '全局变量、static 静态变量。所有线程直接读写同一份数据，可直接通信（需加锁互斥）。',
+        hw: '占用主存物理页框；线程间修改对彼此立即可见。'
+      },
+      heap: {
+        title: '🏗️ 堆空间（Heap）',
+        badge: '用户空间 · 全进程共享',
+        data: '运行期间通过 malloc() / new 动态申请的对象、数组、缓存池。向上动态增长。',
+        hw: '占用主存物理页框；只要拿到指针地址，任何线程都能访问。'
+      },
+      s1: {
+        title: '📚 用户栈 1（Thread 1 Stack）',
+        badge: '用户空间 · 线程 1 私有',
+        data: '线程 1 调用函数时的参数、局部变量、函数返回地址。向下动态增长。',
+        hw: '占用主存独立物理页框；与线程 2 的栈严格隔离，防止函数调用链互相覆盖。'
+      },
+      s2: {
+        title: '📚 用户栈 2（Thread 2 Stack）',
+        badge: '用户空间 · 线程 2 私有',
+        data: '线程 2 自己的函数调用链、局部变量和返回地址。',
+        hw: '占用主存独立物理页框；每新建一个线程，就必须分配一套新的用户栈 + 内核栈。'
+      },
+      cr3: {
+        title: '🧭 页表基址寄存器（CR3）',
+        badge: 'CPU 核心控制寄存器',
+        data: '存放当前正在运行进程的【进程页表】物理起始地址。',
+        hw: 'CPU 硬件寄存器；跨进程切换时必须改写 CR3，同进程线程切换时 CR3 保持不变。'
+      },
+      mmu: {
+        title: '⚡ MMU 内存管理单元 + TLB 快表',
+        badge: 'CPU 地址翻译硬件',
+        data: '利用 CR3 查页表并缓存最近用过的页表项（TLB），把线程发出的虚拟地址翻译成物理地址。',
+        hw: 'CPU 内部硬件电路；同进程线程切换时 TLB 全部保留有效，命中率极高。'
+      },
+      c1: {
+        title: '🖥️ CPU Core 1（线程 1 正在运行）',
+        badge: 'CPU 算力核心 · 线程独占一套寄存器',
+        data: '装入线程 1 的指令指针 PC₁、栈指针 SP₁ 和通用寄存器 GPRs₁，ALU 逐条执行指令。',
+        hw: '占用 CPU 核心 1 的运算器与寄存器组；线程 1 才是 CPU 调度的基本单位。'
+      },
+      c2: {
+        title: '🖥️ CPU Core 2（线程 2 并行运行）',
+        badge: 'CPU 算力核心 · 多核真正并行',
+        data: '装入线程 2 的 PC₂、SP₂ 和通用寄存器 GPRs₂，与 Core 1 共享同一张进程页表。',
+        hw: '占用 CPU 核心 2 的运算器与寄存器组；实现同一进程内多线程真正硬件并行。'
+      }
+    };
+
+    const STEPS = [
+      {
+        banner: '第 0 步（静态程序）：仅躺在硬盘里的 App.exe 文件，不占任何内存和 CPU',
+        focus: 'exe',
+        active: ['exe']
+      },
+      {
+        banner: '第 1 步（创建进程登记）：OS 在内存内核区分配 PCB、进程页表与主线程 TCB 1',
+        focus: 'pcb',
+        active: ['exe', 'pcb', 'pt', 'tcb1']
+      },
+      {
+        banner: '第 2 步（装入内存空间）：DMA 把代码/数据段搬入用户空间，开辟共享堆与私有栈 1',
+        focus: 'text',
+        active: ['exe', 'diskio', 'files', 'pcb', 'pt', 'tcb1', 'text', 'data', 'heap', 's1']
+      },
+      {
+        banner: '第 3 步（主线程上 CPU）：CR3 指向页表，线程 1 装入 Core 1（PC₁/SP₁）正式跑起来！',
+        focus: 'c1',
+        active: ['exe', 'files', 'pcb', 'pt', 'tcb1', 'text', 'data', 'heap', 's1', 'cr3', 'mmu', 'c1']
+      },
+      {
+        banner: '第 4 步（裂变出线程 2）：新增私有 TCB 2 + 用户栈 2，派往 Core 2 实现多核并行！',
+        focus: 'c2',
+        active: ['exe', 'files', 'pcb', 'pt', 'tcb1', 'tcb2', 'text', 'data', 'heap', 's1', 's2', 'cr3', 'mmu', 'c1', 'c2']
+      }
+    ];
+
+    const ALL_IDS = ['exe', 'diskio', 'files', 'pcb', 'pt', 'tcb1', 'tcb2', 'text', 'data', 'heap', 's1', 's2', 'cr3', 'mmu', 'c1', 'c2'];
+
+    const STYLE_MAP = {
+      pcb: 'active-kernel',
+      pt: 'active-kernel',
+      tcb1: 'active-t1',
+      tcb2: 'active-t2',
+      text: 'active-shared',
+      data: 'active-shared',
+      heap: 'active-shared',
+      files: 'active-shared',
+      s1: 'active-t1',
+      s2: 'active-t2',
+      cr3: 'active-kernel',
+      mmu: 'active-shared',
+      diskio: 'active-kernel'
+    };
+
+    function renderStep() {
+      const cfg = STEPS[currentStep];
+      document.getElementById('stepText').textContent = `第 ${currentStep} / 4 步`;
+      document.getElementById('stepBanner').textContent = cfg.banner;
+      document.getElementById('prevBtn').disabled = currentStep === 0;
+      document.getElementById('nextBtn').disabled = currentStep === STEPS.length - 1;
+
+      const activeSet = new Set(cfg.active);
+
+      ALL_IDS.forEach(id => {
+        const el = document.getElementById('blk-' + id);
+        if (!el) return;
+
+        if (id === 'c1' || id === 'c2') {
+          el.className = 'core-box';
+          if (activeSet.has(id)) {
+            el.classList.add(id === 'c1' ? 'run-c1' : 'run-c2', 'pulse-flow');
+            document.getElementById(id + '-tag').textContent = '🟢 运行中';
+            document.getElementById(id + '-tag').style.color = id === 'c1' ? '#1d4ed8' : '#6d28d9';
+          } else {
+            el.classList.add('hidden-slot');
+            document.getElementById(id + '-tag').textContent = '空闲';
+            document.getElementById(id + '-tag').style.color = '#6b7280';
+          }
+          return;
+        }
+
+        el.className = 'mem-block';
+        if (activeSet.has(id)) {
+          if (STYLE_MAP[id]) el.classList.add(STYLE_MAP[id]);
+          el.classList.add('pulse-flow');
+        } else {
+          el.classList.add('hidden-slot');
+        }
+      });
+
+      inspect(cfg.focus);
+    }
+
+    function changeStep(delta) {
+      const next = currentStep + delta;
+      if (next < 0 || next >= STEPS.length) return;
+      currentStep = next;
+      renderStep();
+    }
+
+    function inspect(id) {
+      document.querySelectorAll('.mem-block, .core-box').forEach(el => el.classList.remove('selected'));
+      const target = document.getElementById('blk-' + id);
+      if (target) target.classList.add('selected');
+
+      const info = INFO[id];
+      if (!info) return;
+      document.getElementById('insTitle').textContent = info.title;
+      document.getElementById('insBadge').textContent = info.badge;
+      document.getElementById('insData').textContent = info.data;
+      document.getElementById('insHw').textContent = info.hw;
+    }
+
+    renderStep();
+  </script>
+</body>
+</html>

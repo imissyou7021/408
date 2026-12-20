@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研408：上溢出（Overflow）与下溢出（Underflow）全图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 上溢出警报红 */
+        .state-overflow {
+            background-color: #fff1f2 !important;
+            border-color: #e11d48 !important;
+            box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.16);
+        }
+
+        /* 下溢出琥珀橙 */
+        .state-underflow {
+            background-color: #fffbeb !important;
+            border-color: #d97706 !important;
+            box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
+        }
+
+        /* 正常科技蓝 */
+        .state-normal {
+            background-color: #eff6ff !important;
+            border-color: #2563eb !important;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        /* 安全归零翡翠绿 */
+        .state-safe {
+            background-color: #ecfdf5 !important;
+            border-color: #10b981 !important;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+        }
+
+        /* 自定义滑块 */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #e2e8f0;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 3px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+            margin-top: -7px;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 3个胶囊切换 Tab -->
+        <header class="shrink-0">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block"></span>
+                    <h1 class="text-[14.5px] font-black text-slate-900 tracking-tight">上溢出 (Overflow) 与下溢出 (Underflow)</h1>
+                </div>
+                <span id="header-badge" class="font-mono-code text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    步骤 0/5
+                </span>
+            </div>
+
+            <!-- 3个胶囊 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    1. 计组浮点数溢出
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. 栈/队列上下溢
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. 408易错陷阱表
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 计组浮点数上溢与下溢 ==================== -->
+        <section id="view-tab-1" class="my-auto py-1.5 flex-1 flex flex-col justify-between gap-2">
+
+            <!-- 7区间正负对称数轴 SVG 舞台 -->
+            <div class="card-pure rounded-2xl p-2.5">
+                <div class="flex items-center justify-between mb-1 px-0.5 text-[10px] font-bold">
+                    <span class="text-slate-700">IEEE 754 单精度浮点数数轴（7大区间）：</span>
+                    <span id="fp-zone-pill" class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-black">正规格化数区</span>
+                </div>
+
+                <!-- SVG 数轴 -->
+                <div class="w-full h-[142px] select-none">
+                    <svg id="fp-svg" viewBox="0 0 360 142" class="w-full h-full overflow-visible">
+                        <!-- 7个区间背景色块 (y=46 .. 76) -->
+                        <!-- 1. 负上溢区: 6..54 -->
+                        <rect x="6" y="46" width="48" height="28" rx="4" fill="#ffe4e6" stroke="#fb7185" stroke-width="1" />
+                        <text x="30" y="63" text-anchor="middle" font-size="8.5" font-weight="900" fill="#be123c">负上溢</text>
+
+                        <!-- 2. 负规格化区: 54..128 -->
+                        <rect x="54" y="46" width="74" height="28" fill="#dbeafe" stroke="#60a5fa" stroke-width="1" />
+                        <text x="91" y="63" text-anchor="middle" font-size="8.5" font-weight="900" fill="#1d4ed8">负规格化数</text>
+
+                        <!-- 3. 负下溢区: 128..172 -->
+                        <rect id="rect-neg-under" x="128" y="46" width="44" height="28" fill="#fef3c7" stroke="#f59e0b" stroke-width="1" />
+                        <text x="150" y="63" text-anchor="middle" font-size="8" font-weight="900" fill="#b45309">负下溢</text>
+
+                        <!-- 4. 原点 0: 172..188 -->
+                        <rect x="172" y="46" width="16" height="28" fill="#dcfce7" stroke="#10b981" stroke-width="1.2" />
+                        <text x="180" y="63" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="900" fill="#047857">0</text>
+
+                        <!-- 5. 正下溢区: 188..232 -->
+                        <rect id="rect-pos-under" x="188" y="46" width="44" height="28" fill="#fef3c7" stroke="#f59e0b" stroke-width="1" />
+                        <text x="210" y="63" text-anchor="middle" font-size="8" font-weight="900" fill="#b45309">正下溢</text>
+
+                        <!-- 6. 正规格化区: 232..306 -->
+                        <rect x="232" y="46" width="74" height="28" fill="#dbeafe" stroke="#60a5fa" stroke-width="1" />
+                        <text x="269" y="63" text-anchor="middle" font-size="8.5" font-weight="900" fill="#1d4ed8">正规格化数</text>
+
+                        <!-- 7. 正上溢区: 306..354 -->
+                        <rect x="306" y="46" width="48" height="28" rx="4" fill="#ffe4e6" stroke="#fb7185" stroke-width="1" />
+                        <text x="330" y="63" text-anchor="middle" font-size="8.5" font-weight="900" fill="#be123c">正上溢</text>
+
+                        <!-- 边界刻度与 408 数值标注 -->
+                        <!-- -Max -->
+                        <line x1="54" y1="42" x2="54" y2="82" stroke="#e11d48" stroke-width="1.4" stroke-dasharray="2 2" />
+                        <text x="54" y="92" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="800" fill="#be123c">-(2-2⁻²³)×2¹²⁷</text>
+
+                        <!-- -Min -->
+                        <line x1="128" y1="42" x2="128" y2="82" stroke="#d97706" stroke-width="1.4" stroke-dasharray="2 2" />
+                        <text x="128" y="106" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="800" fill="#b45309">-2⁻¹²⁶</text>
+
+                        <!-- +Min -->
+                        <line x1="232" y1="42" x2="232" y2="82" stroke="#d97706" stroke-width="1.4" stroke-dasharray="2 2" />
+                        <text x="232" y="106" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="800" fill="#b45309">+2⁻¹²⁶</text>
+
+                        <!-- +Max -->
+                        <line x1="306" y1="42" x2="306" y2="82" stroke="#e11d48" stroke-width="1.4" stroke-dasharray="2 2" />
+                        <text x="306" y="92" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="800" fill="#be123c">+(2-2⁻²³)×2¹²⁷</text>
+
+                        <!-- 阶码范围注释条 -->
+                        <text x="91" y="124" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">阶码 E ∈ [-126, 127]</text>
+                        <text x="180" y="124" text-anchor="middle" font-size="8" font-weight="800" fill="#d97706">E &lt; -126 (太靠近0)</text>
+                        <text x="269" y="124" text-anchor="middle" font-size="8" font-weight="700" fill="#475569">阶码 E ∈ [-126, 127]</text>
+
+                        <!-- 非规格化数渐进下溢高亮条 (默认隐藏，Step 5 显现) -->
+                        <g id="subnormal-overlay" opacity="0">
+                            <rect x="130" y="48" width="100" height="24" rx="4" fill="#10b981" fill-opacity="0.28" stroke="#059669" stroke-width="1.6" />
+                            <text x="180" y="39" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">✨ IEEE 754 非规格化数 (E_移=0, M≠0) 填补缝隙</text>
+                        </g>
+
+                        <!-- 动态数值指针 (y=12..45) -->
+                        <g id="fp-pointer" transform="translate(265, 0)">
+                            <rect x="-46" y="2" width="92" height="20" rx="10" fill="#2563eb" />
+                            <text id="fp-ptr-label" x="0" y="15" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="800" fill="#ffffff">+1.5 × 2¹⁰</text>
+                            <line x1="0" y1="22" x2="0" y2="44" stroke="#2563eb" stroke-width="2.2" />
+                            <polygon points="-5,38 5,38 0,46" fill="#2563eb" />
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 机器处理结果与阶码状态仪表盘 -->
+            <div id="fp-status-card" class="card-pure state-normal rounded-2xl p-2.5">
+                <div class="grid grid-cols-2 gap-2 font-mono-code text-[11px]">
+                    <div class="bg-white/90 border border-slate-200/80 rounded-xl px-2.5 py-1.5">
+                        <div class="text-[9.5px] font-sans font-bold text-slate-500">当前阶码真值 E / 8位移码</div>
+                        <div id="fp-exp-val" class="text-[12.5px] font-black text-blue-700 mt-0.5">E = +10 (移码 137)</div>
+                    </div>
+                    <div class="bg-white/90 border border-slate-200/80 rounded-xl px-2.5 py-1.5">
+                        <div class="text-[9.5px] font-sans font-bold text-slate-500">硬件处理动作</div>
+                        <div id="fp-hw-action" class="text-[12px] font-black text-emerald-700 mt-0.5">正常存储 · 精度无损</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 手动滑动测试条（可随时拖动改变数值/指数） -->
+            <div class="card-pure rounded-2xl px-3 py-2 bg-slate-50/80">
+                <div class="flex items-center justify-between text-[10.5px] font-bold mb-1">
+                    <span class="text-slate-700">🎚️ 手动拖动数值滑块（随时测试各区间）：</span>
+                    <span id="fp-slider-hint" class="font-mono-code text-blue-700">正规格化区</span>
+                </div>
+                <input id="fp-slider" type="range" min="-100" max="100" value="55" class="w-full" oninput="onFpSliderChange(this.value)">
+                <div class="flex justify-between font-mono-code text-[9px] text-slate-400 mt-0.5">
+                    <span>负上溢(-∞)</span>
+                    <span>负下溢</span>
+                    <span>0</span>
+                    <span>正下溢</span>
+                    <span>正上溢(+∞)</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: 数据结构栈/队列上溢与下溢 ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1.5 flex-1 flex-col justify-between gap-2">
+
+            <!-- 顺序栈可视化舞台 (容量 MAXSIZE = 4, 下标 0..3) -->
+            <div class="card-pure rounded-2xl p-3 flex-1 flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[12px] font-black text-slate-900">顺序栈容器 (MAXSIZE = 4)</span>
+                        <span id="stack-state-pill" class="font-mono-code text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">正常状态</span>
+                    </div>
+                    <span id="stack-top-badge" class="font-mono-code text-[11px] font-black px-2 py-0.5 rounded-md bg-slate-900 text-white">
+                        top = 2
+                    </span>
+                </div>
+
+                <!-- 竖向栈桶 + top 指针 -->
+                <div class="my-auto py-2 flex items-center justify-center gap-4">
+                    <!-- 左侧 top 指针指示列 -->
+                    <div class="flex flex-col-reverse gap-1.5 font-mono-code text-[10.5px] font-black w-[78px] text-right">
+                        <div id="ptr-slot-0" class="h-9 flex items-center justify-end text-transparent">top →</div>
+                        <div id="ptr-slot-1" class="h-9 flex items-center justify-end text-transparent">top →</div>
+                        <div id="ptr-slot-2" class="h-9 flex items-center justify-end text-blue-600">top →</div>
+                        <div id="ptr-slot-3" class="h-9 flex items-center justify-end text-transparent">top →</div>
+                    </div>
+
+                    <!-- 中间栈桶 (U型开口向上) -->
+                    <div id="stack-bucket" class="w-[148px] border-x-2 border-b-2 border-slate-400 rounded-b-2xl p-1.5 flex flex-col-reverse gap-1.5 bg-slate-50/50 relative">
+                        <!-- 上溢警报横幅 -->
+                        <div id="stack-overflow-banner" class="hidden absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-black text-[10px] shadow-sm">
+                            🚨 上溢 Overflow！栈满越界
+                        </div>
+
+                        <div id="stack-cell-0" class="h-9 rounded-xl border border-blue-300 bg-blue-50 flex items-center justify-between px-3 font-mono-code">
+                            <span class="text-[10px] text-slate-400">[0]</span>
+                            <span class="text-[13px] font-black text-blue-800">10</span>
+                        </div>
+                        <div id="stack-cell-1" class="h-9 rounded-xl border border-blue-300 bg-blue-50 flex items-center justify-between px-3 font-mono-code">
+                            <span class="text-[10px] text-slate-400">[1]</span>
+                            <span class="text-[13px] font-black text-blue-800">20</span>
+                        </div>
+                        <div id="stack-cell-2" class="h-9 rounded-xl border border-blue-300 bg-blue-50 flex items-center justify-between px-3 font-mono-code">
+                            <span class="text-[10px] text-slate-400">[2]</span>
+                            <span class="text-[13px] font-black text-blue-800">30</span>
+                        </div>
+                        <div id="stack-cell-3" class="h-9 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-between px-3 font-mono-code">
+                            <span class="text-[10px] text-slate-400">[3]</span>
+                            <span class="text-[11px] font-bold text-slate-300">空槽位</span>
+                        </div>
+                    </div>
+
+                    <!-- 右侧图例与栈底指针 -->
+                    <div class="flex flex-col justify-between h-[168px] text-[10px] font-bold text-slate-500 w-[82px]">
+                        <div class="text-rose-600">↑ 满栈顶 (3)</div>
+                        <div id="ptr-slot-minus1" class="font-mono-code text-slate-400">top = -1 (栈空)</div>
+                        <div class="text-slate-600">↓ 栈底 (0)</div>
+                    </div>
+                </div>
+
+                <!-- 亲自操作 Push / Pop 按钮条 -->
+                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
+                    <button onclick="manualPush()" class="py-2 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 font-black text-[11.5px] border border-blue-200 transition-all">
+                        ⬇️ 手动 Push (入栈)
+                    </button>
+                    <button onclick="manualPop()" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 font-black text-[11.5px] border border-amber-200 transition-all">
+                        ⬆️ 手动 Pop (出栈)
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 408 考场易错陷阱对比表 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1.5 flex-1 flex-col justify-between gap-2">
+
+            <!-- 核心对照表 -->
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="bg-slate-900 text-white px-3 py-1.5 text-[11px] font-black flex items-center justify-between">
+                    <span>📊 计组 vs 数据结构“上溢/下溢”终极对照</span>
+                    <span class="text-[9.5px] font-normal text-amber-300">408 高频易混</span>
+                </div>
+                <div class="grid grid-cols-12 bg-slate-100 px-2.5 py-1 text-[10px] font-black text-slate-600 border-b border-slate-200">
+                    <div class="col-span-3">类型</div>
+                    <div class="col-span-4 text-rose-700">上溢出 (Overflow)</div>
+                    <div class="col-span-5 text-amber-700">下溢出 (Underflow)</div>
+                </div>
+                <div class="divide-y divide-slate-200 text-[10.5px]">
+                    <div class="grid grid-cols-12 px-2.5 py-2 items-start">
+                        <div class="col-span-3 font-black text-blue-700">计组<br>浮点数</div>
+                        <div class="col-span-4 pr-1 text-slate-700 leading-snug">
+                            <strong>绝对值太大</strong>（阶码 &gt; 最大阶），分<strong>正上溢</strong>与<strong>负上溢</strong>。
+                        </div>
+                        <div class="col-span-5 text-slate-700 leading-snug">
+                            <strong>绝对值太小、太靠近 0</strong>（阶码 &lt; 最小阶），分<strong>正下溢</strong>与<strong>负下溢</strong>。
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2.5 py-2 bg-rose-50/40 items-start">
+                        <div class="col-span-3 font-black text-slate-800">硬件<br>处理方式</div>
+                        <div class="col-span-4 pr-1 font-bold text-rose-700 leading-snug">
+                            🚨 严重错误！触发<strong>溢出中断</strong>，结果置为 ±∞。
+                        </div>
+                        <div class="col-span-5 font-bold text-emerald-700 leading-snug">
+                            ✅ <strong>不报错、不中断！</strong>直接按<strong>“机器零”</strong>处理（或非规格化数渐进下溢）。
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-12 px-2.5 py-2 items-start">
+                        <div class="col-span-3 font-black text-purple-700">数据结构<br>栈/队列</div>
+                        <div class="col-span-4 pr-1 text-slate-700 leading-snug">
+                            容器<strong>已满</strong>（如 <code class="font-mono-code">top==Max-1</code>）仍强行入栈/入队。
+                        </div>
+                        <div class="col-span-5 text-slate-700 leading-snug">
+                            容器<strong>已空</strong>（如 <code class="font-mono-code">top==-1</code>）仍强行出栈/出队。
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 408 必考 2 大超级陷阱 -->
+            <div class="space-y-1.5">
+                <div class="bg-rose-50/80 border border-rose-200 rounded-2xl px-3 py-2 text-[11px]">
+                    <div class="font-black text-rose-900 mb-0.5">⚠️ 陷阱一：“负上溢”是数太小还是绝对值太大？</div>
+                    <p class="text-slate-700 leading-snug">
+                        <strong>是绝对值太大（负得太多，如 -10⁵⁰）！</strong>口诀：<strong>远离 0 叫上溢，靠近 0 叫下溢</strong>。正负号只决定往左跑还是往右跑。
+                    </p>
+                </div>
+
+                <div class="bg-amber-50/80 border border-amber-200 rounded-2xl px-3 py-2 text-[11px]">
+                    <div class="font-black text-amber-900 mb-0.5">⚠️ 陷阱二：为什么浮点“下溢”不触发溢出中断？</div>
+                    <p class="text-slate-700 leading-snug">
+                        因为下溢说明结果已经小到 <code class="font-mono-code font-bold">10⁻⁴⁵</code> 级别，在工程计算中<strong>近似等于 0 是完全合理的</strong>，机器直接当作 <strong>0（机器零）</strong>继续往下算即可。
+                    </p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 3. 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态白话解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-blue-700">准备开始：点击“下一步”看浮点数上下溢</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">STEP 0</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    在你的 5 个云盘文档里还没有专门讲“上溢/下溢”的图解。点击 <strong>“下一步”</strong>，5 步彻底搞懂计组与数据结构里的上下溢！
+                </p>
+            </div>
+
+            <!-- Tab 1 & Tab 2 步进按钮组 -->
+            <div id="step-controls" class="grid grid-cols-4 gap-2">
+                <button onclick="resetStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (1/5)
+                </button>
+            </div>
+
+            <!-- Tab 3 快捷跳转组 -->
+            <div id="tab3-controls" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 看浮点数数轴
+                </button>
+                <button onclick="switchTab(2)" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    去玩顺序栈上下溢 →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        const state = {
+            tab: 1,
+            step1: 0, // 0..5
+            fpSlider: 55, // -100..100
+            showSubnormal: false,
+            step2: 0, // 0..4
+            stack: [10, 20, 30], // 初始3个元素，top=2
+            stackAlert: 'normal' // 'normal' | 'overflow' | 'underflow'
+        };
+
+        // Tab 1 引导步骤
+        const TAB1_STEPS = [
+            {
+                slider: 55, subnormal: false,
+                tag: 'STEP 0 · 正常区',
+                title: '初始状态：落在【正规格化数区】',
+                desc: '当前数值 <code class="font-mono-code font-bold">+1.5 × 2¹⁰</code>，阶码 E=10 在 [-126, 127] 安全范围内，机器正常存储。点击 <strong>“下一步”</strong> 让指数不断变大！'
+            },
+            {
+                slider: 92, subnormal: false,
+                tag: 'STEP 1 · 正上溢',
+                title: '第 1 步：指数太大冲破上限 → 触发【正上溢 Overflow】',
+                desc: '运算后阶码变成 <code class="font-mono-code font-bold text-rose-600">+130 (&gt;127)</code>，超出最大值 +(2-2⁻²³)×2¹²⁷！<strong>正上溢是严重错误</strong>，触发溢出中断并置为 <strong>+∞</strong>。'
+            },
+            {
+                slider: -92, subnormal: false,
+                tag: 'STEP 2 · 负上溢',
+                title: '第 2 步：负数绝对值太大 → 触发【负上溢 Overflow】',
+                desc: '注意考场第一大坑：数值变成 <code class="font-mono-code font-bold text-rose-600">-1.5 × 2¹³⁰</code>（负得太多，远离 0），这叫<strong>负上溢</strong>（不是下溢！），同样报错置为 <strong>-∞</strong>。'
+            },
+            {
+                slider: 18, subnormal: false,
+                tag: 'STEP 3 · 正下溢',
+                title: '第 3 步：数值太小太靠近 0 → 触发【正下溢 Underflow】',
+                desc: '当两个极小数相乘使阶码变成 <code class="font-mono-code font-bold text-amber-700">-135 (&lt;-126)</code>，落入 0 和 +2⁻¹²⁶ 之间的缝隙！<strong>下溢不报错</strong>，硬件直接当作 <strong>“机器零”</strong> 处理。'
+            },
+            {
+                slider: -18, subnormal: false,
+                tag: 'STEP 4 · 负下溢',
+                title: '第 4 步：负方向太靠近 0 → 触发【负下溢 Underflow】',
+                desc: '同理，<code class="font-mono-code font-bold text-amber-700">-1.5 × 2⁻¹³⁵</code> 落在 -2⁻¹²⁶ 与 0 之间，叫<strong>负下溢</strong>。依然不触发中断，直接按 <strong>机器零 (0)</strong> 处理。'
+            },
+            {
+                slider: 18, subnormal: true,
+                tag: 'STEP 5 · 渐进下溢',
+                title: '第 5 步：IEEE 754 黑科技——用【非规格化数】填补下溢区',
+                desc: '为了让极小数平滑过渡到 0，IEEE 754 规定当<strong>阶码全 0 且尾数非 0</strong> 时，表示<strong>非规格化数</strong>（隐藏位变 0），把下溢缝隙填满（即<strong>渐进下溢</strong>）。'
+            }
+        ];
+
+        // Tab 2 顺序栈引导步骤
+        const TAB2_STEPS = [
+            {
+                stack: [10, 20, 30], alert: 'normal',
+                tag: 'STEP 0 · 栈正常',
+                title: '初始顺序栈：容量 4，当前有 3 个元素 (top = 2)',
+                desc: '栈顶指针 <code class="font-mono-code font-bold">top = 2</code>，下标 [3] 还剩 1 个空位。点击 <strong>“下一步”</strong> 先把栈填满！'
+            },
+            {
+                stack: [10, 20, 30, 40], alert: 'normal',
+                tag: 'STEP 1 · 栈满临界',
+                title: '第 1 步：执行 Push(40) → 栈刚好装满 (top = 3)',
+                desc: '此时 <code class="font-mono-code font-bold text-blue-700">top == MAXSIZE - 1 (即 3)</code>，达到<strong>栈满临界条件</strong>，还没有溢出。'
+            },
+            {
+                stack: [10, 20, 30, 40], alert: 'overflow',
+                tag: 'STEP 2 · 栈上溢',
+                title: '第 2 步：栈满仍强行 Push(50) → 触发【上溢 Overflow】',
+                desc: '容器已经装满却还要往里塞，指针越界到下标 [4]，触发<strong>上溢（Overflow）</strong>，属于程序逻辑/内存错误，必须拒绝入栈！'
+            },
+            {
+                stack: [], alert: 'normal',
+                tag: 'STEP 3 · 栈空临界',
+                title: '第 3 步：连续 Pop 清空所有元素 → 到达栈空 (top = -1)',
+                desc: '所有元素全部出栈后，<code class="font-mono-code font-bold">top = -1</code>，达到<strong>栈空临界条件</strong>。'
+            },
+            {
+                stack: [], alert: 'underflow',
+                tag: 'STEP 4 · 栈下溢',
+                title: '第 4 步：栈空仍强行 Pop() → 触发【下溢 Underflow】',
+                desc: '容器里已经空空如也却还要往外取，触发<strong>下溢（Underflow）</strong>。在括号匹配、迷宫求解等算法中，<strong>栈下溢常作为算法正常结束的标志</strong>！'
+            }
+        ];
+
+        function switchTab(t) {
+            state.tab = t;
+            render();
+        }
+
+        function resetStep() {
+            if (state.tab === 1) {
+                state.step1 = 0;
+                state.fpSlider = TAB1_STEPS[0].slider;
+                state.showSubnormal = false;
+            } else if (state.tab === 2) {
+                state.step2 = 0;
+                state.stack = [...TAB2_STEPS[0].stack];
+                state.stackAlert = 'normal';
+            }
+            render();
+        }
+
+        function prevStep() {
+            if (state.tab === 1 && state.step1 > 0) {
+                state.step1--;
+                state.fpSlider = TAB1_STEPS[state.step1].slider;
+                state.showSubnormal = TAB1_STEPS[state.step1].subnormal;
+            } else if (state.tab === 2 && state.step2 > 0) {
+                state.step2--;
+                state.stack = [...TAB2_STEPS[state.step2].stack];
+                state.stackAlert = TAB2_STEPS[state.step2].alert;
+            }
+            render();
+        }
+
+        function nextStep() {
+            if (state.tab === 1 && state.step1 < TAB1_STEPS.length - 1) {
+                state.step1++;
+                state.fpSlider = TAB1_STEPS[state.step1].slider;
+                state.showSubnormal = TAB1_STEPS[state.step1].subnormal;
+            } else if (state.tab === 2 && state.step2 < TAB2_STEPS.length - 1) {
+                state.step2++;
+                state.stack = [...TAB2_STEPS[state.step2].stack];
+                state.stackAlert = TAB2_STEPS[state.step2].alert;
+            }
+            render();
+        }
+
+        function onFpSliderChange(val) {
+            state.fpSlider = parseInt(val, 10);
+            renderTab1(true);
+        }
+
+        function manualPush() {
+            if (state.stack.length >= 4) {
+                state.stackAlert = 'overflow';
+            } else {
+                const nextVal = (state.stack.length + 1) * 10;
+                state.stack.push(nextVal);
+                state.stackAlert = 'normal';
+            }
+            renderTab2(true);
+        }
+
+        function manualPop() {
+            if (state.stack.length === 0) {
+                state.stackAlert = 'underflow';
+            } else {
+                state.stack.pop();
+                state.stackAlert = 'normal';
+            }
+            renderTab2(true);
+        }
+
+        function render() {
+            [1, 2, 3].forEach(i => {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                const view = document.getElementById(`view-tab-${i}`);
+                if (state.tab === i) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            const stepCtrl = document.getElementById('step-controls');
+            const tab3Ctrl = document.getElementById('tab3-controls');
+            const badge = document.getElementById('header-badge');
+
+            if (state.tab === 1) {
+                stepCtrl.classList.remove('hidden');
+                stepCtrl.classList.add('grid');
+                tab3Ctrl.classList.add('hidden');
+                tab3Ctrl.classList.remove('grid');
+                badge.textContent = `步骤 ${state.step1}/${TAB1_STEPS.length - 1}`;
+                renderTab1(false);
+            } else if (state.tab === 2) {
+                stepCtrl.classList.remove('hidden');
+                stepCtrl.classList.add('grid');
+                tab3Ctrl.classList.add('hidden');
+                tab3Ctrl.classList.remove('grid');
+                badge.textContent = `步骤 ${state.step2}/${TAB2_STEPS.length - 1}`;
+                renderTab2(false);
+            } else {
+                stepCtrl.classList.add('hidden');
+                stepCtrl.classList.remove('grid');
+                tab3Ctrl.classList.remove('hidden');
+                tab3Ctrl.classList.add('grid');
+                badge.textContent = '408 必考对比';
+                renderTab3();
+            }
+        }
+
+        function updateNavBtns(cur, max, doneLabel) {
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = cur === 0;
+            btnPrev.className = cur === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (cur === max) {
+                btnNext.disabled = true;
+                btnNext.textContent = doneLabel;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = `下一步 (${cur + 1}/${max})`;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+        }
+
+        /**
+         * 渲染 Tab 1：计组浮点数数轴与仪表盘
+         */
+        function renderTab1(fromSlider) {
+            updateNavBtns(state.step1, TAB1_STEPS.length - 1, '浮点数上下溢演示完成 ✓');
+            const v = state.fpSlider;
+            document.getElementById('fp-slider').value = v;
+
+            // 映射滑块 -100..100 到 SVG x 坐标 24..336
+            const ptrX = 180 + (v / 100) * 154;
+            const ptrGroup = document.getElementById('fp-pointer');
+            ptrGroup.setAttribute('transform', `translate(${ptrX.toFixed(1)}, 0)`);
+
+            const ptrRect = ptrGroup.querySelector('rect');
+            const ptrLine = ptrGroup.querySelector('line');
+            const ptrPoly = ptrGroup.querySelector('polygon');
+            const ptrLabel = document.getElementById('fp-ptr-label');
+
+            const zonePill = document.getElementById('fp-zone-pill');
+            const statusCard = document.getElementById('fp-status-card');
+            const expVal = document.getElementById('fp-exp-val');
+            const hwAction = document.getElementById('fp-hw-action');
+            const sliderHint = document.getElementById('fp-slider-hint');
+
+            // 非规格化数覆盖层
+            document.getElementById('subnormal-overlay').setAttribute('opacity', state.showSubnormal ? '1' : '0');
+
+            let zoneName = '';
+            let colorHex = '#2563eb';
+            let signStr = v >= 0 ? '+' : '-';
+            let absV = Math.abs(v);
+
+            if (absV === 0) {
+                zoneName = '机器真零 (0)';
+                colorHex = '#10b981';
+                ptrLabel.textContent = '0.0 (真零)';
+                expVal.textContent = 'E_移 = 0, M = 0';
+                hwAction.textContent = '精确零值 · 正常存储';
+                hwAction.className = 'text-[12px] font-black text-emerald-700 mt-0.5';
+                statusCard.className = 'card-pure state-safe rounded-2xl p-2.5';
+                zonePill.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black';
+            } else if (absV < 34) {
+                // 下溢区 (128..172 或 188..232)
+                zoneName = v > 0 ? '正下溢区 (Underflow)' : '负下溢区 (Underflow)';
+                colorHex = state.showSubnormal ? '#059669' : '#d97706';
+                const expNum = -127 - Math.round((34 - absV) * 0.6);
+                ptrLabel.textContent = `${signStr}1.5 × 2^${expNum}`;
+                expVal.textContent = state.showSubnormal ? 'E_移 = 0, M ≠ 0 (非规格化)' : `E = ${expNum} (< -126)`;
+                hwAction.textContent = state.showSubnormal ? '渐进下溢 · 保留微弱精度' : '不报错！直接按“机器零”处理';
+                hwAction.className = state.showSubnormal ? 'text-[11.5px] font-black text-emerald-700 mt-0.5' : 'text-[11.5px] font-black text-amber-700 mt-0.5';
+                statusCard.className = state.showSubnormal ? 'card-pure state-safe rounded-2xl p-2.5' : 'card-pure state-underflow rounded-2xl p-2.5';
+                zonePill.className = state.showSubnormal
+                    ? 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black'
+                    : 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black';
+            } else if (absV <= 82) {
+                // 规格化区
+                zoneName = v > 0 ? '正规格化数区' : '负规格化数区';
+                colorHex = '#2563eb';
+                const expNum = Math.round(((absV - 34) / 48) * 253) - 126;
+                ptrLabel.textContent = `${signStr}1.5 × 2^${expNum}`;
+                expVal.textContent = `E = ${expNum} (移码 ${expNum + 127})`;
+                hwAction.textContent = '正常规格化存储 · 精度最高';
+                hwAction.className = 'text-[11.5px] font-black text-blue-700 mt-0.5';
+                statusCard.className = 'card-pure state-normal rounded-2xl p-2.5';
+                zonePill.className = 'px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-black';
+            } else {
+                // 上溢区
+                zoneName = v > 0 ? '正上溢区 (Overflow)' : '负上溢区 (Overflow)';
+                colorHex = '#e11d48';
+                const expNum = 128 + Math.round((absV - 82) * 0.5);
+                ptrLabel.textContent = `${signStr}1.5 × 2^${expNum}`;
+                expVal.textContent = `E = +${expNum} (> +127 超限!)`;
+                hwAction.textContent = `🚨 溢出中断！置为 ${signStr}∞`;
+                hwAction.className = 'text-[11.5px] font-black text-rose-600 mt-0.5';
+                statusCard.className = 'card-pure state-overflow rounded-2xl p-2.5';
+                zonePill.className = 'px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-black';
+            }
+
+            ptrRect.setAttribute('fill', colorHex);
+            ptrLine.setAttribute('stroke', colorHex);
+            ptrPoly.setAttribute('fill', colorHex);
+            zonePill.textContent = zoneName;
+            sliderHint.textContent = zoneName;
+
+            if (!fromSlider) {
+                const cur = TAB1_STEPS[state.step1];
+                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', cur.tag, cur.title, cur.desc);
+            } else {
+                setExplain(
+                    'bg-slate-50 border-slate-200', 'text-slate-800', '手动滑块测试',
+                    `当前落入：${zoneName}`,
+                    absV > 82
+                        ? `绝对值过大冲破 2¹²⁷，硬件立即触发<strong>上溢中断</strong>并置为 ${signStr}∞。`
+                        : (absV < 34 && absV > 0
+                            ? `数值太小靠近 0，硬件<strong>不触发中断</strong>，直接按<strong>机器零</strong>处理。`
+                            : `阶码落在 [-126, 127] 之间，属于正常规格化数。`)
+                );
+            }
+        }
+
+        /**
+         * 渲染 Tab 2：顺序栈上溢与下溢
+         */
+        function renderTab2(fromManual) {
+            updateNavBtns(state.step2, TAB2_STEPS.length - 1, '顺序栈上下溢演示完成 ✓');
+            const topIdx = state.stack.length - 1;
+
+            document.getElementById('stack-top-badge').textContent = `top = ${topIdx}`;
+
+            // 更新 4 个栈槽位与左侧 top 指针
+            for (let i = 0; i < 4; i++) {
+                const cell = document.getElementById(`stack-cell-${i}`);
+                const ptr = document.getElementById(`ptr-slot-${i}`);
+                const hasVal = i < state.stack.length;
+
+                if (hasVal) {
+                    const isTop = i === topIdx;
+                    cell.className = isTop
+                        ? 'h-9 rounded-xl border-2 border-blue-600 bg-blue-50 flex items-center justify-between px-3 font-mono-code shadow-2xs'
+                        : 'h-9 rounded-xl border border-blue-200 bg-blue-50/50 flex items-center justify-between px-3 font-mono-code';
+                    cell.innerHTML = `<span class="text-[10px] text-slate-400">[${i}]</span><span class="text-[13px] font-black text-blue-800">${state.stack[i]}</span>`;
+                } else {
+                    cell.className = 'h-9 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-between px-3 font-mono-code';
+                    cell.innerHTML = `<span class="text-[10px] text-slate-400">[${i}]</span><span class="text-[11px] font-bold text-slate-300">空槽位</span>`;
+                }
+
+                ptr.className = (i === topIdx)
+                    ? 'h-9 flex items-center justify-end text-blue-600 font-black'
+                    : 'h-9 flex items-center justify-end text-transparent';
+            }
+
+            const minus1Ptr = document.getElementById('ptr-slot-minus1');
+            minus1Ptr.className = topIdx === -1
+                ? 'font-mono-code text-amber-700 font-black bg-amber-100 px-1.5 py-0.5 rounded'
+                : 'font-mono-code text-slate-400';
+
+            const bucket = document.getElementById('stack-bucket');
+            const ovBanner = document.getElementById('stack-overflow-banner');
+            const statePill = document.getElementById('stack-state-pill');
+
+            if (state.stackAlert === 'overflow') {
+                bucket.className = 'w-[148px] border-x-2 border-b-2 border-rose-500 rounded-b-2xl p-1.5 flex flex-col-reverse gap-1.5 bg-rose-50/40 relative';
+                ovBanner.classList.remove('hidden');
+                statePill.textContent = '🚨 上溢 Overflow';
+                statePill.className = 'font-mono-code text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+            } else if (state.stackAlert === 'underflow') {
+                bucket.className = 'w-[148px] border-x-2 border-b-2 border-amber-500 rounded-b-2xl p-1.5 flex flex-col-reverse gap-1.5 bg-amber-50/40 relative';
+                ovBanner.classList.add('hidden');
+                statePill.textContent = '⚠️ 下溢 Underflow';
+                statePill.className = 'font-mono-code text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+            } else {
+                bucket.className = 'w-[148px] border-x-2 border-b-2 border-slate-400 rounded-b-2xl p-1.5 flex flex-col-reverse gap-1.5 bg-slate-50/50 relative';
+                ovBanner.classList.add('hidden');
+                statePill.textContent = topIdx === -1 ? '栈空 (top=-1)' : (topIdx === 3 ? '栈满 (top=3)' : '正常状态');
+                statePill.className = 'font-mono-code text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-700';
+            }
+
+            if (!fromManual) {
+                const cur = TAB2_STEPS[state.step2];
+                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', cur.tag, cur.title, cur.desc);
+            } else {
+                if (state.stackAlert === 'overflow') {
+                    setExplain('bg-rose-50/80 border-rose-200', 'text-rose-800', '手动测试 · 上溢', '栈已满 (top=3)，无法继续 Push！', '顺序栈空间固定，栈满继续入栈即发生<strong>上溢（Overflow）</strong>，必须判错拒绝。');
+                } else if (state.stackAlert === 'underflow') {
+                    setExplain('bg-amber-50/80 border-amber-200', 'text-amber-800', '手动测试 · 下溢', '栈已空 (top=-1)，无法继续 Pop！', '栈空继续出栈即发生<strong>下溢（Underflow）</strong>，通常代表所有待处理元素已出栈完毕。');
+                } else {
+                    setExplain('bg-slate-50 border-slate-200', 'text-blue-700', '手动测试 · 正常', `操作成功！当前栈内元素个数 = ${state.stack.length} (top=${topIdx})`, '继续点击 <strong>Push</strong> 直到满栈体验上溢，或连续点击 <strong>Pop</strong> 直到空栈体验下溢！');
+                }
+            }
+        }
+
+        function renderTab3() {
+            setExplain(
+                'bg-slate-50 border-slate-200', 'text-slate-800', '408 考场总结',
+                '一句话背死：上溢是“撑爆了”（报错），下溢是“见底了”（归零/结束）',
+                '计组考浮点数<strong>下溢变机器零不报错</strong>，数据结构考顺序栈/循环队列的<strong>判满（防上溢）与判空（防下溢）</strong>。'
+            );
+        }
+
+        function setExplain(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

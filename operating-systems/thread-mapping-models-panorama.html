@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>线程三种映射模型同屏全景对比动画（升级版）：N:1 vs 1:1 vs N:M</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 14px 12px 44px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+    h1 {
+      font-size: 18px;
+      font-weight: 800;
+      color: #111827;
+    }
+
+    /* 控制栏 */
+    .ctrl-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 640px) {
+      .ctrl-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .ctrl-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1.5px solid #d1d5db;
+      border-radius: 9px;
+      padding: 8px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #111827;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ctrl-btn:hover {
+      border-color: #111827;
+    }
+    .ctrl-btn.active {
+      background: #111827;
+      color: #ffffff;
+      border-color: #111827;
+    }
+
+    /* 因果提示条 */
+    .causal-box {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-left: 5px solid #2563eb;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      color: #1e293b;
+      margin-bottom: 12px;
+    }
+    .causal-box.warn {
+      background: #fef2f2;
+      border-color: #fecaca;
+      border-left-color: #dc2626;
+      color: #7f1d1d;
+    }
+
+    /* 排除1:N弹窗卡 */
+    .no-1n-card {
+      display: none;
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      color: #78350f;
+    }
+    .no-1n-card.show {
+      display: block;
+    }
+
+    /* 同一进程大外框 */
+    .process-wrapper {
+      border: 2px solid #111827;
+      border-radius: 14px;
+      padding: 10px;
+      background: #fafafa;
+      margin-bottom: 14px;
+    }
+    .proc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px dashed #cbd5e1;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .proc-note {
+      font-size: 11px;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    /* 三列同屏 */
+    .cols-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+    }
+    @media (max-width: 760px) {
+      .cols-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+    .model-col {
+      background: #ffffff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 11px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .model-col.best {
+      border-color: #16a34a;
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.08);
+    }
+    .col-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .col-title {
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+    .rank-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .rank-bad { background: #fee2e2; color: #991b1b; }
+    .rank-best { background: #dcfce7; color: #14532d; }
+    .rank-mid { background: #e0e7ff; color: #1e40af; }
+
+    .service-obj {
+      font-size: 11px;
+      font-weight: 700;
+      background: #f3f4f6;
+      color: #374151;
+      padding: 4px 7px;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .svg-box {
+      width: 100%;
+      text-align: center;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 4px 2px;
+    }
+
+    .cores-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .core {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 4px 2px;
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .c-run { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    .c-stop { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .c-idle { background: #f3f4f6; border-color: #d1d5db; color: #9ca3af; }
+
+    .col-summary {
+      font-size: 11.5px;
+      color: #374151;
+      background: #f8fafc;
+      border-radius: 6px;
+      padding: 6px 7px;
+    }
+
+    /* 自测题 */
+    .quiz-card {
+      background: #fafafa;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .quiz-head {
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .q-item {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+    }
+    .q-text {
+      font-size: 12.5px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .q-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    @media (max-width: 540px) {
+      .q-opts {
+        grid-template-columns: 1fr;
+      }
+    }
+    .opt {
+      appearance: none;
+      background: #f9fafb;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .opt.ok { background: #dcfce7; border-color: #16a34a; color: #14532d; font-weight: 800; }
+    .opt.no { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .exp {
+      display: none;
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: #334155;
+      background: #f8fafc;
+      border-left: 3px solid #2563eb;
+      padding: 5px 8px;
+      border-radius: 5px;
+    }
+    .exp.show { display: block; }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">考研 408 操作系统 · 同屏全景对比</span>
+      <h1>线程三种映射模型同屏对比：多对一(N:1) vs 一对一(1:1) vs 多对多(N:M)</h1>
+    </header>
+
+    <div class="ctrl-bar">
+      <button class="ctrl-btn active" onclick="setScene('normal', this)">① 正常多线程并发</button>
+      <button class="ctrl-btn" onclick="setScene('block', this)">② ULT 2 发起阻塞读盘</button>
+      <button class="ctrl-btn" onclick="setScene('switch', this)">③ 线程切换（T1 → T2）</button>
+      <button class="ctrl-btn" onclick="toggle1N(this)">④ 为什么没有“一对多”？</button>
+    </div>
+
+    <div id="causalBox" class="causal-box">
+      <strong>① 正常并发状态：</strong>三列均属于<strong>同一进程 A</strong>。看底层 CPU 核心占用：<code>N:1</code> 只能占 1 个核；<code>1:1</code> 占满 3 个核并发最强；<code>N:M</code> 占满配额的 2 个核。
+    </div>
+
+    <div id="no1NCard" class="no-1n-card">
+      <strong>🚫 考场排雷：为什么不存在“一对多（1:N）”线程模型？</strong><br />
+      单个用户级线程（ULT）是一串<strong>顺序执行的指令流</strong>，同一时刻只能在一个 CPU 核心上跑，无法把 1 个串行线程劈成多半同时塞进多个内核级线程（KLT）里执行。选择题见到“一对多模型”直接排除！
+    </div>
+
+    <!-- 同一进程大外框 -->
+    <div class="process-wrapper">
+      <div class="proc-header">
+        <span>🏭 同一进程 A 内部（共享同一地址空间、全局变量、打开文件）</span>
+        <span class="proc-note">⚠️ 同一进程的 KLT 绝不跨进程服务其他进程</span>
+      </div>
+
+      <div class="cols-3">
+        <!-- 列 1：多对一 -->
+        <div class="model-col">
+          <div class="col-top">
+            <span class="col-title">多对一（N:1）</span>
+            <span class="rank-tag rank-bad">并发最差</span>
+          </div>
+          <div class="service-obj">内核服务对象：整个进程 A（1 个实体）</div>
+          <div id="svg-n1" class="svg-box"></div>
+          <div id="cores-n1" class="cores-row"></div>
+          <div id="sum-n1" class="col-summary"></div>
+        </div>
+
+        <!-- 列 2：一对一 -->
+        <div class="model-col best">
+          <div class="col-top">
+            <span class="col-title" style="color:#15803d;">一对一（1:1）</span>
+            <span class="rank-tag rank-best">🏆 并发最强</span>
+          </div>
+          <div class="service-obj">内核服务对象：各自专属 KLT（3 个）</div>
+          <div id="svg-11" class="svg-box"></div>
+          <div id="cores-11" class="cores-row"></div>
+          <div id="sum-11" class="col-summary"></div>
+        </div>
+
+        <!-- 列 3：多对多 -->
+        <div class="model-col">
+          <div class="col-top">
+            <span class="col-title" style="color:#1d4ed8;">多对多（N:M）</span>
+            <span class="rank-tag rank-mid">折中均衡</span>
+          </div>
+          <div class="service-obj">内核服务对象：进程 A 的 2 张 KLT 工牌</div>
+          <div id="svg-nm" class="svg-box"></div>
+          <div id="cores-nm" class="cores-row"></div>
+          <div id="sum-nm" class="col-summary"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 题直击痛点自测 -->
+    <div class="quiz-card">
+      <div class="quiz-head">
+        <span>🎯 直击痛点 3 题自测</span>
+        <span id="qScore" style="color:#2563eb;">得分：0 / 3</span>
+      </div>
+      <div id="quizBox"></div>
+    </div>
+  </div>
+
+  <script>
+    function renderSVGs(scene) {
+      // N:1 SVG
+      const n1Blocked = scene === 'block';
+      const uFill = n1Blocked ? '#fee2e2' : '#eff6ff';
+      const uStroke = n1Blocked ? '#dc2626' : '#2563eb';
+      const kFill = n1Blocked ? '#fee2e2' : '#dcfce7';
+      const kStroke = n1Blocked ? '#dc2626' : '#16a34a';
+      const lineColor = n1Blocked ? '#dc2626' : '#64748b';
+      const switchBadge = scene === 'switch' ? '<text x="130" y="62" font-size="10" font-weight="bold" text-anchor="middle" fill="#15803d">⚡ 用户态直接切（极快）</text>' : '';
+
+      document.getElementById('svg-n1').innerHTML = `
+        <svg width="260" height="145" viewBox="0 0 260 145">
+          <rect x="14" y="8" width="66" height="26" rx="5" fill="${uFill}" stroke="${uStroke}" stroke-width="1.5"/>
+          <text x="47" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">${n1Blocked ? 'ULT1 陪葬' : 'ULT 1'}</text>
+          <rect x="97" y="8" width="66" height="26" rx="5" fill="${n1Blocked ? '#fecaca' : uFill}" stroke="${uStroke}" stroke-width="1.8"/>
+          <text x="130" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">${n1Blocked ? 'ULT2 阻塞' : 'ULT 2'}</text>
+          <rect x="180" y="8" width="66" height="26" rx="5" fill="${uFill}" stroke="${uStroke}" stroke-width="1.5"/>
+          <text x="213" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">${n1Blocked ? 'ULT3 陪葬' : 'ULT 3'}</text>
+
+          <line x1="47" y1="34" x2="130" y2="96" stroke="${lineColor}" stroke-width="1.6"/>
+          <line x1="130" y1="34" x2="130" y2="96" stroke="${lineColor}" stroke-width="2"/>
+          <line x1="213" y1="34" x2="130" y2="96" stroke="${lineColor}" stroke-width="1.6"/>
+
+          <line x1="8" y1="68" x2="252" y2="68" stroke="#dc2626" stroke-dasharray="4,3" stroke-width="1.3"/>
+          ${switchBadge}
+
+          <rect x="65" y="96" width="130" height="34" rx="7" fill="${kFill}" stroke="${kStroke}" stroke-width="1.8"/>
+          <text x="130" y="117" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">${n1Blocked ? '🔴 唯一 KLT 挂起' : '1 个 KLT（进程整体）'}</text>
+        </svg>`;
+
+      // 1:1 SVG
+      const s11 = scene === 'switch' ? '<text x="130" y="62" font-size="10" font-weight="bold" text-anchor="middle" fill="#d97706">⚠️ 陷入内核态切换（较慢）</text>' : '';
+      document.getElementById('svg-11').innerHTML = `
+        <svg width="260" height="145" viewBox="0 0 260 145">
+          <rect x="14" y="8" width="66" height="26" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="47" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">ULT 1</text>
+          <rect x="97" y="8" width="66" height="26" rx="5" fill="${n1Blocked ? '#fee2e2' : '#eff6ff'}" stroke="${n1Blocked ? '#dc2626' : '#2563eb'}" stroke-width="1.8"/>
+          <text x="130" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">${n1Blocked ? 'ULT2 阻塞' : 'ULT 2'}</text>
+          <rect x="180" y="8" width="66" height="26" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="213" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">ULT 3</text>
+
+          <line x1="47" y1="34" x2="47" y2="96" stroke="#16a34a" stroke-width="2"/>
+          <line x1="130" y1="34" x2="130" y2="96" stroke="${n1Blocked ? '#dc2626' : '#16a34a'}" stroke-width="2"/>
+          <line x1="213" y1="34" x2="213" y2="96" stroke="#16a34a" stroke-width="2"/>
+
+          <line x1="8" y1="68" x2="252" y2="68" stroke="#dc2626" stroke-dasharray="4,3" stroke-width="1.3"/>
+          ${s11}
+
+          <rect x="14" y="96" width="66" height="34" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+          <text x="47" y="117" font-size="11" font-weight="bold" text-anchor="middle" fill="#14532d">KLT 1 🟢</text>
+          <rect x="97" y="96" width="66" height="34" rx="6" fill="${n1Blocked ? '#fee2e2' : '#dcfce7'}" stroke="${n1Blocked ? '#dc2626' : '#16a34a'}" stroke-width="1.8"/>
+          <text x="130" y="117" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">${n1Blocked ? 'KLT 2 🔴' : 'KLT 2 🟢'}</text>
+          <rect x="180" y="96" width="66" height="34" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+          <text x="213" y="117" font-size="11" font-weight="bold" text-anchor="middle" fill="#14532d">KLT 3 🟢</text>
+        </svg>`;
+
+      // N:M SVG
+      const nmLines = n1Blocked
+        ? `<line x1="47" y1="34" x2="82" y2="96" stroke="#16a34a" stroke-width="1.8"/>
+           <line x1="130" y1="34" x2="178" y2="96" stroke="#dc2626" stroke-width="1.8"/>
+           <line x1="213" y1="34" x2="82" y2="96" stroke="#16a34a" stroke-dasharray="3,2" stroke-width="2"/>`
+        : `<line x1="47" y1="34" x2="82" y2="96" stroke="#2563eb" stroke-width="1.8"/>
+           <line x1="130" y1="34" x2="178" y2="96" stroke="#2563eb" stroke-width="1.8"/>
+           <line x1="213" y1="34" x2="178" y2="96" stroke="#2563eb" stroke-width="1.8"/>`;
+
+      document.getElementById('svg-nm').innerHTML = `
+        <svg width="260" height="145" viewBox="0 0 260 145">
+          <rect x="14" y="8" width="66" height="26" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="47" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">ULT 1</text>
+          <rect x="97" y="8" width="66" height="26" rx="5" fill="${n1Blocked ? '#fee2e2' : '#eff6ff'}" stroke="${n1Blocked ? '#dc2626' : '#2563eb'}" stroke-width="1.8"/>
+          <text x="130" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">${n1Blocked ? 'ULT2 阻塞' : 'ULT 2'}</text>
+          <rect x="180" y="8" width="66" height="26" rx="5" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+          <text x="213" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="#14532d">${n1Blocked ? 'ULT3 改连' : 'ULT 3'}</text>
+
+          ${nmLines}
+
+          <line x1="8" y1="68" x2="252" y2="68" stroke="#dc2626" stroke-dasharray="4,3" stroke-width="1.3"/>
+
+          <rect x="38" y="96" width="88" height="34" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+          <text x="82" y="117" font-size="11" font-weight="bold" text-anchor="middle" fill="#14532d">KLT 1 🟢</text>
+          <rect x="134" y="96" width="88" height="34" rx="6" fill="${n1Blocked ? '#fee2e2' : '#dcfce7'}" stroke="${n1Blocked ? '#dc2626' : '#16a34a'}" stroke-width="1.8"/>
+          <text x="178" y="117" font-size="11" font-weight="bold" text-anchor="middle" fill="#111827">${n1Blocked ? 'KLT 2 🔴' : 'KLT 2 🟢'}</text>
+        </svg>`;
+    }
+
+    function setScene(scene, btn) {
+      document.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('no1NCard').classList.remove('show');
+
+      renderSVGs(scene);
+      const box = document.getElementById('causalBox');
+
+      if (scene === 'normal') {
+        box.className = 'causal-box';
+        box.innerHTML = '<strong>① 正常并发状态：</strong>三列均属于<strong>同一进程 A</strong>。看底层 CPU 核心占用：<code>N:1</code> 只能占 1 个核；<code>1:1</code> 占满 3 个核并发最强；<code>N:M</code> 占满配额的 2 个核。';
+        document.getElementById('cores-n1').innerHTML = '<div class="core c-run">Core1 🟢</div><div class="core c-idle">Core2 闲</div><div class="core c-idle">Core3 闲</div>';
+        document.getElementById('cores-11').innerHTML = '<div class="core c-run">Core1 🟢</div><div class="core c-run">Core2 🟢</div><div class="core c-run">Core3 🟢</div>';
+        document.getElementById('cores-nm').innerHTML = '<div class="core c-run">Core1 🟢</div><div class="core c-run">Core2 🟢</div><div class="core c-idle">Core3 闲</div>';
+
+        document.getElementById('sum-n1').innerHTML = '最多占 <strong>1 核</strong>，无法多核真并行。';
+        document.getElementById('sum-11').innerHTML = '3 线程占 <strong>3 核</strong>，并行度拉满。';
+        document.getElementById('sum-nm').innerHTML = '2 张工牌占 <strong>2 核</strong>，兼顾轻量与并行。';
+      } else if (scene === 'block') {
+        box.className = 'causal-box warn';
+        box.innerHTML = '<strong>② 因果链（用户态发起 → 内核态挂起）：</strong><br />• <strong>起因（用户态）</strong>：<code>ULT 2</code> 调用阻塞式读盘 <code>read()</code>。<br />• <strong>落点（内核态）</strong>：<code>N:1</code> 唯一 KLT 被挂起导致<strong>全进程瘫痪</strong>；<code>1:1</code> 仅 <code>KLT 2</code> 挂起，左右两核照常跑；<code>N:M</code> 中 <code>ULT 3</code> 立刻改连 <code>KLT 1</code> 继续运行！';
+        document.getElementById('cores-n1').innerHTML = '<div class="core c-stop">Core1 🔴停</div><div class="core c-idle">Core2 闲</div><div class="core c-idle">Core3 闲</div>';
+        document.getElementById('cores-11').innerHTML = '<div class="core c-run">Core1 🟢</div><div class="core c-stop">Core2 🔴停</div><div class="core c-run">Core3 🟢</div>';
+        document.getElementById('cores-nm').innerHTML = '<div class="core c-run">Core1 🟢</div><div class="core c-stop">Core2 🔴停</div><div class="core c-idle">Core3 闲</div>';
+
+        document.getElementById('sum-n1').innerHTML = '❌ <strong>一堵全堵</strong>，全部用户线程陪葬。';
+        document.getElementById('sum-11').innerHTML = '✅ <strong>互不连坐</strong>，其余两核满速运行。';
+        document.getElementById('sum-nm').innerHTML = '✅ <strong>动态改连</strong>，空闲 KLT 1 接管运行。';
+      } else if (scene === 'switch') {
+        box.className = 'causal-box';
+        box.innerHTML = '<strong>③ 线程切换开销对比：</strong><code>N:1</code> 在用户态由线程库直接切换，<strong>不进内核、速度极快</strong>；<code>1:1</code> 每次切换都必须陷入内核态由 OS 调度，<strong>模式切换开销较大</strong>。';
+        document.getElementById('cores-n1').innerHTML = '<div class="core c-run">Core1 🟢</div><div class="core c-idle">Core2 闲</div><div class="core c-idle">Core3 闲</div>';
+        document.getElementById('cores-11').innerHTML = '<div class="core c-run">Core1 🟢</div><div class="core c-run">Core2 🟢</div><div class="core c-run">Core3 🟢</div>';
+        document.getElementById('cores-nm').innerHTML = '<div class="core c-run">Core1 🟢</div><div class="core c-run">Core2 🟢</div><div class="core c-idle">Core3 闲</div>';
+
+        document.getElementById('sum-n1').innerHTML = '✅ <strong>切换极快</strong>（免用户态/内核态切换）。';
+        document.getElementById('sum-11').innerHTML = '⚠️ <strong>切换较慢</strong>（每次切线程都要进内核）。';
+        document.getElementById('sum-nm').innerHTML = '⚖️ 同 KLT 内切换快，但调度算法最复杂。';
+      }
+    }
+
+    function toggle1N(btn) {
+      document.getElementById('no1NCard').classList.toggle('show');
+    }
+
+    const QUIZZES = [
+      {
+        q: '1.【进程归属】在多对多（N:M）线程模型中，某进程对应的 M 个内核级线程（KLT）服务于（ ）。',
+        opts: ['A. 仅属于该同一个进程，共享其地址空间', 'B. 供系统内所有进程跨进程自由抢占使用'],
+        ans: 0,
+        exp: '正确！线程映射模型是单个进程内部的组织结构，M 个 KLT 全部归属该同一进程，绝不跨进程服务。'
+      },
+      {
+        q: '2.【内核服务对象】在多对一（N:1）模型中，当某个用户级线程发起阻塞式 I/O 时，内核实际挂起的是（ ）。',
+        opts: ['A. 仅该用户级线程，同进程其他线程继续跑', 'B. 整个进程对应的唯一内核调度实体（导致全进程阻塞）'],
+        ans: 1,
+        exp: '正确！N:1 下内核看不见内部多个用户线程，只按整个进程服务，一堵全堵。'
+      },
+      {
+        q: '3.【并发排名】以下哪种线程模型的并发性（多核并行与抗阻塞能力）最高？（ ）',
+        opts: ['A. 一对一（1:1）模型', 'B. 一对多（1:N）模型'],
+        ans: 0,
+        exp: '正确！一对一（1:1）并发性最强；操作系统中根本不存在“一对多（1:N）”线程模型。'
+      }
+    ];
+
+    let qDone = new Set();
+    let qRight = 0;
+
+    function renderQuiz() {
+      document.getElementById('quizBox').innerHTML = QUIZZES.map((item, i) => `
+        <div class="q-item">
+          <div class="q-text">${item.q}</div>
+          <div class="q-opts">
+            ${item.opts.map((o, j) => `<button class="opt" id="q${i}_${j}" onclick="pick(${i},${j})">${o}</button>`).join('')}
+          </div>
+          <div class="exp" id="e${i}">${item.exp}</div>
+        </div>
+      `).join('');
+    }
+
+    function pick(i, j) {
+      if (qDone.has(i)) return;
+      qDone.add(i);
+      const item = QUIZZES[i];
+      item.opts.forEach((_, k) => {
+        const b = document.getElementById(`q${i}_${k}`);
+        b.disabled = true;
+        if (k === item.ans) b.classList.add('ok');
+        else if (k === j) b.classList.add('no');
+      });
+      if (j === item.ans) qRight++;
+      document.getElementById('qScore').textContent = `得分：${qRight} / ${QUIZZES.length}`;
+      document.getElementById(`e${i}`).classList.add('show');
+    }
+
+    setScene('normal', document.querySelector('.ctrl-btn'));
+    renderQuiz();
+  </script>
+</body>
+</html>

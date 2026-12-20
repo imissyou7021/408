@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>进程上下文 = 进程的“游戏存档”（极简图解版）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 14px 12px 44px;
+    }
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+    h1 {
+      font-size: 19px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .sub {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    /* 3 个组成卡片 */
+    .cards-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .part-card {
+      border-radius: 11px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .part-card:active {
+      transform: scale(0.98);
+    }
+    .c-cpu {
+      background: #fffbeb;
+      border: 2px solid #f59e0b;
+      color: #78350f;
+    }
+    .c-user {
+      background: #eff6ff;
+      border: 2px solid #3b82f6;
+      color: #1e3a8a;
+    }
+    .c-sys {
+      background: #f0fdf4;
+      border: 2px solid #22c55e;
+      color: #14532d;
+    }
+    .part-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+    .part-desc {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* 动画舞台 */
+    .stage {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 13px;
+      padding: 11px;
+      margin-bottom: 14px;
+    }
+    .stage-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+    .svg-wrap {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 9px;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    @keyframes flow {
+      to { stroke-dashoffset: -16; }
+    }
+    .dash-anim {
+      stroke-dasharray: 5 3;
+      animation: flow 0.6s linear infinite;
+    }
+
+    .talk-box {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-left: 5px solid #2563eb;
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 9px;
+    }
+    .talk-box.slow {
+      background: #fef2f2;
+      border-color: #fecaca;
+      border-left-color: #dc2626;
+      color: #7f1d1d;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .step-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1.5px solid #94a3b8;
+      border-radius: 9px;
+      padding: 9px 6px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: center;
+      cursor: pointer;
+    }
+    .step-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    /* 极简 3 题 */
+    .quiz {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 13px;
+      padding: 11px;
+    }
+    .q-head {
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .q-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+    }
+    .q-t {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .q-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .opt {
+      appearance: none;
+      background: #f1f5f9;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 7px 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .opt.ok { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    .opt.no { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .ans-tip {
+      display: none;
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e3a8a;
+      background: #eff6ff;
+      padding: 5px 8px;
+      border-radius: 6px;
+    }
+    .ans-tip.show { display: block; }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">考研 408 操作系统 · 极简白话版</span>
+      <h1>进程上下文 = 进程的“游戏存档”</h1>
+      <div class="sub">暂停时必须存好这 3 样东西，下次回来才能接着跑：</div>
+    </header>
+
+    <!-- 3 个组成卡片 -->
+    <section class="cards-3">
+      <div class="part-card c-cpu" onclick="highlightPart('cpu')">
+        <div class="part-title">① 硬件上下文（CPU 里的现场）</div>
+        <div class="part-desc">程序跑到第几行（<b>PC</b>）、寄存器里算到一半的临时数字。</div>
+      </div>
+      <div class="part-card c-user" onclick="highlightPart('user')">
+        <div class="part-title">② 用户级上下文（内存里的程序）</div>
+        <div class="part-desc">这个程序自己的<b>代码、全局变量、堆、用户栈</b>。</div>
+      </div>
+      <div class="part-card c-sys" onclick="highlightPart('sys')">
+        <div class="part-title">③ 系统级上下文（内核里的档案）</div>
+        <div class="part-desc">内核建的 <b>PCB 档案、页表（内存地图）、内核栈</b>。</div>
+      </div>
+    </section>
+
+    <!-- 3 步切换动画 -->
+    <section class="stage">
+      <div class="stage-title">🎬 点按钮看：进程 A ➔ 进程 B 怎么换存档</div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 420 220">
+          <defs>
+            <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+            </marker>
+            <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#dc2626" />
+            </marker>
+            <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#16a34a" />
+            </marker>
+          </defs>
+
+          <!-- 顶部 CPU -->
+          <rect x="85" y="10" width="250" height="62" rx="11" fill="#fffbeb" stroke="#f59e0b" stroke-width="2" />
+          <text x="210" y="29" font-size="12.5" font-weight="800" text-anchor="middle" fill="#92400e">🖥️ CPU 核心（正在干活）</text>
+          <rect x="100" y="37" width="102" height="26" rx="6" fill="#ffffff" stroke="#fbbf24" />
+          <text id="cpuReg" x="151" y="54" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">PC + 寄存器 (A)</text>
+          <rect x="218" y="37" width="102" height="26" rx="6" fill="#ffffff" stroke="#fbbf24" />
+          <text id="cpuCr3" x="269" y="54" font-size="11" font-weight="800" text-anchor="middle" fill="#0f172a">地图指针 CR3 (A)</text>
+
+          <!-- 左下 进程 A 存档 -->
+          <rect id="boxA" x="16" y="128" width="175" height="80" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
+          <text x="103" y="148" font-size="12.5" font-weight="800" text-anchor="middle" fill="#1e40af">📦 进程 A 的存档</text>
+          <text x="103" y="168" font-size="11" font-weight="700" text-anchor="middle" fill="#1e3a8a">A 的 PC / 寄存器</text>
+          <text x="103" y="186" font-size="11" font-weight="700" text-anchor="middle" fill="#1e3a8a">A 的页表（内存地图）</text>
+          <text id="statA" x="103" y="202" font-size="10.5" font-weight="800" text-anchor="middle" fill="#16a34a">状态：运行中</text>
+
+          <!-- 右下 进程 B 存档 -->
+          <rect id="boxB" x="229" y="128" width="175" height="80" rx="11" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" />
+          <text x="316" y="148" font-size="12.5" font-weight="800" text-anchor="middle" fill="#14532d">📦 进程 B 的存档</text>
+          <text x="316" y="168" font-size="11" font-weight="700" text-anchor="middle" fill="#166534">B 的 PC / 寄存器</text>
+          <text x="316" y="186" font-size="11" font-weight="700" text-anchor="middle" fill="#166534">B 的页表（内存地图）</text>
+          <text id="statB" x="316" y="202" font-size="10.5" font-weight="800" text-anchor="middle" fill="#64748b">状态：排队等CPU</text>
+
+          <!-- 动画箭头 -->
+          <path id="lineSave" d="M 145 72 L 105 125" fill="none" stroke="#2563eb" stroke-width="3" class="dash-anim" marker-end="url(#arr-b)" style="display:none;" />
+          <g id="lineMap" style="display:none;">
+            <path d="M 310 125 L 275 72" fill="none" stroke="#dc2626" stroke-width="3" class="dash-anim" marker-end="url(#arr-r)" />
+            <rect x="130" y="88" width="160" height="22" rx="6" fill="#fee2e2" stroke="#dc2626" />
+            <text x="210" y="103" font-size="11" font-weight="800" text-anchor="middle" fill="#991b1b">⚠️ 换地图！快表 TLB 全失效</text>
+          </g>
+          <path id="lineLoad" d="M 316 125 L 165 72" fill="none" stroke="#16a34a" stroke-width="3" class="dash-anim" marker-end="url(#arr-g)" style="display:none;" />
+        </svg>
+      </div>
+
+      <div id="talkBox" class="talk-box">
+        点下面 3 个按钮，看 CPU 怎么从进程 A 切换到进程 B：
+      </div>
+
+      <div class="btn-row">
+        <button class="step-btn active" onclick="doStep(1, this)">① 存盘 A</button>
+        <button class="step-btn" onclick="doStep(2, this)">② 换地图(最慢)</button>
+        <button class="step-btn" onclick="doStep(3, this)">③ 读档 B 开跑</button>
+      </div>
+    </section>
+
+    <!-- 3 题速测 -->
+    <section class="quiz">
+      <div class="q-head">
+        <span>🎯 3 题秒测（点选项看对错）</span>
+        <span id="sc" style="color:#2563eb;">0 / 3</span>
+      </div>
+      <div id="qWrap"></div>
+    </section>
+  </div>
+
+  <script>
+    function highlightPart(type) {
+      const box = document.getElementById('talkBox');
+      box.className = 'talk-box';
+      if (type === 'cpu') {
+        box.innerHTML = '① <b>硬件上下文</b>：就是 CPU 里的 <b>PC（程序计数器）</b>和<b>通用寄存器</b>，切换时最先保存它们。';
+      } else if (type === 'user') {
+        box.innerHTML = '② <b>用户级上下文</b>：就是内存里这个程序的<b>代码、全局变量、堆和用户栈</b>。';
+      } else {
+        box.innerHTML = '③ <b>系统级上下文</b>：就是内核里的 <b>PCB 档案、页表（内存地图）和内核栈</b>。';
+      }
+    }
+
+    function doStep(n, btn) {
+      document.querySelectorAll('.step-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const lSave = document.getElementById('lineSave');
+      const lMap = document.getElementById('lineMap');
+      const lLoad = document.getElementById('lineLoad');
+      const talk = document.getElementById('talkBox');
+
+      lSave.style.display = 'none';
+      lMap.style.display = 'none';
+      lLoad.style.display = 'none';
+      talk.className = 'talk-box';
+
+      if (n === 1) {
+        lSave.style.display = 'block';
+        document.getElementById('cpuReg').textContent = 'PC + 寄存器 (A)';
+        document.getElementById('cpuCr3').textContent = '地图指针 CR3 (A)';
+        document.getElementById('statA').textContent = '状态：已存盘暂停';
+        document.getElementById('statB').textContent = '状态：排队等CPU';
+        talk.innerHTML = '<b>第①步（存盘 A）：</b>把 CPU 里的 PC 和寄存器抄进进程 A 的存档里，免得下次回来忘了算到哪。';
+      } else if (n === 2) {
+        lMap.style.display = 'block';
+        talk.className = 'talk-box slow';
+        document.getElementById('cpuCr3').textContent = '地图指针 CR3 (B)';
+        talk.innerHTML = '<b>第②步（换地图 · 进程切换最慢的一步）：</b>把 CPU 的页表指针换成 B 的地图，导致高速缓存 <b>TLB（快表）全部失效</b>！';
+      } else if (n === 3) {
+        lLoad.style.display = 'block';
+        document.getElementById('cpuReg').textContent = 'PC + 寄存器 (B)';
+        document.getElementById('cpuCr3').textContent = '地图指针 CR3 (B)';
+        document.getElementById('statA').textContent = '状态：暂停等待';
+        document.getElementById('statB').textContent = '状态：🟢 运行中';
+        talk.innerHTML = '<b>第③步（读档 B 开跑）：</b>把进程 B 存档里的 PC 和寄存器装回 CPU，B 正式接管 CPU 接着跑！';
+      }
+    }
+
+    const QS = [
+      {
+        q: '1. 进程切换时，必须保存的“CPU 现场”主要是（ ）。',
+        opts: ['A. PC（程序计数器）和寄存器', 'B. 硬盘里的所有文件'],
+        ans: 0,
+        tip: '选 A！PC 记录跑到哪一行，寄存器记录算到一半的数，必须保存。'
+      },
+      {
+        q: '2. 进程切换比同进程内线程切换慢得多，最主要原因是（ ）。',
+        opts: ['A. 进程要切换页表（内存地图），导致 TLB 快表失效', 'B. 进程没有程序计数器'],
+        ans: 0,
+        tip: '选 A！同进程线程共用同一张页表不用换地图；不同进程必须换页表，TLB 快表全作废。'
+      },
+      {
+        q: '3. 下列哪一项【不属于】进程上下文的组成部分？（ ）',
+        opts: ['A. PCB 与页表', 'B. 其他无关进程的私有栈'],
+        ans: 1,
+        tip: '选 B！进程上下文只包含进程自己的硬件现场、用户空间数据和内核 PCB/页表/内核栈。'
+      }
+    ];
+
+    let done = new Set(), okCnt = 0;
+    document.getElementById('qWrap').innerHTML = QS.map((item, i) => `
+      <div class="q-card">
+        <div class="q-t">${item.q}</div>
+        <div class="q-grid">
+          ${item.opts.map((o, j) => `<button class="opt" id="o${i}_${j}" onclick="pick(${i},${j})">${o}</button>`).join('')}
+        </div>
+        <div class="ans-tip" id="t${i}">${item.tip}</div>
+      </div>
+    `).join('');
+
+    function pick(i, j) {
+      if (done.has(i)) return;
+      done.add(i);
+      const item = QS[i];
+      item.opts.forEach((_, k) => {
+        const b = document.getElementById(`o${i}_${k}`);
+        b.disabled = true;
+        if (k === item.ans) b.classList.add('ok');
+        else if (k === j) b.classList.add('no');
+      });
+      if (j === item.ans) okCnt++;
+      document.getElementById('sc').textContent = `${okCnt} / ${QS.length}`;
+      document.getElementById(`t${i}`).classList.add('show');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>考研408：折半查找判定树交互图解</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 纯白高对比卡片 */
+        .card-pure {
+            background-color: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+        }
+
+        /* 流动查找路径动画 */
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -20;
+            }
+        }
+        .path-flow {
+            stroke-dasharray: 5 5;
+            animation: dash-flow 0.8s linear infinite;
+        }
+
+        /* 节点呼吸高亮 */
+        @keyframes pulse-ring {
+            0%, 100% { transform: scale(1); opacity: 0.35; }
+            50% { transform: scale(1.18); opacity: 0.1; }
+        }
+        .node-pulse {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pulse-ring 1.5s ease-in-out infinite;
+        }
+
+        /* 交互点击缩放 */
+        .svg-clickable {
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        .svg-clickable:active {
+            transform: scale(0.94);
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="flex justify-center min-h-screen bg-white">
+
+    <!-- 手机竖屏单手居中容器 (max-width: 480px) -->
+    <div class="w-full max-w-[480px] bg-white min-h-screen flex flex-col justify-between px-3.5 pt-2.5 pb-3">
+
+        <!-- 1. 顶部精简标题栏 + 3个胶囊 Tab + 全局双配置条 -->
+        <header class="shrink-0 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-4 rounded-full bg-blue-600 inline-block"></span>
+                    <h1 class="text-[14.5px] font-black text-slate-900 tracking-tight">折半查找判定树交互图解</h1>
+                </div>
+                <span id="header-badge" class="font-mono-code text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    步骤 0/5
+                </span>
+            </div>
+
+            <!-- 3 个胶囊切换 Tab -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-full border border-slate-200/80 text-[10.5px] font-bold">
+                <button id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all">
+                    1. 逐步建树(取整)
+                </button>
+                <button id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    2. 查找追踪 & ASL
+                </button>
+                <button id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all">
+                    3. 408考场识别口诀
+                </button>
+            </div>
+
+            <!-- 全局配置条（Tab 1 & Tab 2 均可用） -->
+            <div id="global-config-bar" class="grid grid-cols-2 gap-1.5 pt-0.5">
+                <!-- 取整方式切换 -->
+                <div class="grid grid-cols-2 bg-slate-100 p-0.5 rounded-xl border border-slate-200/80 text-[10px] font-bold">
+                    <button id="round-btn-floor" onclick="setRounding('floor')" class="py-1 px-1 rounded-lg bg-white text-blue-600 shadow-2xs transition-all font-mono-code">
+                        ⌊(l+h)/2⌋ 向下
+                    </button>
+                    <button id="round-btn-ceil" onclick="setRounding('ceil')" class="py-1 px-1 rounded-lg text-slate-600 transition-all font-mono-code">
+                        ⌈(l+h)/2⌉ 向上
+                    </button>
+                </div>
+
+                <!-- 数组规模切换 -->
+                <div class="grid grid-cols-2 bg-slate-100 p-0.5 rounded-xl border border-slate-200/80 text-[10px] font-bold">
+                    <button id="size-btn-10" onclick="setArraySize(10)" class="py-1 px-1 rounded-lg bg-white text-slate-900 shadow-2xs transition-all font-mono-code">
+                        n=10 (不对称)
+                    </button>
+                    <button id="size-btn-7" onclick="setArraySize(7)" class="py-1 px-1 rounded-lg text-slate-600 transition-all font-mono-code">
+                        n=7 (满树)
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ==================== TAB 1: 逐步建树（取整对比） ==================== -->
+        <section id="view-tab-1" class="my-auto py-1 flex-1 flex flex-col justify-between gap-1.5">
+
+            <!-- 有序数组卡片（显示下标 1..n 与 [low .. mid .. high] 划分区间） -->
+            <div class="card-pure rounded-2xl p-2">
+                <div class="flex items-center justify-between mb-1 px-0.5 text-[10px] font-bold">
+                    <span class="text-slate-700">有序序列（下标 <code class="font-mono-code">1..n</code>）：</span>
+                    <div class="flex items-center gap-2">
+                        <span class="flex items-center gap-1 text-amber-600"><i class="w-2 h-2 rounded-xs bg-amber-400 inline-block"></i>[low..high]</span>
+                        <span class="flex items-center gap-1 text-blue-600"><i class="w-2 h-2 rounded-xs bg-blue-600 inline-block"></i>mid 划分点</span>
+                    </div>
+                </div>
+                <div id="t1-array-grid" class="grid grid-cols-10 gap-0.5 font-mono-code text-center">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+            <!-- SVG 折半查找判定树舞台 -->
+            <div class="card-pure rounded-2xl p-2 flex-1 flex flex-col justify-between relative">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span id="t1-tree-rule-tag" class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                        向下取整：右子树节点数 - 左子树节点数 ∈ {0, 1}
+                    </span>
+                    <span class="text-slate-400 font-mono-code">○成功 / □失败</span>
+                </div>
+
+                <div class="w-full h-[250px] my-auto select-none">
+                    <svg id="t1-svg" viewBox="0 0 360 250" class="w-full h-full overflow-visible">
+                        <g id="t1-edges"></g>
+                        <g id="t1-nodes"></g>
+                        <g id="t1-badges"></g>
+                    </svg>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1 flex items-center justify-between text-[10px]">
+                    <span class="text-slate-600 font-bold">左右子树节点差观察：</span>
+                    <span id="t1-balance-stat" class="font-mono-code font-black text-blue-700">等待第 1 步分裂根节点...</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 2: 查找追踪 & ASL计算 ==================== -->
+        <section id="view-tab-2" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-1.5">
+
+            <!-- 有序数组指针快照 -->
+            <div class="card-pure rounded-2xl p-2">
+                <div class="flex items-center justify-between mb-1 px-0.5 text-[10px] font-bold">
+                    <span class="text-slate-700">末次比较指针定位：</span>
+                    <span id="t2-ptr-text" class="font-mono-code text-amber-700">low=1, mid=5, high=10</span>
+                </div>
+                <div id="t2-array-grid" class="grid grid-cols-10 gap-0.5 font-mono-code text-center">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+            <!-- 可点击的完整判定树 SVG -->
+            <div class="card-pure rounded-2xl p-2 relative">
+                <div class="flex items-center justify-between px-0.5 text-[10px] font-bold">
+                    <span class="text-blue-700">👆 点击任意圆形 ○ 或方形 □ 追踪查找路径</span>
+                    <span id="t2-target-badge" class="font-mono-code px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        目标: 19 (成功)
+                    </span>
+                </div>
+
+                <div class="w-full h-[212px] select-none">
+                    <svg id="t2-svg" viewBox="0 0 360 212" class="w-full h-full overflow-visible">
+                        <defs>
+                            <marker id="t2-arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+                            </marker>
+                            <marker id="t2-arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#e11d48" />
+                            </marker>
+                        </defs>
+                        <g id="t2-edges"></g>
+                        <g id="t2-nodes"></g>
+                    </svg>
+                </div>
+
+                <!-- 精确比较次数拆解条 -->
+                <div id="t2-trace-box" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[10.5px]">
+                    <!-- 由 JS 动态渲染 -->
+                </div>
+            </div>
+
+            <!-- ASL成功 与 ASL失败 实时公式对比卡 -->
+            <div class="grid grid-cols-2 gap-1.5">
+                <div class="card-pure rounded-2xl p-2 bg-emerald-50/35 border-emerald-200">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="text-[10.5px] font-black text-emerald-900">ASL成功 (等概率)</span>
+                        <span id="asl-succ-val" class="font-mono-code text-[12px] font-black text-emerald-700">2.90</span>
+                    </div>
+                    <div id="asl-succ-formula" class="font-mono-code text-[9.5px] text-slate-700 leading-snug break-all">
+                        (1×1+2×2+4×3+3×4)/10 = 29/10
+                    </div>
+                </div>
+
+                <div class="card-pure rounded-2xl p-2 bg-rose-50/35 border-rose-200">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="text-[10.5px] font-black text-rose-900">ASL失败 (等概率)</span>
+                        <span id="asl-fail-val" class="font-mono-code text-[12px] font-black text-rose-600">3.55</span>
+                    </div>
+                    <div id="asl-fail-formula" class="font-mono-code text-[9.5px] text-slate-700 leading-snug break-all">
+                        (5×3 + 6×4)/11 = 39/11
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== TAB 3: 408 考场识别口诀 ==================== -->
+        <section id="view-tab-3" class="hidden my-auto py-1 flex-1 flex-col justify-between gap-2">
+
+            <div class="bg-slate-900 text-white rounded-2xl px-3 py-2 flex items-center justify-between">
+                <div>
+                    <div class="text-[12px] font-black text-amber-400">🎯 408 判别“合法折半查找判定树”4条铁律</div>
+                    <div class="text-[10px] text-slate-300 mt-0.5">选填题高频：给出一棵二叉树，问是否可能是折半判定树</div>
+                </div>
+                <span class="font-mono-code text-[10px] px-2 py-0.5 rounded bg-slate-800 text-emerald-400 font-bold shrink-0">必考</span>
+            </div>
+
+            <div class="space-y-2 flex-1 flex flex-col justify-center">
+                <!-- 法则 1 -->
+                <div class="card-pure rounded-2xl p-2.5 border-l-4 border-l-blue-600">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="text-[11.5px] font-black text-slate-900">① 必须是二叉排序树（BST）</span>
+                        <span class="font-mono-code text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700">左 &lt; 根 &lt; 右</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 leading-snug">
+                        因为折半查找要求序列<strong>严格有序</strong>，所以判定树中序遍历必为递增序列，任意节点满足<strong>左子树 &lt; 根节点 &lt; 右子树</strong>。
+                    </p>
+                </div>
+
+                <!-- 法则 2 -->
+                <div class="card-pure rounded-2xl p-2.5 border-l-4 border-l-amber-500">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="text-[11.5px] font-black text-slate-900">② 全局取整方向必须唯一（最常考陷阱！）</span>
+                        <span class="font-mono-code text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-50 text-amber-800">差值 ∈ {0, 1}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 leading-snug">
+                        • 若用 <code class="font-mono-code font-bold text-blue-700">⌊(low+high)/2⌋</code>（向下取整）：<strong>所有节点</strong>都满足 <code class="font-mono-code font-bold">右子树节点数 - 左子树节点数 = 0 或 1</code>（整体偏右）。<br>
+                        • 若用 <code class="font-mono-code font-bold text-purple-700">⌈(low+high)/2⌉</code>（向上取整）：<strong>所有节点</strong>都满足 <code class="font-mono-code font-bold">左子树节点数 - 右子树节点数 = 0 或 1</code>（整体偏左）。<br>
+                        <span class="text-rose-600 font-bold">⚠️ 若树中有的节点左多右少、有的右多左少，直接判错！</span>
+                    </p>
+                </div>
+
+                <!-- 法则 3 -->
+                <div class="card-pure rounded-2xl p-2.5 border-l-4 border-l-emerald-500">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="text-[11.5px] font-black text-slate-900">③ 一定是平衡二叉树（AVL）</span>
+                        <span class="font-mono-code text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700">h = ⌈log₂(n+1)⌉</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 leading-snug">
+                        因为每次都从正中间劈开，任意节点左右子树高度差绝不超过 1；<strong>仅有最后一层（最底层）可以不满</strong>，树高（不含方形失败节点）为 <code class="font-mono-code font-bold">⌈log₂(n+1)⌉</code> 或 <code class="font-mono-code font-bold">⌊log₂n⌋ + 1</code>。
+                    </p>
+                </div>
+
+                <!-- 法则 4 -->
+                <div class="card-pure rounded-2xl p-2.5 border-l-4 border-l-rose-500">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="text-[11.5px] font-black text-slate-900">④ 失败节点计数与比较次数陷阱</span>
+                        <span class="font-mono-code text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-50 text-rose-700">n 个○ / n+1 个□</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 leading-snug">
+                        • 树中有 <strong>n 个圆形成功节点</strong> 和 <strong>n+1 个方形失败节点</strong>（对应 n+1 个失败区间）。<br>
+                        • <strong>查找失败的比较次数 = 方形节点 □ 的父节点（圆形）所在层数</strong>（即该方形节点的<strong>层数 - 1</strong>），千万别把空指针算作一次关键字比较！
+                    </p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ==================== 底部固定单手拇指控制栏 ==================== -->
+        <footer class="shrink-0 pt-1.5">
+            <!-- 动态解说框 -->
+            <div id="explain-box" class="bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 mb-2 transition-colors">
+                <div class="flex items-center justify-between mb-0.5">
+                    <span id="explain-title" class="text-[11.5px] font-black text-blue-700">准备开始：逐步构建折半查找判定树</span>
+                    <span id="explain-tag" class="font-mono-code text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-white text-slate-500 border border-slate-200">STEP 0</span>
+                </div>
+                <p id="explain-desc" class="text-[11px] text-slate-700 leading-snug">
+                    当前为 <strong>n=10</strong> 有序序列，采用 <strong>向下取整</strong>。点击 <strong>“下一步”</strong> 看每次如何从中间分裂出判定树节点！
+                </p>
+            </div>
+
+            <!-- Tab 1 步进按钮组 -->
+            <div id="controls-tab-1" class="grid grid-cols-4 gap-2">
+                <button onclick="resetBuild()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevBuild()" class="col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextBuild()" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    下一步 (1/5)
+                </button>
+            </div>
+
+            <!-- Tab 2 & Tab 3 快捷跳转组 -->
+            <div id="controls-other" class="hidden grid-cols-2 gap-2">
+                <button onclick="switchTab(1)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all">
+                    ← 返回逐步建树
+                </button>
+                <button id="btn-other-next" onclick="nextOtherTab()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all">
+                    看 408 识别口诀 →
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <script>
+        /**
+         * 预设数据集（下标从 1 开始，对应 408 教材标准习惯）
+         */
+        const ARRAYS = {
+            10: [7, 10, 13, 16, 19, 29, 32, 33, 37, 41],
+            7:  [7, 13, 19, 29, 33, 37, 41]
+        };
+
+        const state = {
+            tab: 1,
+            rounding: 'floor', // 'floor' | 'ceil'
+            n: 10,             // 10 | 7
+            buildStep: 0,      // 0 .. maxBuildStep
+            selectedTarget: { type: 'succ', idx: 5 } // 默认追踪值为19的节点 (下标5)
+        };
+
+        /**
+         * 递归构建完整折半查找判定树数据结构（含成功圆形节点 & 失败方形外部节点 □）
+         */
+        function buildDecisionTree(arr, rounding) {
+            const n = arr.length;
+            const succNodes = [];
+            const failNodes = [];
+            let failCounter = 0;
+
+            function helper(low, high, depth, parentId, dir) {
+                if (low > high) {
+                    const failIdx = failCounter++;
+                    const leftBound = low - 1 >= 1 ? arr[low - 2] : '-∞';
+                    const rightBound = high + 1 <= n ? arr[high] : '+∞';
+                    const fNode = {
+                        id: `fail-${failIdx}`,
+                        type: 'fail',
+                        failIdx,
+                        label: `(${leftBound}, ${rightBound})`,
+                        shortLabel: `F${failIdx}`,
+                        depth,
+                        parentId,
+                        dir,
+                        low,
+                        high
+                    };
+                    failNodes.push(fNode);
+                    return fNode;
+                }
+
+                const mid = rounding === 'floor'
+                    ? Math.floor((low + high) / 2)
+                    : Math.ceil((low + high) / 2);
+
+                const leftCount = mid - low;
+                const rightCount = high - mid;
+
+                const node = {
+                    id: `succ-${mid}`,
+                    type: 'succ',
+                    idx: mid,          // 1-based 下标
+                    val: arr[mid - 1], // 关键字值
+                    low,
+                    high,
+                    depth,             // 1-based 层数
+                    parentId,
+                    dir,
+                    leftCount,
+                    rightCount,
+                    leftChild: null,
+                    rightChild: null
+                };
+                succNodes.push(node);
+
+                node.leftChild = helper(low, mid - 1, depth + 1, node.id, 'L');
+                node.rightChild = helper(mid + 1, high, depth + 1, node.id, 'R');
+                return node;
+            }
+
+            const root = helper(1, n, 1, null, null);
+            const maxSuccDepth = Math.max(...succNodes.map(nd => nd.depth));
+
+            // 分配紧凑响应式 SVG 坐标 (360 × H)
+            let xSlot = 0;
+            const totalSlots = succNodes.length + failNodes.length; // 2n + 1
+
+            function assignX(node) {
+                if (!node) return;
+                if (node.type === 'fail') {
+                    node.normX = (xSlot + 0.5) / totalSlots;
+                    xSlot++;
+                    return;
+                }
+                assignX(node.leftChild);
+                node.normX = (xSlot + 0.5) / totalSlots;
+                xSlot++;
+                assignX(node.rightChild);
+            }
+            assignX(root);
+
+            return { root, succNodes, failNodes, maxSuccDepth };
+        }
+
+        function getMaxBuildStep(treeData) {
+            return treeData.maxSuccDepth + 1;
+        }
+
+        function switchTab(t) {
+            state.tab = t;
+            render();
+        }
+
+        function nextOtherTab() {
+            if (state.tab === 2) switchTab(3);
+            else switchTab(1);
+        }
+
+        function setRounding(mode) {
+            state.rounding = mode;
+            const treeData = buildDecisionTree(ARRAYS[state.n], state.rounding);
+            state.buildStep = Math.min(state.buildStep, getMaxBuildStep(treeData));
+            render();
+        }
+
+        function setArraySize(size) {
+            state.n = size;
+            state.buildStep = 0;
+            state.selectedTarget = { type: 'succ', idx: size === 10 ? 5 : 4 };
+            render();
+        }
+
+        function resetBuild() {
+            state.buildStep = 0;
+            render();
+        }
+
+        function prevBuild() {
+            if (state.buildStep > 0) {
+                state.buildStep--;
+                render();
+            }
+        }
+
+        function nextBuild() {
+            const treeData = buildDecisionTree(ARRAYS[state.n], state.rounding);
+            if (state.buildStep < getMaxBuildStep(treeData)) {
+                state.buildStep++;
+                render();
+            }
+        }
+
+        function selectSearchTarget(type, idNum) {
+            if (type === 'succ') {
+                state.selectedTarget = { type: 'succ', idx: idNum };
+            } else {
+                state.selectedTarget = { type: 'fail', failIdx: idNum };
+            }
+            render();
+        }
+
+        function render() {
+            const arr = ARRAYS[state.n];
+            const treeData = buildDecisionTree(arr, state.rounding);
+            const maxStep = getMaxBuildStep(treeData);
+
+            // 1. 顶部 3 个胶囊 Tab 样式
+            [1, 2, 3].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const view = document.getElementById(`view-tab-${t}`);
+                if (state.tab === t) {
+                    btn.className = 'py-1.5 px-1 rounded-full bg-white text-blue-600 shadow-xs transition-all';
+                    view.classList.remove('hidden');
+                    view.classList.add('flex');
+                } else {
+                    btn.className = 'py-1.5 px-1 rounded-full text-slate-600 hover:text-slate-900 transition-all';
+                    view.classList.add('hidden');
+                    view.classList.remove('flex');
+                }
+            });
+
+            // 2. 全局配置条显隐与按钮样式
+            const configBar = document.getElementById('global-config-bar');
+            if (state.tab === 3) {
+                configBar.classList.add('hidden');
+            } else {
+                configBar.classList.remove('hidden');
+            }
+
+            document.getElementById('round-btn-floor').className = state.rounding === 'floor'
+                ? 'py-1 px-1 rounded-lg bg-white text-blue-600 shadow-2xs transition-all font-mono-code'
+                : 'py-1 px-1 rounded-lg text-slate-600 transition-all font-mono-code';
+            document.getElementById('round-btn-ceil').className = state.rounding === 'ceil'
+                ? 'py-1 px-1 rounded-lg bg-white text-purple-600 shadow-2xs transition-all font-mono-code'
+                : 'py-1 px-1 rounded-lg text-slate-600 transition-all font-mono-code';
+
+            document.getElementById('size-btn-10').className = state.n === 10
+                ? 'py-1 px-1 rounded-lg bg-white text-slate-900 shadow-2xs transition-all font-mono-code'
+                : 'py-1 px-1 rounded-lg text-slate-600 transition-all font-mono-code';
+            document.getElementById('size-btn-7').className = state.n === 7
+                ? 'py-1 px-1 rounded-lg bg-white text-slate-900 shadow-2xs transition-all font-mono-code'
+                : 'py-1 px-1 rounded-lg text-slate-600 transition-all font-mono-code';
+
+            // 3. 底部控制栏切换
+            const ctrl1 = document.getElementById('controls-tab-1');
+            const ctrlOther = document.getElementById('controls-other');
+            const headerBadge = document.getElementById('header-badge');
+
+            if (state.tab === 1) {
+                ctrl1.classList.remove('hidden');
+                ctrl1.classList.add('grid');
+                ctrlOther.classList.add('hidden');
+                ctrlOther.classList.remove('grid');
+                headerBadge.textContent = `步骤 ${state.buildStep}/${maxStep}`;
+                renderTab1(arr, treeData, maxStep);
+            } else if (state.tab === 2) {
+                ctrl1.classList.add('hidden');
+                ctrl1.classList.remove('grid');
+                ctrlOther.classList.remove('hidden');
+                ctrlOther.classList.add('grid');
+                document.getElementById('btn-other-next').textContent = '看 408 识别口诀 →';
+                headerBadge.textContent = `ASL 交互测算`;
+                renderTab2(arr, treeData);
+            } else {
+                ctrl1.classList.add('hidden');
+                ctrl1.classList.remove('grid');
+                ctrlOther.classList.remove('hidden');
+                ctrlOther.classList.add('grid');
+                document.getElementById('btn-other-next').textContent = '← 回到逐步建树';
+                headerBadge.textContent = `408 铁律总结`;
+                renderTab3();
+            }
+        }
+
+        /**
+         * ==================== TAB 1：逐步建树渲染 ====================
+         */
+        function renderTab1(arr, treeData, maxStep) {
+            const step = state.buildStep;
+
+            // 更新顶部取整规律提示条
+            const ruleTag = document.getElementById('t1-tree-rule-tag');
+            if (state.rounding === 'floor') {
+                ruleTag.textContent = '向下取整：任意节点 右子树数 - 左子树数 ∈ {0, 1}';
+                ruleTag.className = 'px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200';
+            } else {
+                ruleTag.textContent = '向上取整：任意节点 左子树数 - 右子树数 ∈ {0, 1}';
+                ruleTag.className = 'px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200';
+            }
+
+            // 更新底部按钮状态
+            const btnPrev = document.getElementById('btn-prev');
+            btnPrev.disabled = step === 0;
+            btnPrev.className = step === 0
+                ? 'col-span-1 py-2.5 rounded-xl bg-slate-50 text-slate-300 font-bold text-xs border border-slate-100 cursor-not-allowed'
+                : 'col-span-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs border border-slate-200 transition-all';
+
+            const btnNext = document.getElementById('btn-next');
+            if (step === maxStep) {
+                btnNext.disabled = true;
+                btnNext.textContent = '判定树构建完成 ✓';
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-default';
+            } else {
+                btnNext.disabled = false;
+                btnNext.textContent = `下一步 (${step + 1}/${maxStep})`;
+                btnNext.className = 'col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all';
+            }
+
+            const activeLayer = (step >= 1 && step <= treeData.maxSuccDepth) ? step : -1;
+            const activeMids = new Set(treeData.succNodes.filter(nd => nd.depth === activeLayer).map(nd => nd.idx));
+            const builtMids = new Set(treeData.succNodes.filter(nd => nd.depth < step).map(nd => nd.idx));
+
+            // 1. 渲染上方有序数组卡片
+            const gridEl = document.getElementById('t1-array-grid');
+            gridEl.className = state.n === 10
+                ? 'grid grid-cols-10 gap-0.5 font-mono-code text-center'
+                : 'grid grid-cols-7 gap-1 font-mono-code text-center';
+
+            gridEl.innerHTML = arr.map((val, zeroIdx) => {
+                const idx = zeroIdx + 1;
+                let cls = 'bg-slate-50 border border-slate-200 text-slate-700';
+                let subTag = `<span class="text-[8px] text-slate-400">[${idx}]</span>`;
+
+                if (step === 0) {
+                    cls = 'bg-amber-50/70 border border-amber-300 text-slate-800';
+                } else if (activeMids.has(idx)) {
+                    cls = 'bg-blue-600 border-2 border-blue-700 text-white shadow-xs scale-105';
+                    subTag = `<span class="text-[8px] font-black text-blue-100">mid</span>`;
+                } else if (builtMids.has(idx)) {
+                    cls = 'bg-emerald-50 border border-emerald-300 text-emerald-800';
+                    subTag = `<span class="text-[8px] text-emerald-600">已定</span>`;
+                } else if (activeLayer !== -1) {
+                    const inInterval = treeData.succNodes.some(nd => nd.depth === activeLayer && idx >= nd.low && idx <= nd.high);
+                    if (inInterval) {
+                        cls = 'bg-amber-50 border border-amber-300 text-amber-900';
+                    }
+                }
+
+                return `
+                    <div class="${cls} rounded-lg py-1 px-0.5 transition-all flex flex-col items-center leading-tight">
+                        ${subTag}
+                        <span class="text-[11px] font-black">${val}</span>
+                    </div>
+                `;
+            }).join('');
+
+            // 2. 绘制 SVG 判定树
+            drawBuildSVG(treeData, step);
+
+            // 3. 更新左右子树差值观察条 & 底部解说
+            const balanceStat = document.getElementById('t1-balance-stat');
+            if (step === 0) {
+                balanceStat.textContent = '初始有序表未划分（共 ' + state.n + ' 个元素）';
+                setExplain(
+                    'bg-slate-50 border-slate-200', 'text-blue-700', 'STEP 0 · 初始',
+                    '初始有序序列已就绪',
+                    `点击 <strong>“下一步”</strong>，看第 1 层根节点如何用 <code class="font-mono-code font-bold">${state.rounding === 'floor' ? '⌊(1+' + state.n + ')/2⌋' : '⌈(1+' + state.n + ')/2⌉'}</code> 从中间劈开数组！`
+                );
+            } else if (step <= treeData.maxSuccDepth) {
+                const layerNodes = treeData.succNodes.filter(nd => nd.depth === step);
+                const sample = layerNodes[0];
+                const diffStr = state.rounding === 'floor'
+                    ? `右(${sample.rightCount}) - 左(${sample.leftCount}) = ${sample.rightCount - sample.leftCount}`
+                    : `左(${sample.leftCount}) - 右(${sample.rightCount}) = ${sample.leftCount - sample.rightCount}`;
+                balanceStat.textContent = `节点 ${sample.val}：左${sample.leftCount}个 vs 右${sample.rightCount}个（${diffStr}）`;
+
+                setExplain(
+                    'bg-blue-50/70 border-blue-200', 'text-blue-800', `STEP ${step} · 第 ${step} 层`,
+                    `确定第 ${step} 层成功节点（共 ${layerNodes.length} 个）`,
+                    `观察节点旁边的 <code class="font-mono-code font-bold text-amber-700">左:右</code> 徽章：${state.rounding === 'floor' ? '向下取整永远保证 <strong>右子树个数 - 左子树个数 = 0 或 1</strong>' : '向上取整永远保证 <strong>左子树个数 - 右子树个数 = 0 或 1</strong>'}！`
+                );
+            } else {
+                balanceStat.textContent = `全树 ${state.n} 个圆形○ + ${state.n + 1} 个方形□ 全部就位`;
+                setExplain(
+                    'bg-emerald-50 border-emerald-200', 'text-emerald-800', `STEP ${maxStep} · 完成`,
+                    `补全全部 ${state.n + 1} 个方形失败外部节点 □`,
+                    `所有空指针均挂上方形失败节点 □（代表查找失败的 <strong>${state.n + 1} 个区间</strong>）。切换上方<strong>向下/向上取整</strong>可直观对比树形左右倾斜变化！`
+                );
+            }
+        }
+
+        function drawBuildSVG(treeData, step) {
+            const edgesG = document.getElementById('t1-edges');
+            const nodesG = document.getElementById('t1-nodes');
+            const badgesG = document.getElementById('t1-badges');
+
+            const W = 360;
+            const H = 250;
+            const totalLevels = treeData.maxSuccDepth + 1;
+            const getY = (depth) => 24 + ((depth - 1) / Math.max(1, totalLevels - 1)) * (H - 46);
+            const getX = (normX) => 12 + normX * (W - 24);
+
+            const showFail = step >= treeData.maxSuccDepth + 1;
+            const visibleSucc = treeData.succNodes.filter(nd => nd.depth <= step);
+            const nodeMap = new Map();
+            treeData.succNodes.forEach(nd => nodeMap.set(nd.id, nd));
+            treeData.failNodes.forEach(nd => nodeMap.set(nd.id, nd));
+
+            // 1. 绘制连线
+            let edgesHtml = '';
+            visibleSucc.forEach(nd => {
+                if (nd.parentId) {
+                    const p = nodeMap.get(nd.parentId);
+                    const isNew = nd.depth === step;
+                    edgesHtml += `<line x1="${getX(p.normX).toFixed(1)}" y1="${getY(p.depth).toFixed(1)}"
+                        x2="${getX(nd.normX).toFixed(1)}" y2="${getY(nd.depth).toFixed(1)}"
+                        stroke="${isNew ? '#2563eb' : '#10b981'}" stroke-width="${isNew ? 2.2 : 1.7}" />`;
+                }
+            });
+
+            if (showFail) {
+                treeData.failNodes.forEach(fn => {
+                    const p = nodeMap.get(fn.parentId);
+                    edgesHtml += `<line x1="${getX(p.normX).toFixed(1)}" y1="${getY(p.depth).toFixed(1)}"
+                        x2="${getX(fn.normX).toFixed(1)}" y2="${getY(fn.depth).toFixed(1)}"
+                        stroke="#fda4af" stroke-width="1.3" stroke-dasharray="3 2" />`;
+                });
+            }
+            edgesG.innerHTML = edgesHtml;
+
+            // 2. 绘制圆形成功节点 & 方形失败节点
+            const rSucc = state.n === 10 ? 13.5 : 15;
+            let nodesHtml = '';
+            let badgesHtml = '';
+
+            visibleSucc.forEach(nd => {
+                const cx = getX(nd.normX);
+                const cy = getY(nd.depth);
+                const isCurrent = nd.depth === step;
+
+                const fill = isCurrent ? '#2563eb' : '#ecfdf5';
+                const stroke = isCurrent ? '#1d4ed8' : '#10b981';
+                const txtColor = isCurrent ? '#ffffff' : '#065f46';
+
+                if (isCurrent) {
+                    nodesHtml += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rSucc + 4}" fill="#3b82f6" class="node-pulse" />`;
+                }
+
+                nodesHtml += `
+                    <g>
+                        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rSucc}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+                        <text x="${cx.toFixed(1)}" y="${(cy + 3.8).toFixed(1)}" text-anchor="middle"
+                            font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="800" fill="${txtColor}">${nd.val}</text>
+                    </g>
+                `;
+
+                if (nd.depth <= treeData.maxSuccDepth - 1 || isCurrent) {
+                    const bx = cx;
+                    const by = cy - rSucc - 4;
+                    const badgeBg = isCurrent ? '#fffbeb' : '#f8fafc';
+                    const badgeBorder = isCurrent ? '#f59e0b' : '#cbd5e1';
+                    const badgeTxt = isCurrent ? '#b45309' : '#64748b';
+                    badgesHtml += `
+                        <g>
+                            <rect x="${(bx - 21).toFixed(1)}" y="${(by - 9).toFixed(1)}" width="42" height="11" rx="4"
+                                fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="0.9" />
+                            <text x="${bx.toFixed(1)}" y="${(by - 1.2).toFixed(1)}" text-anchor="middle"
+                                font-family="'JetBrains Mono', monospace" font-size="7.8" font-weight="800" fill="${badgeTxt}">
+                                左${nd.leftCount}:右${nd.rightCount}
+                            </text>
+                        </g>
+                    `;
+                }
+            });
+
+            if (showFail) {
+                const sqSize = state.n === 10 ? 11 : 13;
+                treeData.failNodes.forEach(fn => {
+                    const cx = getX(fn.normX);
+                    const cy = getY(fn.depth);
+                    nodesHtml += `
+                        <g>
+                            <rect x="${(cx - sqSize / 2).toFixed(1)}" y="${(cy - sqSize / 2).toFixed(1)}"
+                                width="${sqSize}" height="${sqSize}" rx="2.5"
+                                fill="#fff1f2" stroke="#e11d48" stroke-width="1.5" />
+                            <text x="${cx.toFixed(1)}" y="${(cy + sqSize / 2 + 8).toFixed(1)}" text-anchor="middle"
+                                font-family="'JetBrains Mono', monospace" font-size="7.2" font-weight="700" fill="#e11d48">□</text>
+                        </g>
+                    `;
+                });
+            }
+
+            nodesG.innerHTML = nodesHtml;
+            badgesG.innerHTML = badgesHtml;
+        }
+
+        /**
+         * ==================== TAB 2：查找追踪 & ASL 计算 ====================
+         */
+        function renderTab2(arr, treeData) {
+            const nodeMap = new Map();
+            treeData.succNodes.forEach(nd => nodeMap.set(nd.id, nd));
+            treeData.failNodes.forEach(nd => nodeMap.set(nd.id, nd));
+
+            let targetNode = state.selectedTarget.type === 'succ'
+                ? nodeMap.get(`succ-${state.selectedTarget.idx}`)
+                : nodeMap.get(`fail-${state.selectedTarget.failIdx}`);
+
+            if (!targetNode) {
+                targetNode = treeData.succNodes[0];
+                state.selectedTarget = { type: 'succ', idx: targetNode.idx };
+            }
+
+            const path = [];
+            let curr = targetNode;
+            while (curr) {
+                path.unshift(curr);
+                curr = curr.parentId ? nodeMap.get(curr.parentId) : null;
+            }
+
+            const isSuccess = targetNode.type === 'succ';
+            const parentSucc = isSuccess ? targetNode : nodeMap.get(targetNode.parentId);
+            const compCount = isSuccess ? targetNode.depth : parentSucc.depth;
+
+            const targetBadge = document.getElementById('t2-target-badge');
+            if (isSuccess) {
+                targetBadge.textContent = `成功命中: ${targetNode.val} (${compCount}次比较)`;
+                targetBadge.className = 'font-mono-code px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-300';
+            } else {
+                targetBadge.textContent = `查找失败: ${targetNode.label} (${compCount}次比较)`;
+                targetBadge.className = 'font-mono-code px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-300';
+            }
+
+            document.getElementById('t2-ptr-text').textContent = `末次区间: low=${parentSucc.low}, mid=${parentSucc.idx}, high=${parentSucc.high}`;
+
+            const gridEl = document.getElementById('t2-array-grid');
+            gridEl.className = state.n === 10
+                ? 'grid grid-cols-10 gap-0.5 font-mono-code text-center'
+                : 'grid grid-cols-7 gap-1 font-mono-code text-center';
+
+            const pathSuccSet = new Set(path.filter(nd => nd.type === 'succ').map(nd => nd.idx));
+
+            gridEl.innerHTML = arr.map((val, zeroIdx) => {
+                const idx = zeroIdx + 1;
+                let cls = 'bg-slate-50 border border-slate-200 text-slate-500';
+                let sub = `<span class="text-[8px] text-slate-400">[${idx}]</span>`;
+
+                if (isSuccess && idx === targetNode.idx) {
+                    cls = 'bg-emerald-600 border-2 border-emerald-700 text-white shadow-xs';
+                    sub = `<span class="text-[8px] font-black text-emerald-100">命中</span>`;
+                } else if (!isSuccess && idx === parentSucc.idx) {
+                    cls = 'bg-rose-600 border-2 border-rose-700 text-white shadow-xs';
+                    sub = `<span class="text-[8px] font-black text-rose-100">末mid</span>`;
+                } else if (pathSuccSet.has(idx)) {
+                    cls = 'bg-blue-50 border border-blue-400 text-blue-800';
+                    sub = `<span class="text-[8px] font-bold text-blue-600">路径</span>`;
+                } else if (idx >= parentSucc.low && idx <= parentSucc.high) {
+                    cls = 'bg-amber-50 border border-amber-300 text-amber-900';
+                }
+
+                return `
+                    <div class="${cls} rounded-lg py-1 px-0.5 transition-all flex flex-col items-center leading-tight">
+                        ${sub}
+                        <span class="text-[11px] font-black">${val}</span>
+                    </div>
+                `;
+            }).join('');
+
+            drawSearchSVG(treeData, path, isSuccess);
+
+            const traceBox = document.getElementById('t2-trace-box');
+            const stepsChain = path.map((nd, idx) => {
+                if (nd.type === 'fail') {
+                    return `<span class="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 font-black">□失败${nd.label}</span>`;
+                }
+                const dirHint = idx < path.length - 1
+                    ? (path[idx + 1].dir === 'L' ? ' <span class="text-amber-600">(&lt;往左)</span>' : ' <span class="text-blue-600">(&gt;往右)</span>')
+                    : ' <span class="text-emerald-600">(✓命中)</span>';
+                return `<span class="font-bold text-slate-800">${nd.val}</span>${dirHint}`;
+            }).join(' → ');
+
+            if (isSuccess) {
+                traceBox.innerHTML = `
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="font-black text-emerald-800">✅ 查找成功比较次数 = 圆形节点层数 = <span class="font-mono-code text-[12px]">${compCount} 次</span></span>
+                    </div>
+                    <div class="font-mono-code text-[10px] text-slate-700 overflow-x-auto whitespace-nowrap">${stepsChain}</div>
+                `;
+            } else {
+                traceBox.innerHTML = `
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="font-black text-rose-700">⚠️ 失败比较次数 = 父节点层数(${parentSucc.depth}) = <span class="font-mono-code text-[12px]">${compCount} 次</span>（非${targetNode.depth}次!）</span>
+                    </div>
+                    <div class="font-mono-code text-[10px] text-slate-700 overflow-x-auto whitespace-nowrap">${stepsChain}</div>
+                `;
+            }
+
+            updateASLBoxes(treeData);
+
+            if (isSuccess) {
+                setExplain(
+                    'bg-emerald-50/80 border-emerald-200', 'text-emerald-800', `成功 · 第 ${targetNode.depth} 层`,
+                    `查找关键字 ${targetNode.val}：一路比较 ${compCount} 次命中`,
+                    `折半查找<strong>成功时的关键字比较次数 = 该圆形节点所在的层数</strong>。试试点击最底层的<strong>红色方形 □</strong>，对比失败次数怎么算！`
+                );
+            } else {
+                setExplain(
+                    'bg-rose-50/80 border-rose-200', 'text-rose-800', `失败 · 408 必考易错点`,
+                    `查找落入失败区间 ${targetNode.label}：只需比较 ${compCount} 次`,
+                    `方形节点 □ 本身是<strong>虚构的失败位置</strong>（不含关键字），最后一次比较发生在它的父节点 <strong>${parentSucc.val}（第 ${parentSucc.depth} 层）</strong>，因此比较次数为 <strong>${compCount} 次</strong>！`
+                );
+            }
+        }
+
+        function drawSearchSVG(treeData, path, isSuccess) {
+            const edgesG = document.getElementById('t2-edges');
+            const nodesG = document.getElementById('t2-nodes');
+
+            const W = 360;
+            const H = 212;
+            const totalLevels = treeData.maxSuccDepth + 1;
+            const getY = (depth) => 18 + ((depth - 1) / Math.max(1, totalLevels - 1)) * (H - 36);
+            const getX = (normX) => 12 + normX * (W - 24);
+
+            const pathIds = new Set(path.map(nd => nd.id));
+            const targetId = path[path.length - 1].id;
+            const nodeMap = new Map();
+            treeData.succNodes.forEach(nd => nodeMap.set(nd.id, nd));
+            treeData.failNodes.forEach(nd => nodeMap.set(nd.id, nd));
+
+            const flowColor = isSuccess ? '#2563eb' : '#e11d48';
+            const arrowId = isSuccess ? 't2-arrow-blue' : 't2-arrow-rose';
+
+            let edgesHtml = '';
+            const allChildNodes = [...treeData.succNodes.filter(nd => nd.parentId), ...treeData.failNodes];
+
+            allChildNodes.forEach(nd => {
+                const p = nodeMap.get(nd.parentId);
+                const x1 = getX(p.normX);
+                const y1 = getY(p.depth);
+                const x2 = getX(nd.normX);
+                const y2 = getY(nd.depth);
+                const onPath = pathIds.has(p.id) && pathIds.has(nd.id);
+
+                if (onPath) {
+                    edgesHtml += `
+                        <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
+                            stroke="${flowColor}" stroke-width="3.2" stroke-opacity="0.2" />
+                        <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
+                            stroke="${flowColor}" stroke-width="2.2" class="path-flow" marker-end="url(#${arrowId})" />
+                    `;
+                } else {
+                    edgesHtml += `
+                        <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
+                            stroke="${nd.type === 'fail' ? '#fecdd3' : '#cbd5e1'}" stroke-width="1.3"
+                            ${nd.type === 'fail' ? 'stroke-dasharray="3 2"' : ''} />
+                    `;
+                }
+            });
+            edgesG.innerHTML = edgesHtml;
+
+            const rSucc = state.n === 10 ? 12.5 : 14;
+            let nodesHtml = '';
+
+            treeData.succNodes.forEach(nd => {
+                const cx = getX(nd.normX);
+                const cy = getY(nd.depth);
+                const onPath = pathIds.has(nd.id);
+                const isTarget = nd.id === targetId;
+
+                let fill = '#ffffff';
+                let stroke = '#94a3b8';
+                let txt = '#334155';
+
+                if (isTarget) {
+                    fill = '#10b981';
+                    stroke = '#059669';
+                    txt = '#ffffff';
+                } else if (onPath) {
+                    fill = '#eff6ff';
+                    stroke = '#2563eb';
+                    txt = '#1d4ed8';
+                }
+
+                nodesHtml += `
+                    <g class="svg-clickable" onclick="selectSearchTarget('succ', ${nd.idx})">
+                        ${isTarget ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rSucc + 4}" fill="#10b981" class="node-pulse" />` : ''}
+                        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rSucc}" fill="${fill}" stroke="${stroke}" stroke-width="${onPath ? 2.2 : 1.5}" />
+                        <text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle"
+                            font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" fill="${txt}">${nd.val}</text>
+                    </g>
+                `;
+            });
+
+            const sq = state.n === 10 ? 12 : 14;
+            treeData.failNodes.forEach(fn => {
+                const cx = getX(fn.normX);
+                const cy = getY(fn.depth);
+                const isTarget = fn.id === targetId;
+
+                const fill = isTarget ? '#e11d48' : '#fff1f2';
+                const stroke = isTarget ? '#9f1239' : '#fb7185';
+                const txt = isTarget ? '#ffffff' : '#e11d48';
+
+                nodesHtml += `
+                    <g class="svg-clickable" onclick="selectSearchTarget('fail', ${fn.failIdx})">
+                        ${isTarget ? `<rect x="${(cx - sq / 2 - 3).toFixed(1)}" y="${(cy - sq / 2 - 3).toFixed(1)}" width="${sq + 6}" height="${sq + 6}" rx="4" fill="#e11d48" class="node-pulse" />` : ''}
+                        <rect x="${(cx - sq / 2).toFixed(1)}" y="${(cy - sq / 2).toFixed(1)}"
+                            width="${sq}" height="${sq}" rx="2.5"
+                            fill="${fill}" stroke="${stroke}" stroke-width="${isTarget ? 2.2 : 1.4}" />
+                        <text x="${cx.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle"
+                            font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="800" fill="${txt}">□</text>
+                    </g>
+                `;
+            });
+
+            nodesG.innerHTML = nodesHtml;
+        }
+
+        function updateASLBoxes(treeData) {
+            const succLevelCounts = new Map();
+            let totalSuccComps = 0;
+            treeData.succNodes.forEach(nd => {
+                succLevelCounts.set(nd.depth, (succLevelCounts.get(nd.depth) || 0) + 1);
+                totalSuccComps += nd.depth;
+            });
+
+            const succTerms = [];
+            [...succLevelCounts.keys()].sort((a, b) => a - b).forEach(lvl => {
+                succTerms.push(`${succLevelCounts.get(lvl)}×${lvl}`);
+            });
+
+            const n = state.n;
+            document.getElementById('asl-succ-val').textContent = (totalSuccComps / n).toFixed(2);
+            document.getElementById('asl-succ-formula').textContent = `(${succTerms.join('+')})/${n} = ${totalSuccComps}/${n}`;
+
+            const failCompCounts = new Map();
+            let totalFailComps = 0;
+            treeData.failNodes.forEach(fn => {
+                const comps = fn.depth - 1;
+                failCompCounts.set(comps, (failCompCounts.get(comps) || 0) + 1);
+                totalFailComps += comps;
+            });
+
+            const failTerms = [];
+            [...failCompCounts.keys()].sort((a, b) => a - b).forEach(c => {
+                failTerms.push(`${failCompCounts.get(c)}×${c}`);
+            });
+
+            const failTotalNodes = n + 1;
+            document.getElementById('asl-fail-val').textContent = (totalFailComps / failTotalNodes).toFixed(2);
+            document.getElementById('asl-fail-formula').textContent = `(${failTerms.join('+')})/${failTotalNodes} = ${totalFailComps}/${failTotalNodes}`;
+        }
+
+        function renderTab3() {
+            setExplain(
+                'bg-slate-50 border-slate-200', 'text-slate-800', 'EXAM CHEATSHEET',
+                '做题四步秒杀法：先看有序性 → 再查左右节点数差 → 验平衡高度 → 算失败层数',
+                '408 真题最爱把<strong>部分节点向下取整、部分节点向上取整</strong>混在同一棵树里当干扰项，用第②条一眼就能排除！'
+            );
+        }
+
+        function setExplain(boxCls, titleCls, tagText, titleText, descHtml) {
+            const box = document.getElementById('explain-box');
+            const title = document.getElementById('explain-title');
+            box.className = `${boxCls} border rounded-2xl px-3 py-2 mb-2 transition-colors`;
+            title.className = `text-[11.5px] font-black ${titleCls}`;
+            title.textContent = titleText;
+            document.getElementById('explain-tag').textContent = tagText;
+            document.getElementById('explain-desc').innerHTML = descHtml;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>

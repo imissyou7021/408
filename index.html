@@ -16,6 +16,7 @@
       --accent-os: #7c3aed;
       --accent-co: #ea580c;
       --accent-cn: #059669;
+      --accent-math: #e11d48;
       --amber: #d97706;
     }
 
@@ -29,6 +30,7 @@
     body {
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
       background: #ffffff;
+      color-scheme: light;
       color: var(--text);
       min-height: 100vh;
       line-height: 1.55;
@@ -279,6 +281,7 @@
     .dot-os { background: var(--accent-os); }
     .dot-co { background: var(--accent-co); }
     .dot-cn { background: var(--accent-cn); }
+    .dot-math { background: var(--accent-math); }
 
     .subject-count {
       font-size: 0.78rem;
@@ -473,8 +476,8 @@
 
   <header class="hero">
     <div class="hero-top">
-      <span class="badge">CS 408 · 全科交互式动画库</span>
-      <span class="progress-pill" id="progressPill">已复习 0 / 90</span>
+      <span class="badge">CS 408 & 考研数学 · 交互式动画库</span>
+      <span class="progress-pill" id="progressPill">已复习 0 / 152</span>
     </div>
     <h1>计算机 408 交互式动画图解</h1>
     <p class="subtitle">纯白背景 · 手机单列适配 · 按考纲章节分组，支持关键词秒搜、收藏与复习进度打卡</p>
@@ -488,11 +491,12 @@
         <button class="clear-btn" id="clearSearchBtn" aria-label="清空搜索">✕</button>
       </div>
       <div class="tabs" id="subjectTabs" role="tablist">
-        <button class="tab active" data-filter="all">全部 (90)</button>
-        <button class="tab" data-filter="ds">数据结构 (17)</button>
-        <button class="tab" data-filter="os">操作系统 (35)</button>
-        <button class="tab" data-filter="co">计组 (25)</button>
+        <button class="tab active" data-filter="all">全部 (152)</button>
+        <button class="tab" data-filter="ds">数据结构 (24)</button>
+        <button class="tab" data-filter="os">操作系统 (75)</button>
+        <button class="tab" data-filter="co">计组 (30)</button>
         <button class="tab" data-filter="cn">计网 (13)</button>
+        <button class="tab" data-filter="math">考研数学 (10)</button>
         <button class="tab" data-filter="fav">⭐ 收藏 (<span id="favCount">0</span>)</button>
         <button class="tab" data-filter="todo">📌 待复习</button>
       </div>
@@ -520,7 +524,8 @@
       { id: "ds", name: "数据结构", dot: "dot-ds", color: "#0284c7" },
       { id: "os", name: "操作系统", dot: "dot-os", color: "#7c3aed" },
       { id: "co", name: "计算机组成原理", dot: "dot-co", color: "#ea580c" },
-      { id: "cn", name: "计算机网络", dot: "dot-cn", color: "#059669" }
+      { id: "cn", name: "计算机网络", dot: "dot-cn", color: "#059669" },
+      { id: "math", name: "考研数学", dot: "dot-math", color: "#e11d48" }
     ];
 
     const ITEMS = [
@@ -546,7 +551,15 @@
       { id: "ds-noncmp", subject: "ds", chapter: "排序算法专题", title: "计数排序、桶排序与基数排序（LSD）", desc: "三大线性时间非比较排序：前缀和倒序回填、分桶与 0~9 队列分配收集。", href: "./data-structures/non-comparison-sorts.html", tags: ["基数排序", "桶/计数"], kw: "计数排序 桶排序 基数排序 lsd 线性排序 分配 收集" },
       { id: "ds-sortcmp", subject: "ds", chapter: "排序算法专题", title: "排序算法最好 / 最坏时间复杂度推导", desc: "用逐趟面积图与递归树推导 O(n)、O(n log n) 与 O(n²) 的来历。", href: "./data-structures/sorting-complexity-derivation.html", tags: ["复杂度推导", "递归树"], kw: "时间复杂度 最好 最坏 推导 递归树 排序 比较次数" },
 
-      // ==================== 操作系统 (35) ====================
+      { id: "ds-treeterms", subject: "ds", chapter: "栈、串与二叉树", title: "树与二叉树“奇怪名称”全图解", desc: "度、深度/高度、满/完全/正则/斜二叉树、森林与孩子兄弟表示法一图理清。", href: "./data-structures/tree-and-binary-tree-terminology.html", tags: ["树术语", "二叉树"], kw: "树 二叉树 奇怪名称 度 深度 高度 满二叉树 完全二叉树 森林 孩子兄弟 叶子 分支" },
+      { id: "ds-rbtrules", subject: "ds", chapter: "查找树与散列表", title: "红黑树“奇怪规矩”从哪来全图解", desc: "从 2-3-4 树同构出发，彻底讲透红黑树五条性质为何存在与黑高平衡原理。", href: "./data-structures/red-black-tree-rules-origin.html", tags: ["红黑树", "2-3-4树"], kw: "红黑树 奇怪规矩 性质 2-3-4树 黑高 左根右 根叶黑 不红红 黑路同" },
+      { id: "ds-bplushw", subject: "ds", chapter: "查找树与散列表", title: "B 树与 B+ 树同屏对比与底层硬件规律", desc: "结合磁盘页大小与 I/O 次数，同屏对比 B 树与 B+ 树扇出、树高与范围扫描。", href: "./data-structures/btree-vs-bplustree-hardware.html", tags: ["B/B+树", "磁盘I/O"], kw: "b树 b+树 同屏对比 硬件规律 磁盘块 扇出 树高 索引 数据库 mysql" },
+      { id: "ds-bsdtree", subject: "ds", chapter: "查找树与散列表", title: "折半查找判定树交互图解", desc: "动态构造向上/向下取整折半查找判定树，直观计算成功/失败 ASL 与最大比较次数。", href: "./data-structures/binary-search-decision-tree.html", tags: ["折半查找", "判定树"], kw: "折半查找 二分查找 判定树 asl 平衡二叉树 向上取整 向下取整 比较次数" },
+      { id: "ds-graphterms", subject: "ds", chapter: "图论核心算法", title: "图论黑话与四大存储结构全图解", desc: "连通分量/强连通/生成树黑话速通 + 邻接矩阵、邻接表、十字链表、邻接多重表对比。", href: "./data-structures/graph-terminology-and-storage.html", tags: ["图论黑话", "四大存储"], kw: "图论 黑话 邻接矩阵 邻接表 十字链表 邻接多重表 连通分量 强连通 存储结构" },
+      { id: "ds-adjpow", subject: "ds", chapter: "图论核心算法", title: "有向图邻接矩阵 A、A² 与 A³ 路径含义", desc: "可视化演示矩阵乘法如何统计长度为 1、2、3 的有向路径条数与 408 真题秒杀。", href: "./data-structures/adjacency-matrix-powers.html", tags: ["邻接矩阵", "Aⁿ路径数"], kw: "有向图 邻接矩阵 a方 a三次方 路径条数 矩阵乘法 图" },
+      { id: "ds-losertree", subject: "ds", chapter: "排序算法专题", title: "多路归并排序与败者树对比交互图解", desc: "对比普通 k 路归并 (k-1 次) 与败者树 (⌈log₂k⌉ 次) 比较开销及置换-选择排序。", href: "./data-structures/multiway-merge-and-loser-tree.html", tags: ["外部排序", "败者树"], kw: "外部排序 多路归并 败者树 胜者树 比较次数 归并段 磁盘" },
+
+      // ==================== 操作系统 (75) ====================
       { id: "os-kernel", subject: "os", chapter: "进程调度与死锁避免", title: "操作系统内核架构与组织结构全景对照", desc: "宏内核、微内核、分层结构与模块化的核心原理、优缺点与 408 考点全景对比。", href: "./operating-systems/os-kernel-architecture.html", tags: ["内核架构", "微内核"], kw: "内核 宏内核 微内核 分层 模块化 操作系统结构 内核态 用户态" },
       { id: "os-3sched", subject: "os", chapter: "进程调度与死锁避免", title: "操作系统三级调度与“中级调度”易错点", desc: "高级（作业）/中级（内存挂起对换）/低级（进程）三级调度关系与高频易错辨析。", href: "./operating-systems/three-level-scheduling.html", tags: ["三级调度", "中级调度"], kw: "三级调度 高级调度 中级调度 低级调度 作业调度 挂起 对换 进程调度" },
       { id: "os-sched", subject: "os", chapter: "进程调度与死锁避免", title: "进程调度算法（FCFS / SJF / SRTF / RR）", desc: "动态甘特图与就绪队列，实时计算周转时间与带权周转时间。", href: "./operating-systems/cpu-scheduling-algorithms.html", tags: ["调度", "时间片RR"], kw: "进程调度 fcfs sjf srtf rr 时间片轮转 周转时间 甘特图 mlfq" },
@@ -587,7 +600,48 @@
       { id: "os-spool2", subject: "os", chapter: "I/O 管理与假脱机", title: "SPOOLing 完整双向架构与三程序图解", desc: "完整还原预输入 SPi、井管理程序与缓输出 SPo 的双向数据通路。", href: "./operating-systems/spooling-bidirectional-architecture.html", tags: ["双向架构", "三程序"], kw: "spooling 双向 输入井 输出井 spi spo 井管理程序" },
       { id: "os-disksched", subject: "os", chapter: "I/O 管理与假脱机", title: "磁盘调度算法（FCFS / SSTF / SCAN / C-SCAN / LOOK）", desc: "磁头折返折线图对比 SCAN 触边与 LOOK 折返，实时算总移动柱面数。", href: "./operating-systems/disk-scheduling-algorithms.html", tags: ["磁盘调度", "电梯SCAN"], kw: "磁盘调度 fcfs sstf scan 电梯 cscan look 磁头 柱面 寻道" },
 
-      // ==================== 计算机组成原理 (25) ====================
+      { id: "os-clockint", subject: "os", chapter: "中断、异常与特权态", title: "时钟中断服务程序更新机制", desc: "演示时钟滴答触发中断后，内核如何更新系统时钟、递减时间片并触发调度。", href: "./operating-systems/clock-interrupt-handler-mechanism.html", tags: ["时钟中断", "时间片"], kw: "时钟中断 中断服务程序 时间片 更新机制 调度 内核态" },
+      { id: "os-usermode1", subject: "os", chapter: "中断、异常与特权态", title: "用户态与内核态指令权限及别名口诀", desc: "特权指令 vs 非特权指令、目态/管态别名口诀与访管指令（Trap）切换演示。", href: "./operating-systems/user-vs-kernel-mode-privileges.html", tags: ["特权指令", "用户态/内核态"], kw: "用户态 内核态 目态 管态 特权指令 非特权指令 访管指令 口诀" },
+      { id: "os-usermode2", subject: "os", chapter: "中断、异常与特权态", title: "用户态与内核态指令权限及程序归属（考纲全齐版）", desc: "覆盖 408 考纲全部常考指令与系统程序归属判定，一键自测易错陷阱。", href: "./operating-systems/user-vs-kernel-mode-syllabus-full.html", tags: ["考纲全齐", "程序归属"], kw: "用户态 内核态 指令权限 程序归属 考纲 命令行 编译程序 中断处理 系统调用" },
+      { id: "os-excint1", subject: "os", chapter: "中断、异常与特权态", title: "异常与中断分类及 1 秒秒杀判断法", desc: "内中断（陷阱/故障/终止）vs 外中断，演示断点返回位置（当前指令 vs 下一条指令）。", href: "./operating-systems/exceptions-and-interrupts-classification.html", tags: ["异常/中断", "断点返回"], kw: "异常 中断 内中断 外中断 陷阱 trap 故障 fault 终止 abort 缺页 除零" },
+      { id: "os-excint2", subject: "os", chapter: "中断、异常与特权态", title: "异常与中断分类及 1 秒秒杀判断法（考纲全齐极简版）", desc: "极简速查表与真题分类训练，1 秒区分自陷、缺页、溢出、I/O 与时钟中断。", href: "./operating-systems/exceptions-and-interrupts-minimal.html", tags: ["极简速查", "分类秒杀"], kw: "异常 中断 分类 极简版 考纲 秒杀 判断法 陷阱 故障 终止" },
+      { id: "os-procthread1", subject: "os", chapter: "进程、线程与状态转换", title: "进程与线程关系及区别极简图解", desc: "用大白话和动态图示讲清“进程是资源分配基本单位，线程是调度基本单位”。", href: "./operating-systems/process-vs-thread-basics.html", tags: ["进程/线程", "极简图解"], kw: "进程 线程 关系 区别 资源分配 调度 基本单位" },
+      { id: "os-prog2proc", subject: "os", chapter: "进程、线程与状态转换", title: "从静态程序到动态进程与多线程：硬件占用全景", desc: "全景追踪可执行文件加载成 PCB、虚拟地址空间、多线程栈与 CPU/内存占用。", href: "./operating-systems/program-to-process-and-multithreading.html", tags: ["程序→进程", "多线程全景"], kw: "静态程序 动态进程 多线程 硬件占用 pcb 地址空间 代码段 数据段 堆 栈" },
+      { id: "os-discont", subject: "os", chapter: "进程、线程与状态转换", title: "进程生命周期间断性（不连续性）演示", desc: "直观展示进程走走停停、反复保存/恢复现场的异步推进特征。", href: "./operating-systems/process-lifecycle-discontinuity.html", tags: ["间断性", "异步性"], kw: "进程 生命周期 间断性 不连续性 异步性 并发 走走停停" },
+      { id: "os-procthread2", subject: "os", chapter: "进程、线程与状态转换", title: "进程与线程各自优缺点及异同全对比", desc: "从切换开销、通信方式、地址空间隔离、崩溃影响等维度全表动态对比。", href: "./operating-systems/process-vs-thread-pros-cons.html", tags: ["优缺点对比", "通信/隔离"], kw: "进程 线程 优缺点 异同 对比 切换开销 通信 隔离 健壮性" },
+      { id: "os-ultklt", subject: "os", chapter: "进程、线程与状态转换", title: "用户级线程与内核级线程优缺点及区别联系", desc: "对比 ULT 无需切态但一堵全堵 vs KLT 支持多核并发但需系统调用切换。", href: "./operating-systems/ult-vs-klt-comparison.html", tags: ["ULT vs KLT", "多核并行"], kw: "用户级线程 内核级线程 ult klt 线程库 阻塞 多核 切换" },
+      { id: "os-threadmap", subject: "os", chapter: "进程、线程与状态转换", title: "线程三种映射模型同屏全景对比（升级版）", desc: "同屏动态对比多对一、一对一、多对多三种线程模型的并发度与阻塞传播。", href: "./operating-systems/thread-mapping-models-panorama.html", tags: ["三种模型", "多对一/一对一"], kw: "线程 映射模型 多对一 一对一 多对多 并发 阻塞 升级版" },
+      { id: "os-35state1", subject: "os", chapter: "进程、线程与状态转换", title: "进程三态（运行/就绪/阻塞）与五态转换", desc: "点击触发时间片完、等待 I/O、事件完成等事件，演示合法与非法状态跳转。", href: "./operating-systems/process-3state-5state-transitions.html", tags: ["三态/五态", "状态转换"], kw: "进程 三态 五态 运行 就绪 阻塞 创建 终止 状态转换" },
+      { id: "os-35state2", subject: "os", chapter: "进程、线程与状态转换", title: "进程三态与五态转换（含资源缺失分流）", desc: "在五态模型基础上细化“缺 CPU 进就绪、缺其他资源进阻塞”的精准分流判定。", href: "./operating-systems/process-3state-5state-resource-split.html", tags: ["资源分流", "五态模型"], kw: "进程 三态 五态 资源缺失 分流 阻塞 就绪 运行" },
+      { id: "os-threadres", subject: "os", chapter: "进程、线程与状态转换", title: "同一进程内线程共享与独享资源（2024 统考真题）", desc: "直观拆分线程独享（TCB/栈/PC/寄存器）与进程共享（代码/堆/全局变量/打开文件）。", href: "./operating-systems/thread-shared-vs-private-2024-q73.html", tags: ["共享/独享", "2024真题"], kw: "线程 共享 独享 私有 资源 栈 寄存器 pc 堆 全局变量 打开文件 2024真题" },
+      { id: "os-ctxswitch", subject: "os", chapter: "进程、线程与状态转换", title: "进程上下文与存档切换极简图解", desc: "用游戏存档读档类比，拆解 CPU 寄存器保存进 PCB、切换页表与恢复现场全流程。", href: "./operating-systems/process-context-switch-minimal.html", tags: ["上下文切换", "PCB存档"], kw: "进程上下文 存档 切换 context switch pcb 寄存器 现场保护" },
+      { id: "os-3schedmin", subject: "os", chapter: "进程调度与死锁避免", title: "操作系统三级调度极简图解动画", desc: "极简动画快速串通外存→内存→CPU 三级调度流转与七态挂起对换。", href: "./operating-systems/three-level-scheduling-minimal.html", tags: ["三级调度", "极简版"], kw: "三级调度 高级 中级 低级 极简图解 挂起 对换" },
+      { id: "os-mlfq2", subject: "os", chapter: "进程调度与死锁避免", title: "二级反馈队列调度算法（MLFQ-2）", desc: "动态演示两级队列优先级抢占、时间片耗尽降级与队列间轮转调度。", href: "./operating-systems/mlfq-2-level-scheduling.html", tags: ["MLFQ-2", "反馈队列"], kw: "多级反馈队列 二级反馈队列 mlfq 调度 时间片 降级 抢占" },
+      { id: "os-mlfq3", subject: "os", chapter: "进程调度与死锁避免", title: "三级反馈队列调度算法（MLFQ-3）", desc: "三层优先级队列动态演示新进程入队抢占、逐级下沉与低优队列轮转。", href: "./operating-systems/mlfq-3-level-scheduling.html", tags: ["MLFQ-3", "多级反馈"], kw: "多级反馈队列 三级反馈队列 mlfq 调度 时间片 降级 抢占" },
+      { id: "os-mlfq2ex", subject: "os", chapter: "进程调度与死锁避免", title: "二级反馈队列调度算法·常规算例（q=3, 5）", desc: "手算级完整常规算例（q₁=3, q₂=5），逐时刻同步推演队列状态与甘特图。", href: "./operating-systems/mlfq-2-standard-example.html", tags: ["MLFQ算例", "q=3,5"], kw: "二级反馈队列 常规算例 q=3 5 mlfq 甘特图 周转时间" },
+      { id: "os-mlfq3ex", subject: "os", chapter: "进程调度与死锁避免", title: "三级反馈队列调度算法·常规算例（q=2, 3, 7）", desc: "手算级常规算例（q₁=2, q₂=3, q₃=7），逐步拆解新作业到达抢占与降级时机。", href: "./operating-systems/mlfq-3-standard-example.html", tags: ["MLFQ算例", "q=2,3,7"], kw: "三级反馈队列 常规算例 q=2 3 7 mlfq 甘特图 周转时间" },
+      { id: "os-peterson", subject: "os", chapter: "进程调度与死锁避免", title: "皮特森算法（Peterson's Algorithm）互斥动画", desc: "演示 flag[] 举手意愿 + turn 谦让变量如何同时满足互斥、空闲让进与有限等待。", href: "./operating-systems/petersons-algorithm.html", tags: ["Peterson", "软件互斥"], kw: "皮特森算法 peterson 软件互斥 flag turn 临界区 忙等 让权等待" },
+      { id: "os-deadlock4", subject: "os", chapter: "进程调度与死锁避免", title: "死锁四条件、死锁预防与避免全图解", desc: "逐一拆解互斥/占有并等待/不可剥夺/循环等待四条件及对应破坏策略与安全状态。", href: "./operating-systems/deadlock-conditions-prevention-avoidance.html", tags: ["死锁四条件", "预防/避免"], kw: "死锁 四个必要条件 互斥 占有并等待 不可剥夺 循环等待 死锁预防 死锁避免" },
+      { id: "os-buddy", subject: "os", chapter: "虚拟内存管理", title: "伙伴算法（Buddy System）内存分配与合并", desc: "动态演示 2ᵏ 块递归对半分裂、内部碎片与释放时异或地址寻找伙伴合并。", href: "./operating-systems/buddy-system-allocation.html", tags: ["伙伴算法", "Buddy"], kw: "伙伴算法 buddy system 内存分配 分裂 合并 2的幂 内部碎片" },
+      { id: "os-reent1", subject: "os", chapter: "虚拟内存管理", title: "可重入程序（纯代码）简明动画", desc: "演示只读代码段共享 + 各进程私有数据区隔离，看懂可重入代码如何支持并发。", href: "./operating-systems/reentrant-program-simple.html", tags: ["可重入程序", "纯代码"], kw: "可重入程序 纯代码 只读 共享 代码段 数据区 并发" },
+      { id: "os-reent2", subject: "os", chapter: "虚拟内存管理", title: "可重入程序页表共享映射原理", desc: "从页表项映射同一物理页框角度，图解多进程共享只读代码页与私有数据页。", href: "./operating-systems/reentrant-program-pagetable-sharing.html", tags: ["页表共享", "物理页框"], kw: "可重入程序 页表 共享映射 物理页框 代码段 虚拟内存" },
+      { id: "os-memaccess", subject: "os", chapter: "虚拟内存管理", title: "页式、段式与段页式存储管理访存图解", desc: "重点聚焦访存次数与硬件地址变换通路，同屏对比一维分页与二维分段/段页式。", href: "./operating-systems/paging-seg-segpaging-access.html", tags: ["访存通路", "页/段/段页"], kw: "页式 段式 段页式 存储管理 访存次数 地址变换 页表 段表" },
+      { id: "os-partfit", subject: "os", chapter: "虚拟内存管理", title: "分区存储管理与动态适应算法（FF/BF/WF/NF）", desc: "同屏对比首次/最佳/最坏/邻近适应算法的空闲分区链查找顺序与外部碎片特征。", href: "./operating-systems/partition-allocation-fit-algorithms.html", tags: ["动态分区", "FF/BF/WF/NF"], kw: "分区存储 动态分区 首次适应 最佳适应 最坏适应 邻近适应 ff bf wf nf 外部碎片" },
+      { id: "os-dynpart", subject: "os", chapter: "虚拟内存管理", title: "动态分区建立时机与生命周期交互图解", desc: "演示作业装入时按需划分分区、运行中占用与释放时上下相邻空闲区 4 种合并情况。", href: "./operating-systems/dynamic-partition-lifecycle.html", tags: ["建立时机", "分区合并"], kw: "动态分区 建立时机 生命周期 回收 合并 空闲分区表" },
+      { id: "os-tlbmech", subject: "os", chapter: "虚拟内存管理", title: "快表 TLB 地址转换与工作机制图解", desc: "逐步演示 TLB 相联并行查找、命中直出物理地址、未命中回填及平均访存时间计算。", href: "./operating-systems/tlb-address-translation-mechanism.html", tags: ["TLB快表", "地址转换"], kw: "快表 tlb 地址转换 命中率 有效访问时间 eat 页表 相联存储器" },
+      { id: "os-ccompile", subject: "os", chapter: "虚拟内存管理", title: "C 语言程序编译、链接、装入与运行图解", desc: "从 .c 源码出发，逐步跟踪 .i/.s/.o/可执行文件符号解析、重定位到进程运行。", href: "./operating-systems/c-compile-link-load-run.html", tags: ["C编译链", "链接装入"], kw: "c语言 编译 链接 装入 运行 预处理 汇编 目标文件 符号解析 重定位" },
+      { id: "os-2darray", subject: "os", chapter: "虚拟内存管理", title: "二维数组行列内存映射与缺页中断图解", desc: "直观对比行优先 vs 列优先遍历二维数组在页式虚拟内存中的缺页次数悬殊差异！", href: "./operating-systems/2d-array-memory-layout-page-fault.html", tags: ["二维数组", "行/列优先缺页"], kw: "二维数组 行优先 列优先 内存映射 缺页中断 局部性 页面大小 408真题" },
+      { id: "os-2018q20", subject: "os", chapter: "虚拟内存管理", title: "2018 年考研 408 真题（第 20 题）与二级页表", desc: "真题逐句破题演示：从虚拟地址位宽、页表项大小反推页目录与二级页表映射。", href: "./operating-systems/2018-408-q20-two-level-pagetable.html", tags: ["2018真题", "二级页表"], kw: "2018 408真题 第20题 二级页表 页目录 虚拟地址 破题" },
+      { id: "os-pdbr", subject: "os", chapter: "虚拟内存管理", title: "PDBR 页目录基址寄存器切换变化与 408 简答得分点", desc: "图解进程切换更新 CR3/PDBR 与同进程线程切换不变的原因，附 408 简答踩分模板。", href: "./operating-systems/pdbr-context-switch-408.html", tags: ["PDBR/CR3", "简答得分点"], kw: "pdbr cr3 页目录基址寄存器 进程切换 线程切换 简答题 得分理由 tlb冲刷" },
+      { id: "os-clockcmp", subject: "os", chapter: "虚拟内存管理", title: "原始 CLOCK 与改进型 CLOCK 同屏对比", desc: "同屏转动表盘对比单访问位 A 与双标志位 (A, M) 四轮优先淘汰未修改页的机制。", href: "./operating-systems/clock-vs-enhanced-clock.html", tags: ["CLOCK对比", "改进型CLOCK"], kw: "clock 原始clock 改进型clock 时钟置换 访问位 修改位 同屏对比 页面置换" },
+      { id: "os-fatmemdisk", subject: "os", chapter: "文件系统与磁盘空间管理", title: "隐式链接与显式链接 FAT 读内存还是读硬盘", desc: "彻底破除混淆：隐式指针藏在磁盘块必须逐块读盘，FAT 常驻内存寻址 0 次读盘！", href: "./operating-systems/implicit-vs-explicit-fat-memory-disk.html", tags: ["隐式vs显式", "读盘次数"], kw: "隐式链接 显式链接 fat 读内存 读硬盘 随机访问 读盘次数 链接分配" },
+      { id: "os-fdplain", subject: "os", chapter: "文件系统与磁盘空间管理", title: "文件描述符 fd 大白话交互动画", desc: "用取餐号大白话讲透 0/1/2 标准流与 open() 返回 fd 整数背后的文件操作。", href: "./operating-systems/file-descriptor-fd-plain.html", tags: ["文件描述符", "大白话"], kw: "文件描述符 fd open read write stdin stdout stderr 大白话" },
+      { id: "os-fd3table", subject: "os", chapter: "文件系统与磁盘空间管理", title: "文件描述符 fd 与内核三级打开文件表（408 专业版）", desc: "完整串联进程打开文件表、系统打开文件表（读写指针/引用计数）与内存 inode 表。", href: "./operating-systems/file-descriptor-three-level-tables.html", tags: ["三级打开文件表", "fd/inode"], kw: "文件描述符 fd 进程打开文件表 系统打开文件表 内存inode fork dup 读写指针" },
+      { id: "os-bioplain", subject: "os", chapter: "I/O 管理与假脱机", title: "阻塞 / 非阻塞 / 异步 I/O 大白话动画（含现实案例）", desc: "用点奶茶/外卖等生活场景类比阻塞、非阻塞轮询与异步回调，秒懂同步异步区别。", href: "./operating-systems/blocking-nonblocking-async-io-plain.html", tags: ["I/O模型", "大白话案例"], kw: "阻塞io 非阻塞io 异步io 大白话 现实案例 同步 异步 轮询" },
+      { id: "os-iotables", subject: "os", chapter: "I/O 管理与假脱机", title: "I/O 设备管理数据结构：SDT / DCT / COCT / CHCT", desc: "四表级联指针追踪：系统设备表 → 设备控制表 → 控制器控制表 → 通道控制表。", href: "./operating-systems/io-device-tables-sdt-dct-coct-chct.html", tags: ["SDT/DCT", "COCT/CHCT"], kw: "io设备管理 数据结构 sdt dct coct chct 系统设备表 设备控制表 控制器 通道" },
+      { id: "os-devnum", subject: "os", chapter: "I/O 管理与假脱机", title: "逻辑设备名、物理设备名与主从设备号图解", desc: "演示 LUT 逻辑设备表映射、设备独立性原理，以及主设备号（驱动）与次设备号分工。", href: "./operating-systems/logical-vs-physical-device-numbers.html", tags: ["LUT映射", "主从设备号"], kw: "逻辑设备名 物理设备名 符号名 绝对号 相对号 主设备号 次设备号 lut 设备独立性" },
+
+      // ==================== 计算机组成原理 (30) ====================
       { id: "co-datapath", subject: "co", chapter: "整机数据全链路（计组总览）", title: "整机数据全链路：硬盘 → 内存 → Cache → 寄存器 → ALU", desc: "用 3+5=8 逐步演示 DMA 载入、64B 预取命中、ALU 计算、写回法脏位与断电实验。", href: "./computer-organization/full-datapath-disk-to-alu.html", tags: ["整机总览", "硬盘到CPU"], kw: "硬盘 内存 ram cache 寄存器 alu dma 写回法 写直达 脏位 dirty 断电 数据通路 总览" },
       { id: "co-microops", subject: "co", chapter: "整机数据全链路（计组总览）", title: "CPU 全寄存器接力：单总线微操作与中断压栈", desc: "PC/MAR/MDR/IR/CU/R1/Y/Z/ALU/PSW/SP 11 部件接力跑完 ADD R1,[100] 与 SP 压栈。", href: "./computer-organization/cpu-registers-micro-ops-cycle.html", tags: ["全寄存器", "单总线微操作"], kw: "寄存器 pc mar mdr ir cu r1 y z alu psw sp 堆栈指针 单总线 微操作 取指周期 中断隐指令 压栈" },
       { id: "co-bus", subject: "co", chapter: "整机数据全链路（计组总览）", title: "系统总线三剑客：地址总线 / 数据总线 / 控制总线", desc: "单向AB寻址 2ⁿ、双向DB窄总线分次搬运、AD分时复用省引脚与408带宽计算器。", href: "./computer-organization/system-bus-address-data-control.html", tags: ["地址/数据总线", "总线带宽"], kw: "总线 地址总线 数据总线 控制总线 ab db cb 单向 双向 寻址空间 带宽 分时复用 锁存器 引脚" },
@@ -618,7 +672,13 @@
       { id: "co-ivt", subject: "co", chapter: "I/O 系统与中断机制", title: "关中断、开中断与中断向量表（IVT）", desc: "超大字号分步演示 IF 标志位开关中断、中断隐指令保护现场与查中断向量表跳转。", href: "./computer-organization/interrupt-enable-and-vector-table.html", tags: ["开关中断", "中断向量表"], kw: "关中断 开中断 中断向量表 ivt 中断隐指令 中断服务程序 if 标志位" },
       { id: "co-dma", subject: "co", chapter: "I/O 系统与中断机制", title: "DMA 周期挪用与多重中断屏蔽字", desc: "对比 DMA 周期挪用与程序中断开销，动态演示屏蔽字改写中断嵌套顺序。", href: "./computer-organization/dma-and-interrupt-masking.html", tags: ["DMA", "中断屏蔽字"], kw: "dma 周期挪用 程序中断 多重中断 屏蔽字 响应优先级 处理优先级 io" },
 
-      // ==================== 计算机网络 (10) ====================
+      { id: "co-cpubasics", subject: "co", chapter: "整机数据全链路（计组总览）", title: "计组入门：CPU 元器件与指令执行流程", desc: "零基础入门拆解控制器、运算器、寄存器与取指→译码→执行完整数据流。", href: "./computer-organization/cpu-components-and-instruction-flow.html", tags: ["计组入门", "指令流程"], kw: "计组入门 cpu 元器件 指令执行 取指 译码 执行 运算器 控制器" },
+      { id: "co-alucpu", subject: "co", chapter: "整机数据全链路（计组总览）", title: "计组完整运算器 ALU 与 CPU 全部件交互图解", desc: "全景展示 ALU、移位器、通用寄存器、标志寄存器及内部数据通路的协同工作。", href: "./computer-organization/alu-and-cpu-components-overview.html", tags: ["完整ALU", "CPU全部件"], kw: "运算器 alu cpu 全部件 移位器 标志位 数据通路 计组" },
+      { id: "co-overunder", subject: "co", chapter: "数据表示、运算与溢出", title: "上溢出与下溢出交互图解", desc: "用数轴直观区分正上溢、负上溢（抛异常）与浮点数正/负下溢（按机器零处理）。", href: "./computer-organization/overflow-and-underflow.html", tags: ["上溢出", "下溢出/机器零"], kw: "上溢出 下溢出 overflow underflow 浮点数 阶码 机器零 溢出" },
+      { id: "co-boothmin", subject: "co", chapter: "数据表示、运算与溢出", title: "Booth 算法（补码一位乘法）极简图解", desc: "极简步进演示附加位 00/11 不变、01 加 [X]补、10 加 [-X]补 与算术右移口诀。", href: "./computer-organization/booth-algorithm-minimal.html", tags: ["Booth极简", "补码乘法"], kw: "booth 布斯 补码一位乘法 极简图解 算术右移 附加位" },
+      { id: "co-asm408", subject: "co", chapter: "中央处理器 CPU 与流水线", title: "计组必备汇编核心精讲（408 考场版）", desc: "专攻 408 大题高频 x86 汇编：AT&T vs Intel、lea/mov/cmp/jcc 与函数栈帧 EBP/ESP。", href: "./computer-organization/assembly-essentials-408.html", tags: ["408汇编", "栈帧/x86"], kw: "汇编 x86 att intel mov lea cmp jmp call ret 栈帧 ebp esp 408考场" },
+
+      // ==================== 计算机网络 (13) ====================
       { id: "cn-encap", subject: "cn", chapter: "体系结构与数据链路层", title: "五层协议数据封装解封装与帧结构", desc: "首部前插与链路层 FCS 尾插，点开任意层看字段结构与 MTU/MSS。", href: "./computer-networks/osi-tcpip-encapsulation.html", tags: ["封装解封装", "帧结构"], kw: "五层协议 osi tcpip 封装 解封装 首部 尾部 fcs mtu mss 以太网" },
       { id: "cn-ppp", subject: "cn", chapter: "体系结构与数据链路层", title: "PPP 点对点协议（帧格式、透明传输与状态机）", desc: "点击看 7E/协议/FCS 字段、异步字节填充 vs 同步零比特填充与 LCP/NCP。", href: "./computer-networks/ppp-protocol-and-framing.html", tags: ["PPP", "字节/零比特填充"], kw: "ppp 点对点 透明传输 字节填充 零比特填充 7e 7d lcp ncp" },
       { id: "cn-csmacd", subject: "cn", chapter: "体系结构与数据链路层", title: "CSMA/CD 冲突检测、争用期 2τ 与指数退避", desc: "总线波前对撞推导 64B 最小帧长，带总线长度计算器与退避模拟器。", href: "./computer-networks/csma-cd-and-backoff.html", tags: ["CSMA/CD", "64B最小帧"], kw: "csmacd 冲突检测 争用期 2τ 最小帧长 64b 二进制指数退避 总线" },
@@ -634,7 +694,19 @@
 
       { id: "cn-dnshttp", subject: "cn", chapter: "应用层核心协议", title: "应用层①：DNS 域名解析与 HTTP 持久/非持久连接", desc: "DNS 递归 vs 迭代查询（UDP 53）+ HTTP/1.0 与 1.1 流水线 RTT 耗时对比。", href: "./computer-networks/dns-and-http-application-layer.html", tags: ["DNS", "HTTP/RTT"], kw: "应用层 dns 递归 迭代 udp53 http 持久 非持久 流水线 rtt cookie tcp80" },
       { id: "cn-mailftp", subject: "cn", chapter: "应用层核心协议", title: "应用层②：电子邮件（SMTP/POP3/MIME）与 FTP 双连接", desc: "SMTP 推 / POP3 拉 / MIME / Webmail 坑点 + FTP 控制 21 与数据 20 双连接。", href: "./computer-networks/email-and-ftp-application-layer.html", tags: ["SMTP/POP3", "FTP双连接"], kw: "应用层 邮件 smtp pop3 imap mime webmail ftp 21 20 控制连接 数据连接" },
-      { id: "cn-natdhcp", subject: "cn", chapter: "应用层核心协议", title: "NAT/NAPT 端口映射与 DHCP 四步获取 IP", desc: "私网同端口并发 NAPT 转换表 + DHCP DORA 四步广播（0.0.0.0→255.255.255.255）。", href: "./computer-networks/nat-and-dhcp-protocols.html", tags: ["NAT/NAPT", "DHCP"], kw: "nat napt 端口映射 私网 公网 dhcp dora discover offer request ack udp67 68" }
+      { id: "cn-natdhcp", subject: "cn", chapter: "应用层核心协议", title: "NAT/NAPT 端口映射与 DHCP 四步获取 IP", desc: "私网同端口并发 NAPT 转换表 + DHCP DORA 四步广播（0.0.0.0→255.255.255.255）。", href: "./computer-networks/nat-and-dhcp-protocols.html", tags: ["NAT/NAPT", "DHCP"], kw: "nat napt 端口映射 私网 公网 dhcp dora discover offer request ack udp67 68" },
+
+      // ==================== 考研数学 (10) ====================
+      { id: "math-graddivcurl", subject: "math", chapter: "高等数学", title: "梯度、散度、旋度：点乘叉乘与谐音速记", desc: "拆解 ∇ 算子的直乘（梯度）、点乘（散度）与叉乘（旋度）物理意义与速记口诀。", href: "./math/gradient-divergence-curl-guide.html", tags: ["梯度/散度", "旋度∇"], kw: "高数 梯度 散度 旋度 点乘 叉乘 向量算子 谐音速记 场论 数一" },
+      { id: "math-odecards", subject: "math", chapter: "高等数学", title: "常微分方程（ODE）求解速记卡", desc: "一阶线性、伯努利、齐次、二阶常系数非齐次与欧拉方程题型识别与通解/特解速记。", href: "./math/ode-memory-cards.html", tags: ["微分方程", "通解/特解"], kw: "高数 微分方程 ode 通解 特解 特征方程 伯努利 欧拉方程 速记卡" },
+      { id: "math-curves", subject: "math", chapter: "高等数学", title: "8 大经典曲线参数方程与极坐标（必背 vs 现场推）", desc: "动态绘制星形线、摆线、心形线、双纽线、玫瑰线、阿基米德螺线等并标注积分面积。", href: "./math/classic-curves-parametric-polar.html", tags: ["8大曲线", "极坐标/参数"], kw: "高数 曲线 参数方程 极坐标 星形线 摆线 心形线 双纽线 玫瑰线 螺线 面积" },
+      { id: "math-quadric3d", subject: "math", chapter: "高等数学", title: "大拇指盖字母法：8 大空间曲面 3D 交互图解", desc: "可拖拽旋转 3D 预览椭球面、单/双叶双曲面、椭圆/双曲抛物面（马鞍面）与锥面。", href: "./math/3d-quadric-surfaces-thumb-method.html", tags: ["空间曲面3D", "盖字母法"], kw: "高数 空间曲面 二次曲面 3d 大拇指盖字母法 椭球面 双曲面 抛物面 马鞍面 锥面" },
+      { id: "math-quadform", subject: "math", chapter: "线性代数", title: "二次型标准形、规范形与惯性定理交互图解", desc: "配方法/正交变换化标准形、合同与正负惯性指数 (p, q) 几何意义动态演示。", href: "./math/quadratic-form-canonical-inertia.html", tags: ["二次型", "惯性定理"], kw: "线代 二次型 标准形 规范形 惯性定理 正负惯性指数 合同 正交变换 配方法" },
+      { id: "math-gramschmidt", subject: "math", chapter: "线性代数", title: "施密特正交化几何原理与手算公式全图解", desc: "用向量投影“减去影子”的几何动画讲透施密特正交化与单位化手算全过程。", href: "./math/gram-schmidt-orthogonalization.html", tags: ["施密特正交化", "向量投影"], kw: "线代 施密特正交化 单位化 向量投影 正交矩阵 特征向量" },
+      { id: "math-vecspace", subject: "math", chapter: "线性代数", title: "数一专属：向量空间、解空间与过渡矩阵全图解", desc: "基变换、坐标变换公式“旧基×P=新基，旧坐标=P×新坐标”与基础解系维数关系。", href: "./math/vector-space-and-transition-matrix.html", tags: ["过渡矩阵", "向量空间"], kw: "线代 数一 向量空间 解空间 过渡矩阵 基变换 坐标变换 基础解系" },
+      { id: "math-confint", subject: "math", chapter: "概率论与数理统计", title: "分位点、置信区间与弃真存伪来龙去脉", desc: "图解上 α 分位点、枢轴量构造置信区间与假设检验第一类（弃真）/第二类（取伪）错误。", href: "./math/quantile-confidence-interval-errors.html", tags: ["置信区间", "两类错误"], kw: "概率论 分位点 置信区间 枢轴量 假设检验 弃真 存伪 取伪 第一类错误 第二类错误" },
+      { id: "math-covcorr", subject: "math", chapter: "概率论与数理统计", title: "协方差 Cov 与相关系数 ρ 互相转化全图解", desc: "直观展示 Cov(X,Y) 去量纲化为 ρ、不相关与独立区别及二维正态等价条件。", href: "./math/covariance-and-correlation-conversion.html", tags: ["协方差Cov", "相关系数ρ"], kw: "概率论 协方差 cov 相关系数 rho 独立 不相关 方差 二维正态" },
+      { id: "math-samplevar", subject: "math", chapter: "概率论与数理统计", title: "样本方差除 n-1 自由度与点估计三大标准", desc: "动画解释为何样本方差除以 n-1 才无偏 + 评选估计量的无偏性、有效性、一致性。", href: "./math/sample-variance-dof-and-point-estimation.html", tags: ["自由度n-1", "点估计标准"], kw: "概率论 数理统计 样本方差 n-1 自由度 点估计 无偏性 有效性 一致性 相合性" }
     ];
 
     const STORE_FAV = "cs408_fav_v1";
@@ -704,7 +776,7 @@
       const filtered = ITEMS.filter(it => {
         if (activeFilter === "fav" && !favSet.has(it.id)) return false;
         if (activeFilter === "todo" && doneSet.has(it.id)) return false;
-        if (["ds", "os", "co", "cn"].includes(activeFilter) && it.subject !== activeFilter) return false;
+        if (["ds", "os", "co", "cn", "math"].includes(activeFilter) && it.subject !== activeFilter) return false;
         if (!q) return true;
         const hay = `${it.title} ${it.desc} ${it.chapter} ${it.tags.join(" ")} ${it.kw}`.toLowerCase();
         return q.split(/\s+/).every(tok => hay.includes(tok));

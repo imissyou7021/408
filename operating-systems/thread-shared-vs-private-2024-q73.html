@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>考研408 操作系统：同一进程内线程共享与独享资源动画图解（2024真题73题）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.48;
+      padding: 14px 12px 48px;
+    }
+    .container {
+      max-width: 580px;
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-size: 17.5px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.32;
+    }
+
+    /* 置顶口诀卡 */
+    .axiom-card {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-left: 4px solid #2563eb;
+      border-radius: 11px;
+      padding: 9px 11px;
+      margin-bottom: 12px;
+    }
+    .axiom-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+    .axiom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    @media (max-width: 460px) {
+      .axiom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .ax-box {
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+    }
+    .ax-share {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #14532d;
+    }
+    .ax-priv {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #7f1d1d;
+    }
+    .ax-box strong {
+      display: block;
+      font-size: 12.5px;
+      margin-bottom: 2px;
+    }
+
+    /* 动画舞台 */
+    .stage-card {
+      background: #fafafa;
+      border: 1px solid #e2e8f0;
+      border-radius: 13px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .stage-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 7px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #334155;
+    }
+    .ans-pill {
+      background: #dcfce7;
+      color: #15803d;
+      border: 1px solid #86efac;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .svg-box {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 9px;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -16; }
+    }
+    .flow-line {
+      stroke-dasharray: 5 3;
+      animation: dashFlow 0.7s linear infinite;
+    }
+
+    .exp-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #2563eb;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.6px;
+      color: #1e293b;
+      margin-bottom: 9px;
+    }
+    .exp-box.done {
+      border-left-color: #16a34a;
+      background: #f0fdf4;
+    }
+
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    @media (max-width: 480px) {
+      .step-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .step-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .step-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .step-btn small {
+      display: block;
+      font-size: 10px;
+      font-weight: 500;
+      opacity: 0.85;
+      margin-top: 1px;
+    }
+
+    /* 资源速查器 */
+    .check-card {
+      background: #fafafa;
+      border: 1px solid #e2e8f0;
+      border-radius: 13px;
+      padding: 11px;
+      margin-bottom: 12px;
+    }
+    .check-head {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 7px;
+      color: #0f172a;
+    }
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .r-chip {
+      appearance: none;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 11.8px;
+      font-weight: 700;
+      color: #1e293b;
+      text-align: left;
+      cursor: pointer;
+    }
+    .r-chip.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+    .check-res {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12.4px;
+    }
+    .tag-ok {
+      display: inline-block;
+      background: #dcfce7;
+      color: #14532d;
+      border: 1px solid #86efac;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 5px;
+      margin-bottom: 4px;
+    }
+    .tag-no {
+      display: inline-block;
+      background: #fee2e2;
+      color: #7f1d1d;
+      border: 1px solid #fca5a5;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 5px;
+      margin-bottom: 4px;
+    }
+
+    /* 真题自测 */
+    .quiz-card {
+      background: #fafafa;
+      border: 1px solid #e2e8f0;
+      border-radius: 13px;
+      padding: 11px;
+    }
+    .quiz-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .q-item {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 9px;
+      margin-bottom: 8px;
+    }
+    .q-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .q-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .opt-btn {
+      appearance: none;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .opt-btn.ok { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    .opt-btn.no { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .q-exp {
+      display: none;
+      margin-top: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      border-left: 3px solid #2563eb;
+      font-size: 11.5px;
+      color: #334155;
+    }
+    .q-exp.show { display: block; }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">考研 408 操作系统 · 2024 统考真题第 73 题</span>
+      <h1>同一进程内线程共享与独享资源动画图解</h1>
+    </header>
+
+    <!-- 置顶口诀 -->
+    <section class="axiom-card">
+      <div class="axiom-title">⚡ 1 秒秒杀口诀（进程管资源，线程管调度）</div>
+      <div class="axiom-grid">
+        <div class="ax-box ax-share">
+          <strong>✅ 同进程线程【共享】资源</strong>
+          地址空间（代码段、全局数据段、堆区）、<strong>打开文件描述符 fd</strong>、信号处理。
+        </div>
+        <div class="ax-box ax-priv">
+          <strong>❌ 每个线程【独享】现场</strong>
+          <strong>线程栈（用户栈/内核栈）</strong>、程序计数器 PC、寄存器组、线程控制块 TCB。
+        </div>
+      </div>
+    </section>
+
+    <!-- 动画舞台 -->
+    <section class="stage-card">
+      <div class="stage-head">
+        <span>🎬 2024 真题第 73 题分步还原</span>
+        <span class="ans-pill">答案：B（仅 Ⅰ、Ⅲ）</span>
+      </div>
+
+      <div class="svg-box">
+        <svg viewBox="0 0 460 285">
+          <defs>
+            <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#16a34a" />
+            </marker>
+          </defs>
+
+          <!-- 进程 P 大外框 -->
+          <rect x="8" y="6" width="444" height="273" rx="14" fill="#f8fafc" stroke="#0f172a" stroke-width="2" />
+          <text x="22" y="25" font-size="12" font-weight="800" fill="#0f172a">🏭 进程 P（资源分配的基本单位）</text>
+
+          <!-- 进程级共享区（左侧与上方） -->
+          <!-- I. 进程 P 的地址空间 -->
+          <g id="box-addr">
+            <rect x="20" y="36" width="225" height="74" rx="9" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="32" y="54" font-size="11.5" font-weight="800" fill="#1d4ed8">Ⅰ. 进程 P 的虚拟地址空间（共用页表）</text>
+            <rect x="30" y="62" width="62" height="38" rx="5" fill="#ffffff" stroke="#93c5fd" />
+            <text x="61" y="85" font-size="10.5" font-weight="700" text-anchor="middle" fill="#1e3a8a">代码段</text>
+            <rect x="100" y="62" width="66" height="38" rx="5" fill="#ffffff" stroke="#93c5fd" />
+            <text x="133" y="85" font-size="10.5" font-weight="700" text-anchor="middle" fill="#1e3a8a">全局数据段</text>
+            <rect x="174" y="62" width="60" height="38" rx="5" fill="#ffffff" stroke="#93c5fd" />
+            <text x="204" y="85" font-size="10.5" font-weight="700" text-anchor="middle" fill="#1e3a8a">堆 Heap</text>
+          </g>
+
+          <!-- III. 进程 PCB 打开文件表 -->
+          <g id="box-fd">
+            <rect x="255" y="36" width="185" height="74" rx="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.8" />
+            <text x="266" y="54" font-size="11.5" font-weight="800" fill="#334155">Ⅲ. 进程 PCB 打开文件表</text>
+            <g id="fd-entry" style="opacity:0.35;">
+              <rect x="266" y="62" width="163" height="38" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.6" />
+              <text x="347" y="79" font-size="11" font-weight="800" text-anchor="middle" fill="#14532d">fd = 3 ➔ 指向打开文件</text>
+              <text x="347" y="94" font-size="9.5" font-weight="700" text-anchor="middle" fill="#15803d">（登记在进程级资源表中）</text>
+            </g>
+          </g>
+
+          <!-- 三个线程区域 -->
+          <!-- 主线程 T -->
+          <g id="grp-T">
+            <rect x="20" y="152" width="132" height="114" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" />
+            <text x="86" y="170" font-size="12" font-weight="800" text-anchor="middle" fill="#0f172a">👷 线程 T（先创建）</text>
+            <rect id="stack-T" x="30" y="178" width="112" height="44" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6" />
+            <text x="86" y="197" font-size="11" font-weight="800" text-anchor="middle" fill="#991b1b">Ⅱ. 线程 T 的私有栈</text>
+            <text x="86" y="213" font-size="9.5" font-weight="700" text-anchor="middle" fill="#b91c1c">局部变量 / 返回地址</text>
+            <rect x="30" y="228" width="112" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1" />
+            <text x="86" y="246" font-size="10" font-weight="700" text-anchor="middle" fill="#475569">私有 PC + 寄存器</text>
+          </g>
+
+          <!-- 线程 Ta -->
+          <g id="grp-Ta" style="opacity:0.2;">
+            <rect x="164" y="152" width="132" height="114" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="230" y="170" font-size="12" font-weight="800" text-anchor="middle" fill="#1d4ed8">👷 线程 Ta（新建）</text>
+            <rect x="174" y="178" width="112" height="44" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5" />
+            <text x="230" y="197" font-size="11" font-weight="800" text-anchor="middle" fill="#9a3412">Ta 自己的私有栈</text>
+            <text x="230" y="213" font-size="9.5" font-weight="700" text-anchor="middle" fill="#c2410c">独立栈帧，不共用 T 的栈</text>
+            <rect x="174" y="228" width="112" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1" />
+            <text x="230" y="246" font-size="10" font-weight="700" text-anchor="middle" fill="#475569">私有 PC + 寄存器</text>
+          </g>
+
+          <!-- 线程 Tb -->
+          <g id="grp-Tb" style="opacity:0.2;">
+            <rect x="308" y="152" width="132" height="114" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="374" y="170" font-size="12" font-weight="800" text-anchor="middle" fill="#1d4ed8">👷 线程 Tb（新建）</text>
+            <rect x="318" y="178" width="112" height="44" rx="6" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5" />
+            <text x="374" y="197" font-size="11" font-weight="800" text-anchor="middle" fill="#9a3412">Tb 自己的私有栈</text>
+            <text x="374" y="213" font-size="9.5" font-weight="700" text-anchor="middle" fill="#c2410c">独立栈帧，不共用 T 的栈</text>
+            <rect x="318" y="228" width="112" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1" />
+            <text x="374" y="246" font-size="10" font-weight="700" text-anchor="middle" fill="#475569">私有 PC + 寄存器</text>
+          </g>
+
+          <!-- 动态连线层 -->
+          <!-- T 打开文件连线 -->
+          <path id="line-T-fd" d="M 86 152 L 320 112" fill="none" stroke="#16a34a" stroke-width="2.2" class="flow-line" marker-end="url(#arr-g)" style="display:none;" />
+
+          <!-- Ta/Tb 共享 I 与 III 的连线 -->
+          <g id="share-lines" style="display:none;">
+            <!-- 共享 I 地址空间 -->
+            <path d="M 215 152 L 150 112" fill="none" stroke="#16a34a" stroke-width="2.2" class="flow-line" marker-end="url(#arr-g)" />
+            <path d="M 355 152 L 210 112" fill="none" stroke="#16a34a" stroke-width="2.2" class="flow-line" marker-end="url(#arr-g)" />
+            <!-- 共享 III fd=3 -->
+            <path d="M 245 152 L 330 112" fill="none" stroke="#16a34a" stroke-width="2.2" class="flow-line" marker-end="url(#arr-g)" />
+            <path d="M 385 152 L 375 112" fill="none" stroke="#16a34a" stroke-width="2.2" class="flow-line" marker-end="url(#arr-g)" />
+
+            <!-- 阻断 II 线程 T 的栈 -->
+            <line x1="158" y1="175" x2="158" y2="230" stroke="#dc2626" stroke-width="3" stroke-dasharray="4 3" />
+            <rect x="116" y="122" width="228" height="22" rx="6" fill="#dcfce7" stroke="#16a34a" />
+            <text x="230" y="137" font-size="10.5" font-weight="800" text-anchor="middle" fill="#14532d">✅ Ta 与 Tb 共享 Ⅰ(地址空间) 和 Ⅲ(fd) | ❌ 不共享 Ⅱ(T的栈)</text>
+          </g>
+        </svg>
+      </div>
+
+      <div id="stepExp" class="exp-box">
+        <strong>步骤①（初始运行）：</strong>进程 P 拥有独立的虚拟地址空间，主线程 <code>T</code> 正在执行，拥有自己的私有栈和寄存器现场。点击下方 4 步观看真题演变：
+      </div>
+
+      <div class="step-grid">
+        <button class="step-btn active" onclick="goStep(1, this)">
+          步骤① 初始态
+          <small>T 占用地址空间</small>
+        </button>
+        <button class="step-btn" onclick="goStep(2, this)">
+          步骤② 打开文件
+          <small>获得 fd = 3</small>
+        </button>
+        <button class="step-btn" onclick="goStep(3, this)">
+          步骤③ 创建 Ta/Tb
+          <small>各建私有栈</small>
+        </button>
+        <button class="step-btn" onclick="goStep(4, this)">
+          步骤④ 检验三项
+          <small>秒选 B（仅Ⅰ、Ⅲ）</small>
+        </button>
+      </div>
+    </section>
+
+    <!-- 6 项常见资源速查器 -->
+    <section class="check-card">
+      <div class="check-head">🔍 考场高频资源归属速查（点击检查是否共享）</div>
+      <div class="chip-grid">
+        <button class="r-chip active" onclick="inspectRes('addr', this)">Ⅰ. 进程地址空间（代码/堆）</button>
+        <button class="r-chip" onclick="inspectRes('fd', this)">Ⅲ. 打开文件描述符 fd</button>
+        <button class="r-chip" onclick="inspectRes('stack', this)">Ⅱ. 线程栈（用户栈/内核栈）</button>
+        <button class="r-chip" onclick="inspectRes('pc', this)">⚙️ 程序计数器 PC 与寄存器</button>
+        <button class="r-chip" onclick="inspectRes('tcb', this)">🪪 线程控制块 TCB 与 TID</button>
+        <button class="r-chip" onclick="inspectRes('global', this)">🌐 全局变量与静态变量</button>
+      </div>
+      <div id="checkRes" class="check-res"></div>
+    </section>
+
+    <!-- 408 真题自测 -->
+    <section class="quiz-card">
+      <div class="quiz-head">
+        <span>🎯 2024 真题与变式秒杀自测（4 题）</span>
+        <span id="scoreSpan" style="color:#2563eb;">得分：0 / 4</span>
+      </div>
+      <div id="quizList"></div>
+    </section>
+  </div>
+
+  <script>
+    function goStep(n, btn) {
+      document.querySelectorAll('.step-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const fdEntry = document.getElementById('fd-entry');
+      const boxFd = document.querySelector('#box-fd rect');
+      const grpTa = document.getElementById('grp-Ta');
+      const grpTb = document.getElementById('grp-Tb');
+      const lineTFd = document.getElementById('line-T-fd');
+      const shareLines = document.getElementById('share-lines');
+      const exp = document.getElementById('stepExp');
+
+      fdEntry.style.opacity = '0.35';
+      boxFd.setAttribute('stroke', '#64748b');
+      grpTa.style.opacity = '0.2';
+      grpTb.style.opacity = '0.2';
+      lineTFd.style.display = 'none';
+      shareLines.style.display = 'none';
+      exp.className = 'exp-box';
+
+      if (n === 1) {
+        exp.innerHTML = '<strong>步骤①（初始运行）：</strong>进程 P 拥有独立的虚拟地址空间，主线程 <code>T</code> 正在执行，拥有自己的私有栈和寄存器现场。';
+      } else if (n === 2) {
+        fdEntry.style.opacity = '1';
+        boxFd.setAttribute('stroke', '#16a34a');
+        lineTFd.style.display = 'block';
+        exp.innerHTML = '<strong>步骤②（线程 T 打开文件）：</strong>线程 <code>T</code> 调用 <code>open()</code> 打开文件，内核在<strong>进程 P 的 PCB 打开文件表</strong>中分配文件描述符 <code>fd = 3</code>（归属整个进程 P）。';
+      } else if (n === 3) {
+        fdEntry.style.opacity = '1';
+        boxFd.setAttribute('stroke', '#16a34a');
+        grpTa.style.opacity = '1';
+        grpTb.style.opacity = '1';
+        exp.innerHTML = '<strong>步骤③（创建线程 Ta 和 Tb）：</strong>OS 为 <code>Ta</code> 和 <code>Tb</code> 分别分配<strong>各自独立的私有栈</strong>、PC 和寄存器，但不再分配新地址空间和文件表。';
+      } else if (n === 4) {
+        fdEntry.style.opacity = '1';
+        boxFd.setAttribute('stroke', '#16a34a');
+        grpTa.style.opacity = '1';
+        grpTb.style.opacity = '1';
+        shareLines.style.display = 'block';
+        exp.className = 'exp-box done';
+        exp.innerHTML = '<strong>步骤④（最终结论 ➔ 选 B）：</strong><br />• <b>Ⅰ 地址空间</b>：共用同一页表，<b>可共享</b>；<br />• <b>Ⅱ 线程 T 的栈</b>：线程私有执行现场，<b>不可共享</b>；<br />• <b>Ⅲ 文件描述符 fd</b>：挂在进程 P 名下，<code>Ta</code> 与 <code>Tb</code> <b>可共享</b>！';
+      }
+    }
+
+    const RES_INFO = {
+      addr: {
+        ok: true,
+        title: '✅ 可共享（进程级资源）',
+        desc: '同一进程的所有线程共用同一张页表（同一虚拟地址空间），代码段、数据段、堆区全部共享。'
+      },
+      fd: {
+        ok: true,
+        title: '✅ 可共享（进程级资源）',
+        desc: '打开文件表存放在进程 PCB 中，任一线程打开文件返回的 fd，同进程所有线程均可直接读写。'
+      },
+      stack: {
+        ok: false,
+        title: '❌ 不可共享（线程私有资源）',
+        desc: '每个线程都有独立的用户栈和内核栈，保存各自的函数调用链与局部变量。（注：虽然无硬件隔离墙可能被野指针物理写穿，但在 OS 资源划分上严格属于线程独享！）'
+      },
+      pc: {
+        ok: false,
+        title: '❌ 不可共享（线程私有资源）',
+        desc: '不同线程执行到代码段的不同位置，必须各自维护独立的程序计数器 PC 和通用寄存器组。'
+      },
+      tcb: {
+        ok: false,
+        title: '❌ 不可共享（线程私有资源）',
+        desc: '每个线程有唯一的线程标识符 TID、独立的线程状态（就绪/运行/阻塞）及对应的线程控制块 TCB。'
+      },
+      global: {
+        ok: true,
+        title: '✅ 可共享（属于地址空间的数据段）',
+        desc: '全局变量和静态变量存放在进程地址空间的数据段中，所有线程都能直接访问（并发写时需加互斥锁）。'
+      }
+    };
+
+    function inspectRes(key, btn) {
+      document.querySelectorAll('.r-chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      const item = RES_INFO[key];
+      document.getElementById('checkRes').innerHTML = `
+        <span class="${item.ok ? 'tag-ok' : 'tag-no'}">${item.title}</span><br />
+        ${item.desc}
+      `;
+    }
+
+    const QUIZZES = [
+      {
+        q: '1.【2024 统考真题 73 题】若进程 P 中的线程 T 先打开文件，得到文件描述符 fd，再创建两个线程 Ta 和 Tb，则在下列资源中，Ta 与 Tb 可共享的是（ ）。Ⅰ. 进程 P 的地址空间 Ⅱ. 线程 T 的栈 Ⅲ. 文件描述符 fd',
+        opts: ['A. 仅 Ⅰ', 'B. 仅 Ⅰ、Ⅲ', 'C. 仅 Ⅱ、Ⅲ', 'D. Ⅰ、Ⅱ、Ⅲ'],
+        ans: 1,
+        exp: '选 B！进程地址空间（Ⅰ）和打开文件描述符 fd（Ⅲ）均属于进程 P 的资源，同进程线程共享；线程 T 的栈（Ⅱ）是 T 独享的私有资源。'
+      },
+      {
+        q: '2.【独享资源识别】在支持多线程的操作系统中，同一进程内的各线程【各自独立拥有】的是（ ）。',
+        opts: ['A. 堆区（Heap）', 'B. 全局变量', 'C. 栈指针（SP）与程序计数器（PC）', 'D. 已打开的文件描述符表'],
+        ans: 2,
+        exp: '选 C！每个线程有自己的私有栈和指令执行位置，因此栈指针 SP 和程序计数器 PC 必须各自独立；A、B、D 均由全进程共享。'
+      },
+      {
+        q: '3.【线程切换优势关联】同一进程内的线程切换比进程切换开销小得多，根本原因是同进程线程共享（ ）。',
+        opts: ['A. 进程虚拟地址空间（页表不变，无需刷新 TLB）', 'B. 同一个用户栈', 'C. 同一个通用寄存器组', 'D. 同一个线程控制块 TCB'],
+        ans: 0,
+        exp: '选 A！因为共享进程地址空间，切换线程时无需更换页表基址寄存器 CR3，也不会导致 TLB 快表失效。'
+      },
+      {
+        q: '4.【概念辨析排雷】关于同一进程内线程的“栈空间”，下列说法正确的是（ ）。',
+        opts: ['A. 所有线程共用同一个函数调用栈', 'B. 每个线程拥有各自独立的栈，属于线程私有资源', 'C. 线程栈存放在操作系统内核的数据段中', 'D. 线程创建时不需要分配栈空间'],
+        ans: 1,
+        exp: '选 B！每个线程都有自己独立的栈（用户栈+内核栈），用于保存各自的函数调用帧和局部变量，属于线程私有资源。'
+      }
+    ];
+
+    let doneSet = new Set();
+    let rightCnt = 0;
+
+    function renderQuiz() {
+      document.getElementById('quizList').innerHTML = QUIZZES.map((item, i) => `
+        <div class="q-item">
+          <div class="q-title">${item.q}</div>
+          <div class="q-opts">
+            ${item.opts.map((o, j) => `<button class="opt-btn" id="q${i}_${j}" onclick="ansQ(${i},${j})">${o}</button>`).join('')}
+          </div>
+          <div class="exp" id="e${i}">${item.exp}</div>
+        </div>
+      `).join('');
+    }
+
+    function ansQ(i, j) {
+      if (doneSet.has(i)) return;
+      doneSet.add(i);
+      const item = QUIZZES[i];
+      item.opts.forEach((_, k) => {
+        const b = document.getElementById(`q${i}_${k}`);
+        b.disabled = true;
+        if (k === item.ans) b.classList.add('ok');
+        else if (k === j) b.classList.add('no');
+      });
+      if (j === item.ans) rightCnt++;
+      document.getElementById('scoreSpan').textContent = `得分：${rightCnt} / ${QUIZZES.length}`;
+      document.getElementById(`e${i}`).classList.add('show');
+    }
+
+    inspectRes('addr', document.querySelector('.r-chip'));
+    renderQuiz();
+  </script>
+</body>
+</html>

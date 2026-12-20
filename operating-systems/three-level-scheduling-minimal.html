@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>操作系统三级调度：高级 vs 中级 vs 低级（极简图解版）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #ffffff;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 14px 12px 44px;
+    }
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+    h1 {
+      font-size: 19px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .sub {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    /* 三级调度对比卡片 */
+    .cards-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .lvl-card {
+      border-radius: 11px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .c-high {
+      background: #eff6ff;
+      border: 2px solid #3b82f6;
+      color: #1e3a8a;
+    }
+    .c-mid {
+      background: #fffbeb;
+      border: 2px solid #f59e0b;
+      color: #78350f;
+    }
+    .c-low {
+      background: #f0fdf4;
+      border: 2px solid #22c55e;
+      color: #14532d;
+    }
+    .lvl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+    }
+    .lvl-title {
+      font-size: 14.5px;
+      font-weight: 800;
+    }
+    .lvl-tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.8);
+    }
+    .lvl-desc {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* 动画舞台 */
+    .stage {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 13px;
+      padding: 11px;
+      margin-bottom: 14px;
+    }
+    .stage-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+    .svg-wrap {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 9px;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    @keyframes flow {
+      to { stroke-dashoffset: -16; }
+    }
+    .dash-anim {
+      stroke-dasharray: 5 3;
+      animation: flow 0.6s linear infinite;
+    }
+
+    .talk-box {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-left: 5px solid #2563eb;
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 9px;
+    }
+    .talk-box.mid {
+      background: #fffbeb;
+      border-color: #fde68a;
+      border-left-color: #f59e0b;
+      color: #78350f;
+    }
+    .talk-box.low {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      border-left-color: #16a34a;
+      color: #14532d;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .act-btn {
+      appearance: none;
+      background: #ffffff;
+      border: 1.5px solid #94a3b8;
+      border-radius: 9px;
+      padding: 8px 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: center;
+      cursor: pointer;
+    }
+    .act-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    /* 极简 3 题 */
+    .quiz {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 13px;
+      padding: 11px;
+    }
+    .q-head {
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .q-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+    }
+    .q-t {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .q-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .opt {
+      appearance: none;
+      background: #f1f5f9;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 7px 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .opt.ok { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+    .opt.no { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .ans-tip {
+      display: none;
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e3a8a;
+      background: #eff6ff;
+      padding: 5px 8px;
+      border-radius: 6px;
+    }
+    .ans-tip.show { display: block; }
+  </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">考研 408 操作系统 · 极简白话版</span>
+      <h1>三级调度：高级 vs 中级 vs 低级</h1>
+      <div class="sub">三道关卡，决定进程在“硬盘、内存、CPU”之间怎么走：</div>
+    </header>
+
+    <!-- 三张卡片 -->
+    <section class="cards-3">
+      <div class="lvl-card c-high" onclick="runDemo('high', document.getElementById('btn1'))">
+        <div class="lvl-top">
+          <span class="lvl-title">① 高级调度（作业调度）</span>
+          <span class="lvl-tag">硬盘 ➔ 内存 · 管“生”</span>
+        </div>
+        <div class="lvl-desc">把硬盘里的程序搬进内存、建好 PCB 变成进程。<b>频率最低</b>（几分钟一次）。</div>
+      </div>
+
+      <div class="lvl-card c-mid" onclick="runDemo('mid_out', document.getElementById('btn2'))">
+        <div class="lvl-top">
+          <span class="lvl-title">② 中级调度（内存调度）</span>
+          <span class="lvl-tag">内存 ↔ 硬盘 · 管“搬家”</span>
+        </div>
+        <div class="lvl-desc">内存不够时把暂时不跑的进程搬去硬盘<b>挂起</b>；内存空了再搬回来。</div>
+      </div>
+
+      <div class="lvl-card c-low" onclick="runDemo('low', document.getElementById('btn4'))">
+        <div class="lvl-top">
+          <span class="lvl-title">③ 低级调度（进程调度）</span>
+          <span class="lvl-tag">内存 ➔ CPU · 管“干活”</span>
+        </div>
+        <div class="lvl-desc">从内存就绪队列挑一个进程上 CPU 跑。<b>频率最高</b>（几十毫秒一次）。</div>
+      </div>
+    </section>
+
+    <!-- 动画舞台 -->
+    <section class="stage">
+      <div class="stage-title">🎬 点按钮看“小圆球进程”在三层之间移动</div>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 440 245">
+          <defs>
+            <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+            </marker>
+            <marker id="arr-y" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706" />
+            </marker>
+            <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#16a34a" />
+            </marker>
+          </defs>
+
+          <!-- 左侧：外存（硬盘） -->
+          <rect x="10" y="14" width="132" height="216" rx="12" fill="#f1f5f9" stroke="#64748b" stroke-width="2" />
+          <text x="76" y="35" font-size="12.5" font-weight="800" text-anchor="middle" fill="#334155">💾 硬盘（外存）</text>
+
+          <rect x="20" y="48" width="112" height="66" rx="8" fill="#ffffff" stroke="#94a3b8" />
+          <text x="76" y="70" font-size="11.5" font-weight="800" text-anchor="middle" fill="#1e293b">后备队列</text>
+          <text x="76" y="88" font-size="10.5" font-weight="600" text-anchor="middle" fill="#64748b">还没进内存的程序</text>
+
+          <rect x="20" y="142" width="112" height="74" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" />
+          <text x="76" y="164" font-size="11.5" font-weight="800" text-anchor="middle" fill="#92400e">挂起队列（对换区）</text>
+          <text x="76" y="182" font-size="10.5" font-weight="700" text-anchor="middle" fill="#b45309">暂时被搬出内存</text>
+          <text x="76" y="198" font-size="10" font-weight="700" text-anchor="middle" fill="#d97706">（阻塞/就绪挂起）</text>
+
+          <!-- 中间：内存 -->
+          <rect x="166" y="14" width="136" height="216" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="2" />
+          <text x="234" y="35" font-size="12.5" font-weight="800" text-anchor="middle" fill="#1d4ed8">🧠 内存</text>
+
+          <rect x="176" y="48" width="116" height="78" rx="8" fill="#ffffff" stroke="#60a5fa" stroke-width="1.6" />
+          <text x="234" y="70" font-size="11.5" font-weight="800" text-anchor="middle" fill="#1e3a8a">就绪队列</text>
+          <text x="234" y="88" font-size="10.5" font-weight="700" text-anchor="middle" fill="#2563eb">万事俱备等 CPU</text>
+
+          <rect x="176" y="142" width="116" height="74" rx="8" fill="#fef2f2" stroke="#f87171" />
+          <text x="234" y="164" font-size="11.5" font-weight="800" text-anchor="middle" fill="#991b1b">阻塞队列</text>
+          <text x="234" y="182" font-size="10.5" font-weight="600" text-anchor="middle" fill="#b91c1c">等读盘 / 等资源</text>
+
+          <!-- 右侧：CPU -->
+          <rect x="326" y="48" width="104" height="120" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" />
+          <text x="378" y="72" font-size="12.5" font-weight="800" text-anchor="middle" fill="#14532d">🖥️ CPU</text>
+          <text x="378" y="92" font-size="11" font-weight="700" text-anchor="middle" fill="#15803d">正在运行</text>
+
+          <!-- 动态箭头 -->
+          <!-- 高级调度：后备 -> 就绪 -->
+          <path id="arrHigh" d="M 132 82 L 174 82" fill="none" stroke="#2563eb" stroke-width="3" class="dash-anim" marker-end="url(#arr-b)" />
+          <!-- 中级换出：阻塞 -> 挂起 -->
+          <path id="arrMidOut" d="M 176 180 L 134 180" fill="none" stroke="#d97706" stroke-width="3" class="dash-anim" marker-end="url(#arr-y)" style="display:none;" />
+          <!-- 中级换入：挂起 -> 就绪 -->
+          <path id="arrMidIn" d="M 132 155 L 174 108" fill="none" stroke="#d97706" stroke-width="3" class="dash-anim" marker-end="url(#arr-y)" style="display:none;" />
+          <!-- 低级调度：就绪 -> CPU -->
+          <path id="arrLow" d="M 292 86 L 324 86" fill="none" stroke="#16a34a" stroke-width="3" class="dash-anim" marker-end="url(#arr-g)" style="display:none;" />
+
+          <!-- 进程小圆球 -->
+          <g id="puck" transform="translate(234, 108)">
+            <rect x="-34" y="-11" width="68" height="20" rx="10" fill="#0f172a" />
+            <text x="0" y="3" font-size="10.5" font-weight="800" text-anchor="middle" fill="#ffffff">● 进程 A</text>
+          </g>
+        </svg>
+      </div>
+
+      <div id="talk" class="talk-box">
+        <b>① 高级调度（作业调度）：</b>把硬盘后备队列里的程序搬进内存，建好 PCB，放进就绪队列。
+      </div>
+
+      <div class="btn-grid">
+        <button id="btn1" class="act-btn active" onclick="runDemo('high', this)">① 高级调度：进内存</button>
+        <button id="btn2" class="act-btn" onclick="runDemo('mid_out', this)">② 中级调度：换出挂起</button>
+        <button id="btn3" class="act-btn" onclick="runDemo('mid_in', this)">② 中级调度：换回内存</button>
+        <button id="btn4" class="act-btn" onclick="runDemo('low', this)">③ 低级调度：上 CPU 跑</button>
+      </div>
+    </section>
+
+    <!-- 3 题速测 -->
+    <section class="quiz">
+      <div class="q-head">
+        <span>🎯 3 题秒测（点选项看对错）</span>
+        <span id="sc" style="color:#2563eb;">0 / 3</span>
+      </div>
+      <div id="qWrap"></div>
+    </section>
+  </div>
+
+  <script>
+    function runDemo(mode, btn) {
+      document.querySelectorAll('.act-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+
+      const aH = document.getElementById('arrHigh');
+      const aMO = document.getElementById('arrMidOut');
+      const aMI = document.getElementById('arrMidIn');
+      const aL = document.getElementById('arrLow');
+      const puck = document.getElementById('puck');
+      const talk = document.getElementById('talk');
+
+      aH.style.display = 'none';
+      aMO.style.display = 'none';
+      aMI.style.display = 'none';
+      aL.style.display = 'none';
+      talk.className = 'talk-box';
+
+      if (mode === 'high') {
+        aH.style.display = 'block';
+        puck.setAttribute('transform', 'translate(234, 108)');
+        talk.innerHTML = '<b>① 高级调度（作业调度）：</b>硬盘 ➔ 内存。把程序正式变成进程，放进内存就绪队列。';
+      } else if (mode === 'mid_out') {
+        aMO.style.display = 'block';
+        puck.setAttribute('transform', 'translate(76, 208)');
+        talk.className = 'talk-box mid';
+        talk.innerHTML = '<b>② 中级调度（换出 Swap Out）：</b>内存太挤了！把不急着跑的进程暂时搬去硬盘挂起区腾地方。';
+      } else if (mode === 'mid_in') {
+        aMI.style.display = 'block';
+        puck.setAttribute('transform', 'translate(234, 108)');
+        talk.className = 'talk-box mid';
+        talk.innerHTML = '<b>② 中级调度（换入 Swap In）：</b>内存空出来了！把硬盘挂起区里准备好的进程重新搬回内存就绪队列。';
+      } else if (mode === 'low') {
+        aL.style.display = 'block';
+        puck.setAttribute('transform', 'translate(378, 128)');
+        talk.className = 'talk-box low';
+        talk.innerHTML = '<b>③ 低级调度（进程调度）：</b>内存 ➔ CPU。从就绪队列挑一个进程上 CPU 执行（最频繁）。';
+      }
+    }
+
+    const QS = [
+      {
+        q: '1. 内存紧张时，把暂时不运行的进程搬到外存“挂起”以腾出内存空间，这属于（ ）。',
+        opts: ['A. 中级调度（内存调度）', 'B. 低级调度（进程调度）'],
+        ans: 0,
+        tip: '选 A！在内存和外存之间来回倒腾（对换/挂起）的就是中级调度。'
+      },
+      {
+        q: '2. 操作系统中执行频率最高、每隔几十毫秒就运行一次的调度是（ ）。',
+        opts: ['A. 高级调度', 'B. 低级调度（进程调度）'],
+        ans: 1,
+        tip: '选 B！低级调度负责给进程分 CPU，时间片一到就要调度，频率最高。'
+      },
+      {
+        q: '3. 决定把外存后备队列中的哪些作业调入内存、并为其创建 PCB 的是（ ）。',
+        opts: ['A. 高级调度（作业调度）', 'B. 中级调度'],
+        ans: 0,
+        tip: '选 A！高级调度负责把硬盘里的静态作业“生”成内存里的活跃进程。'
+      }
+    ];
+
+    let done = new Set(), okCnt = 0;
+    document.getElementById('qWrap').innerHTML = QS.map((item, i) => `
+      <div class="q-card">
+        <div class="q-t">${item.q}</div>
+        <div class="q-grid">
+          ${item.opts.map((o, j) => `<button class="opt" id="o${i}_${j}" onclick="pick(${i},${j})">${o}</button>`).join('')}
+        </div>
+        <div class="ans-tip" id="t${i}">${item.tip}</div>
+      </div>
+    `).join('');
+
+    function pick(i, j) {
+      if (done.has(i)) return;
+      done.add(i);
+      const item = QS[i];
+      item.opts.forEach((_, k) => {
+        const b = document.getElementById(`o${i}_${k}`);
+        b.disabled = true;
+        if (k === item.ans) b.classList.add('ok');
+        else if (k === j) b.classList.add('no');
+      });
+      if (j === item.ans) okCnt++;
+      document.getElementById('sc').textContent = `${okCnt} / ${QS.length}`;
+      document.getElementById(`t${i}`).classList.add('show');
+    }
+  </script>
+</body>
+</html>

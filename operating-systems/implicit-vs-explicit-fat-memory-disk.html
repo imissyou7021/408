@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>隐式链接 vs 显式链接(FAT)：到底读内存还是读硬盘？</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .animate-flow {
+            stroke-dasharray: 5, 5;
+            animation: dashFlow 0.65s linear infinite;
+        }
+        @keyframes popGlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+        .glow-pop {
+            animation: popGlow 1.4s ease-in-out infinite;
+        }
+        .card-base {
+            background: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 14px;
+            transition: all 0.25s ease;
+        }
+    </style>
+  <style id="force-white-bg">html, body { background: #ffffff !important; background-color: #ffffff !important; color-scheme: light !important; }</style>
+</head>
+<body class="bg-white min-h-screen flex flex-col justify-between pb-24">
+
+    <!-- 顶部固定导航栏与 3 胶囊 Tab -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <div class="flex items-center justify-between px-0.5">
+                <h1 class="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
+                    隐式 vs 显式链接：到底读内存还是读硬盘？
+                </h1>
+                <span id="step-indicator" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono shrink-0">
+                    0 / 3
+                </span>
+            </div>
+
+            <!-- 3 模式胶囊 Tab 切换 -->
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 rounded-xl">
+                <button id="tab-implicit" onclick="switchMode('implicit')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all bg-white text-rose-600 shadow-sm truncate px-1">
+                    1. 隐式链接(指针在硬盘)
+                </button>
+                <button id="tab-explicit" onclick="switchMode('explicit')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    2. 显式FAT(指针在内存)
+                </button>
+                <button id="tab-summary" onclick="switchMode('summary')" class="py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1">
+                    3. 核心区别一眼看穿
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主演示区域 -->
+    <main class="max-w-md w-full mx-auto px-3 pt-2 pb-2 flex-1 flex flex-col gap-2">
+
+        <!-- 实时任务与读盘计数器横条（Tab 1 & 2 显示） -->
+        <section id="counter-bar" class="grid grid-cols-3 gap-1.5 text-center">
+            <div class="card-base py-1.5 px-2 bg-slate-50/70">
+                <div class="text-[9.5px] font-semibold text-slate-400">当前演示任务</div>
+                <div class="text-[11px] font-bold text-slate-800 mt-0.5">读取第3块 (块5)</div>
+            </div>
+            <div class="card-base py-1.5 px-2 bg-blue-50/50 border-blue-200">
+                <div class="text-[9.5px] font-semibold text-blue-600">内存查表 (纳秒级)</div>
+                <div id="ram-count" class="mono text-xs font-bold text-blue-700 mt-0.5">0 次 (计0读盘)</div>
+            </div>
+            <div id="disk-counter-card" class="card-base py-1.5 px-2 bg-rose-50/60 border-rose-200">
+                <div class="text-[9.5px] font-semibold text-rose-600">读硬盘 I/O (毫秒级)</div>
+                <div id="disk-count" class="mono text-xs font-bold text-rose-700 mt-0.5">0 次</div>
+            </div>
+        </section>
+
+        <!-- ==================== Tab 1 & 2：上下双区物理硬件隔离 SVG 舞台 ==================== -->
+        <section id="stage-wrap" class="card-base p-2 flex flex-col items-center">
+            <svg id="hardware-svg" viewBox="0 0 360 365" class="w-full h-auto overflow-visible"></svg>
+        </section>
+
+        <!-- ==================== Tab 3：核心区别一眼看穿 ==================== -->
+        <section id="summary-wrap" class="hidden flex-col gap-2.5">
+            
+            <!-- 黄金总结卡片 -->
+            <div class="p-3 rounded-2xl bg-amber-50/90 border-2 border-amber-300 text-xs leading-relaxed text-amber-950">
+                <div class="font-bold text-amber-900 text-sm mb-1">💡 终极核心口诀（考场秒杀）</div>
+                <p>
+                    两种方法最终都要把目标数据从硬盘搬进内存，唯一区别在于<b class="text-rose-700 bg-rose-100 px-1 rounded">“找路的箭头”放在哪</b>：
+                </p>
+                <div class="mt-2 space-y-1.5 text-[11.5px]">
+                    <div class="p-2 rounded-xl bg-white border border-rose-200">
+                        <span class="font-bold text-rose-700">① 隐式链接：</span>箭头锁在<b>硬盘</b>数据块里 $\rightarrow$ <b>找路也要读硬盘</b>（找第3块 = 读3次硬盘）。
+                    </div>
+                    <div class="p-2 rounded-xl bg-white border border-emerald-200">
+                        <span class="font-bold text-emerald-700">② 显式链接(FAT)：</span>箭头全放进<b>内存</b>FAT表里 $\rightarrow$ <b>找路只读内存(0次读盘)，拿数据才读1次硬盘</b>！
+                    </div>
+                </div>
+            </div>
+
+            <!-- 双栏对照卡片 -->
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+                <div class="card-base p-2.5 border-rose-200 bg-rose-50/20 flex flex-col gap-1.5">
+                    <div class="font-bold text-rose-700 text-xs border-b border-rose-100 pb-1">隐式链接 (藏指针)</div>
+                    <div><b>指针位置：</b>硬盘每个块末尾</div>
+                    <div><b>查路线读啥：</b><span class="text-rose-600 font-bold">读硬盘</span>（逐块开箱）</div>
+                    <div><b>读第3块总计：</b><span class="mono font-bold text-rose-700">3 次读盘 I/O</span></div>
+                    <div class="text-[10px] text-slate-500 mt-auto pt-1">缺点：不能随机访问，断链全丢</div>
+                </div>
+
+                <div class="card-base p-2.5 border-emerald-300 bg-emerald-50/20 flex flex-col gap-1.5">
+                    <div class="font-bold text-emerald-700 text-xs border-b border-emerald-100 pb-1">显式链接 FAT (抽出来)</div>
+                    <div><b>指针位置：</b>内存 FAT 表中</div>
+                    <div><b>查路线读啥：</b><span class="text-blue-600 font-bold">读内存</span>（瞬间算完）</div>
+                    <div><b>读第3块总计：</b><span class="mono font-bold text-emerald-700">1 次读盘 I/O</span></div>
+                    <div class="text-[10px] text-slate-500 mt-auto pt-1">缺点：大硬盘FAT表占较多内存</div>
+                </div>
+            </div>
+
+            <!-- 易错点提示 -->
+            <div class="card-base p-2.5 bg-blue-50/50 border-blue-200 text-[11px] text-slate-700">
+                <b class="text-blue-800">408 考题术语翻译：</b>题干问“访问磁盘次数 / 磁盘 I/O 次数 / 读盘次数”，<b>只算从硬盘往内存搬运的次数</b>，在内存里查 FAT 表永远记为 <b>0 次</b>！
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 底部固定操作栏 -->
+    <footer class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto flex flex-col gap-2">
+            <!-- 细进度条 -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-rose-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 精简字幕 (严格 <= 24字) -->
+            <div class="flex items-center justify-center gap-1.5 text-center">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-rose-600 shrink-0"></span>
+                <p id="step-caption" class="text-xs sm:text-sm font-bold text-slate-800 tracking-wide truncate">
+                    初始：指针全锁在硬盘块里，内存没有路线图
+                </p>
+            </div>
+
+            <!-- 4 键控制栏 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="resetDemo()" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-bold active:scale-95 transition">
+                    重置
+                </button>
+                <button id="btn-prev" onclick="prevStep()" disabled class="py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold disabled:opacity-40 active:scale-95 transition">
+                    上一步
+                </button>
+                <button id="btn-next" onclick="nextStep()" class="py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                    下一步
+                </button>
+                <button id="btn-auto" onclick="toggleAutoPlay()" class="py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold active:scale-95 transition">
+                    自动播放
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ==================== 1. 隐式链接 4 步状态 ====================
+        const IMPLICIT_STEPS = [
+            {
+                caption: "初始：指针全锁在硬盘块里，内存没有路线图",
+                ramText: "0 次 (无路线图)",
+                diskText: "0 次",
+                ramSlots: [null, null, null],
+                activeBlock: null,
+                transferBlock: null,
+                knownBlocks: [2],
+                summaryBanner: null
+            },
+            {
+                caption: "第1次读硬盘：搬入块2，拆开才看到下一块在7",
+                ramText: "无表可查",
+                diskText: "1 次 (+1)",
+                ramSlots: [{ b: 2, label: "第1块数据", ptr: "→ 7", isTarget: false }],
+                activeBlock: 2,
+                transferBlock: 2,
+                knownBlocks: [2, 7],
+                summaryBanner: null
+            },
+            {
+                caption: "第2次读硬盘：搬入块7，拆开才看到下一块在5",
+                ramText: "无表可查",
+                diskText: "2 次 (+1)",
+                ramSlots: [
+                    { b: 2, label: "第1块数据", ptr: "→ 7", isTarget: false },
+                    { b: 7, label: "第2块数据", ptr: "→ 5", isTarget: false }
+                ],
+                activeBlock: 7,
+                transferBlock: 7,
+                knownBlocks: [2, 7, 5],
+                summaryBanner: null
+            },
+            {
+                caption: "第3次读硬盘：搬入块5，共读3次硬盘才拿到数据！",
+                ramText: "无表可查",
+                diskText: "3 次 (耗时高!)",
+                ramSlots: [
+                    { b: 2, label: "第1块数据", ptr: "→ 7", isTarget: false },
+                    { b: 7, label: "第2块数据", ptr: "→ 5", isTarget: false },
+                    { b: 5, label: "第3块目标!", ptr: "End", isTarget: true }
+                ],
+                activeBlock: 5,
+                transferBlock: 5,
+                knownBlocks: [2, 7, 5],
+                summaryBanner: "结论：指针藏在硬盘里 → 找第3块必须读 3 次硬盘！"
+            }
+        ];
+
+        // ==================== 2. 显式链接 (FAT) 4 步状态 ====================
+        const EXPLICIT_STEPS = [
+            {
+                caption: "开机已把FAT表加载进内存，硬盘里只有纯数据",
+                ramText: "FAT表已就绪",
+                diskText: "0 次",
+                fatStep: 0,
+                ramDataSlot: null,
+                transferBlock: null,
+                summaryBanner: null
+            },
+            {
+                caption: "CPU在内存FAT表瞬间查完2→7→5（计0次读盘！）",
+                ramText: "查链2→7→5 (0次读盘)",
+                diskText: "0 次 (未动硬盘!)",
+                fatStep: 1,
+                ramDataSlot: null,
+                transferBlock: null,
+                summaryBanner: null
+            },
+            {
+                caption: "跳过块2和块7！磁头直接1次读硬盘搬入块5",
+                ramText: "已锁定块 5",
+                diskText: "1 次 (+1)",
+                fatStep: 2,
+                ramDataSlot: { b: 5, label: "第3块目标数据!" },
+                transferBlock: 5,
+                summaryBanner: null
+            },
+            {
+                caption: "完成！查路线读内存(0次)，搬数据只读1次硬盘",
+                ramText: "内存查表 (0次读盘)",
+                diskText: "仅 1 次 (极快!)",
+                fatStep: 2,
+                ramDataSlot: { b: 5, label: "第3块目标数据!" },
+                transferBlock: null,
+                summaryBanner: "结论：找路只读内存(0次)，搬数据只读 1 次硬盘！"
+            }
+        ];
+
+        let currentMode = 'implicit'; // 'implicit' | 'explicit' | 'summary'
+        let currentStep = 0;
+        let autoTimer = null;
+
+        function stopAutoPlay() {
+            if (autoTimer) {
+                clearInterval(autoTimer);
+                autoTimer = null;
+            }
+            const btn = document.getElementById('btn-auto');
+            if (btn) btn.textContent = "自动播放";
+        }
+
+        function toggleAutoPlay() {
+            if (autoTimer) {
+                stopAutoPlay();
+                return;
+            }
+            document.getElementById('btn-auto').textContent = "暂停";
+            autoTimer = setInterval(() => {
+                const maxStep = getMaxStep();
+                if (currentStep < maxStep) {
+                    currentStep++;
+                    render();
+                } else {
+                    stopAutoPlay();
+                }
+            }, 1600);
+        }
+
+        function getMaxStep() {
+            if (currentMode === 'summary') return 0;
+            return 3;
+        }
+
+        function switchMode(mode) {
+            stopAutoPlay();
+            currentMode = mode;
+            currentStep = 0;
+
+            const tabs = {
+                implicit: { id: 'tab-implicit', text: 'text-rose-600' },
+                explicit: { id: 'tab-explicit', text: 'text-emerald-700' },
+                summary:  { id: 'tab-summary',  text: 'text-amber-700' }
+            };
+
+            Object.keys(tabs).forEach(k => {
+                const btn = document.getElementById(tabs[k].id);
+                if (k === mode) {
+                    btn.className = `py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all bg-white ${tabs[k].text} shadow-sm truncate px-1`;
+                } else {
+                    btn.className = 'py-1.5 text-[10px] sm:text-xs font-bold rounded-lg transition-all text-slate-500 hover:text-slate-800 truncate px-1';
+                }
+            });
+
+            const isSummary = (mode === 'summary');
+            document.getElementById('counter-bar').classList.toggle('hidden', isSummary);
+            document.getElementById('stage-wrap').classList.toggle('hidden', isSummary);
+            document.getElementById('summary-wrap').classList.toggle('hidden', !isSummary);
+            document.getElementById('summary-wrap').classList.toggle('flex', isSummary);
+
+            render();
+        }
+
+        function render() {
+            const maxStep = getMaxStep();
+            document.getElementById('step-indicator').textContent = currentMode === 'summary' ? "对比总结" : `${currentStep} / ${maxStep}`;
+            document.getElementById('btn-prev').disabled = (currentStep === 0);
+            document.getElementById('btn-next').textContent = (currentStep === maxStep) ? "重播" : "下一步";
+
+            const progBar = document.getElementById('progress-bar');
+            const btnNext = document.getElementById('btn-next');
+            const dot = document.getElementById('status-dot');
+
+            if (currentMode === 'implicit') {
+                progBar.className = "h-full bg-rose-600 transition-all duration-300";
+                btnNext.className = "py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                dot.className = "w-2 h-2 rounded-full bg-rose-600 shrink-0";
+                progBar.style.width = `${(currentStep / maxStep) * 100}%`;
+                renderImplicit();
+            } else if (currentMode === 'explicit') {
+                progBar.className = "h-full bg-emerald-600 transition-all duration-300";
+                btnNext.className = "py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                dot.className = "w-2 h-2 rounded-full bg-emerald-600 shrink-0";
+                progBar.style.width = `${(currentStep / maxStep) * 100}%`;
+                renderExplicit();
+            } else {
+                progBar.className = "h-full bg-amber-600 transition-all duration-300";
+                progBar.style.width = "100%";
+                btnNext.className = "py-2 rounded-xl bg-amber-600 text-white text-xs font-bold shadow-sm active:scale-95 transition";
+                dot.className = "w-2 h-2 rounded-full bg-amber-600 shrink-0";
+                document.getElementById('step-caption').textContent = "看指针在哪：在硬盘就读硬盘，在内存就读内存！";
+            }
+        }
+
+        // 公共硬件隔离背景框架 (上方内存 RAM + 中间物理总线分割线 + 下方硬盘 Disk)
+        function getHardwareFrameSvg() {
+            return `
+                <defs>
+                    <marker id="arr-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48" />
+                    </marker>
+                    <marker id="arr-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                    </marker>
+                    <marker id="arr-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+                    </marker>
+                </defs>
+
+                <!-- 上方区域：内存 (RAM) -->
+                <rect x="6" y="4" width="348" height="156" rx="14" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.8" />
+                <text x="16" y="22" font-size="11" font-weight="700" fill="#1D4ED8">上方区域：内存 (RAM)</text>
+                <text x="344" y="22" text-anchor="end" font-size="9.5" font-weight="700" fill="#2563EB">速度极快(纳秒) · 查表计0读盘</text>
+
+                <!-- 中间硬件隔离边界线 -->
+                <line x1="6" y1="176" x2="354" y2="176" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="6,4" />
+                <rect x="92" y="166" width="176" height="20" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2" />
+                <text x="180" y="179" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">⬆ 每次跨线搬运 = 1次读盘 I/O ⬆</text>
+
+                <!-- 下方区域：硬盘 (Disk) -->
+                <rect x="6" y="192" width="348" height="168" rx="14" fill="#FFF1F2" stroke="#FDA4AF" stroke-width="1.8" />
+                <text x="16" y="210" font-size="11" font-weight="700" fill="#BE123C">下方区域：硬盘 (Disk / 外存)</text>
+                <text x="344" y="210" text-anchor="end" font-size="9.5" font-weight="700" fill="#E11D48">速度极慢(毫秒) · 每次读取计1次</text>
+            `;
+        }
+
+        // ==================== 渲染模式 1：隐式链接 ====================
+        function renderImplicit() {
+            const st = IMPLICIT_STEPS[currentStep];
+            document.getElementById('step-caption').textContent = st.caption;
+            document.getElementById('ram-count').textContent = st.ramText;
+            document.getElementById('disk-count').textContent = st.diskText;
+            document.getElementById('disk-counter-card').className = currentStep > 0
+                ? "card-base py-1.5 px-2 bg-rose-100 border-rose-400"
+                : "card-base py-1.5 px-2 bg-rose-50/60 border-rose-200";
+
+            let svg = getHardwareFrameSvg();
+
+            // 内存区：目录项 FCB + 3 个缓冲区接收槽
+            svg += `
+                <rect x="16" y="32" width="110" height="36" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5" />
+                <text x="71" y="47" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1E40AF">目录项 (FCB)</text>
+                <text x="71" y="61" text-anchor="middle" font-size="10" font-weight="700" fill="#0F172A" class="mono">首块:2 | 尾块:5</text>
+
+                <rect x="136" y="32" width="208" height="36" rx="8" fill="#DBEAFE" stroke="#60A5FA" stroke-width="1.2" />
+                <text x="240" y="47" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1E3A8A">内存中没有 FAT 路线图！</text>
+                <text x="240" y="61" text-anchor="middle" font-size="9.5" font-weight="600" fill="#1D4ED8">必须把硬盘块搬上来拆开才知下一跳</text>
+            `;
+
+            // 内存中 3 个数据接收槽
+            for (let i = 0; i < 3; i++) {
+                const sx = 16 + i * 112;
+                const slot = st.ramSlots[i];
+                if (slot) {
+                    const sStroke = slot.isTarget ? "#059669" : "#2563EB";
+                    const sFill = slot.isTarget ? "#ECFDF5" : "#FFFFFF";
+                    svg += `
+                        <rect x="${sx}" y="78" width="104" height="72" rx="10" fill="${sFill}" stroke="${sStroke}" stroke-width="2" />
+                        <text x="${sx + 52}" y="95" text-anchor="middle" font-size="10" font-weight="700" fill="${sStroke}">已读入块 ${slot.b}</text>
+                        <text x="${sx + 52}" y="113" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F172A">${slot.label}</text>
+                        <rect x="${sx + 10}" y="122" width="84" height="20" rx="5" fill="${slot.isTarget ? '#D1FAE5' : '#FEF3C7'}" />
+                        <text x="${sx + 52}" y="135" text-anchor="middle" font-size="9.5" font-weight="700" fill="${slot.isTarget ? '#047857' : '#B45309'}" class="mono">拆出指针: ${slot.ptr}</text>
+                    `;
+                } else {
+                    svg += `
+                        <rect x="${sx}" y="78" width="104" height="72" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-dasharray="4,3" stroke-width="1.5" />
+                        <text x="${sx + 52}" y="117" text-anchor="middle" font-size="10" font-weight="600" fill="#94A3B8">内存缓冲区 ${i + 1}</text>
+                    `;
+                }
+            }
+
+            // 硬盘区：3 个分散存储的物理块 (块 2, 块 7, 块 5)
+            const diskBlocks = [
+                { b: 2, x: 16,  role: "第1块数据", ptr: "指针 → 7" },
+                { b: 7, x: 128, role: "第2块数据", ptr: "指针 → 5" },
+                { b: 5, x: 240, role: "第3块目标", ptr: "指针 End" }
+            ];
+
+            diskBlocks.forEach((db, idx) => {
+                const isKnown = st.knownBlocks.includes(db.b);
+                const isActive = (st.activeBlock === db.b);
+                const dStroke = isActive ? "#E11D48" : (isKnown ? "#F59E0B" : "#CBD5E1");
+                const dFill = isActive ? "#FFE4E6" : "#FFFFFF";
+
+                svg += `
+                    <rect x="${db.x}" y="224" width="104" height="92" rx="10" fill="${dFill}" stroke="${dStroke}" stroke-width="${isActive ? '2.5' : '1.8'}" />
+                    <text x="${db.x + 52}" y="243" text-anchor="middle" font-size="10.5" font-weight="700" fill="#881337" class="mono">硬盘物理块 ${db.b}</text>
+                    <text x="${db.x + 52}" y="264" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E293B">${db.role}</text>
+                    <!-- 锁在硬盘块末尾的指针格 -->
+                    <rect x="${db.x + 8}" y="276" width="88" height="30" rx="6" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.2" />
+                    <text x="${db.x + 52}" y="294" text-anchor="middle" font-size="10" font-weight="700" fill="#B45309" class="mono">🔒 ${db.ptr}</text>
+                `;
+
+                // 跨总线向上搬运虚线箭头
+                if (st.transferBlock === db.b) {
+                    const cx = db.x + 52;
+                    svg += `
+                        <path d="M ${cx} 222 L ${cx} 154" fill="none" stroke="#E11D48" stroke-width="3" marker-end="url(#arr-rose)" class="animate-flow" />
+                        <rect x="${cx - 42}" y="178" width="84" height="18" rx="6" fill="#E11D48" />
+                        <text x="${cx}" y="190" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">读硬盘 +1 次</text>
+                    `;
+                }
+            });
+
+            // 底部总结提示条
+            if (st.summaryBanner) {
+                svg += `
+                    <rect x="16" y="324" width="328" height="28" rx="8" fill="#E11D48" />
+                    <text x="180" y="342" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">${st.summaryBanner}</text>
+                `;
+            } else {
+                svg += `
+                    <text x="180" y="342" text-anchor="middle" font-size="10" font-weight="700" fill="#9F1239">
+                        所有“下一块在哪”的指针全锁在硬盘箱子里，不读硬盘根本看不见！
+                    </text>
+                `;
+            }
+
+            document.getElementById('hardware-svg').innerHTML = svg;
+        }
+
+        // ==================== 渲染模式 2：显式链接 (FAT) ====================
+        function renderExplicit() {
+            const st = EXPLICIT_STEPS[currentStep];
+            document.getElementById('step-caption').textContent = st.caption;
+            document.getElementById('ram-count').textContent = st.ramText;
+            document.getElementById('disk-count').textContent = st.diskText;
+            document.getElementById('disk-counter-card').className = currentStep >= 2
+                ? "card-base py-1.5 px-2 bg-emerald-100 border-emerald-400"
+                : "card-base py-1.5 px-2 bg-slate-50 border-slate-200";
+
+            let svg = getHardwareFrameSvg();
+
+            // 内存区左侧：常驻内存的 FAT 表 (2 -> 7 -> 5)
+            const fatActive = (st.fatStep >= 1);
+            svg += `
+                <rect x="16" y="30" width="184" height="122" rx="10" fill="#FFFFFF" stroke="${fatActive ? '#059669' : '#2563EB'}" stroke-width="2" />
+                <text x="108" y="46" text-anchor="middle" font-size="10" font-weight="700" fill="#047857">内存 · FAT 文件分配表 (已加载)</text>
+            `;
+
+            const fatRows = [
+                { idx: 2, next: "→ 7", y: 54 },
+                { idx: 7, next: "→ 5", y: 84 },
+                { idx: 5, next: "End (目标!)", y: 114 }
+            ];
+
+            fatRows.forEach((r, i) => {
+                const rFill = fatActive ? (i === 2 ? "#D1FAE5" : "#ECFDF5") : "#F8FAFC";
+                const rStroke = fatActive ? "#059669" : "#CBD5E1";
+                svg += `
+                    <rect x="26" y="${r.y}" width="164" height="24" rx="6" fill="${rFill}" stroke="${rStroke}" stroke-width="1.4" />
+                    <text x="58" y="${r.y + 16}" text-anchor="middle" font-size="10" font-weight="700" fill="#1E293B" class="mono">表项[${r.idx}]</text>
+                    <line x1="92" y1="${r.y}" x2="92" y2="${r.y + 24}" stroke="${rStroke}" stroke-width="1.2" />
+                    <text x="140" y="${r.y + 16}" text-anchor="middle" font-size="10" font-weight="700" fill="#047857" class="mono">${r.next}</text>
+                `;
+            });
+
+            // 内存内部查链弧线 2 -> 7 -> 5
+            if (fatActive) {
+                svg += `
+                    <path d="M 190 66 C 204 66, 204 96, 190 96" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arr-emerald)" class="animate-flow" />
+                    <path d="M 190 96 C 204 96, 204 126, 190 126" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arr-emerald)" class="animate-flow" />
+                `;
+            }
+
+            // 内存区右侧：目标数据接收区
+            if (st.ramDataSlot) {
+                svg += `
+                    <rect x="214" y="30" width="130" height="122" rx="10" fill="#ECFDF5" stroke="#059669" stroke-width="2.2" />
+                    <text x="279" y="56" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857">✓ 已读入内存</text>
+                    <rect x="226" y="70" width="106" height="44" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5" />
+                    <text x="279" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#0F172A">物理块 5 数据</text>
+                    <text x="279" y="105" text-anchor="middle" font-size="9.5" font-weight="700" fill="#059669">(第3块内容)</text>
+                    <text x="279" y="136" text-anchor="middle" font-size="9.5" font-weight="700" fill="#047857">块2、块7 全程未读盘!</text>
+                `;
+            } else {
+                svg += `
+                    <rect x="214" y="30" width="130" height="122" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-dasharray="4,3" stroke-width="1.5" />
+                    <text x="279" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="#64748B">目标数据缓冲区</text>
+                    <text x="279" y="102" text-anchor="middle" font-size="9.5" font-weight="600" fill="#94A3B8">
+                        ${fatActive ? "已算出目标在块5!" : "等待先查内存FAT表"}
+                    </text>
+                `;
+            }
+
+            // 硬盘区：3 个存放 100% 纯数据的物理块 (无任何指针)
+            const diskBlocks = [
+                { b: 2, x: 16,  role: "第1块纯数据", skipped: currentStep >= 2 },
+                { b: 7, x: 128, role: "第2块纯数据", skipped: currentStep >= 2 },
+                { b: 5, x: 240, role: "第3块目标数据", skipped: false }
+            ];
+
+            diskBlocks.forEach(db => {
+                const isTarget = (db.b === 5 && currentStep >= 2);
+                const dStroke = isTarget ? "#059669" : "#CBD5E1";
+                const dFill = isTarget ? "#ECFDF5" : (db.skipped ? "#F8FAFC" : "#FFFFFF");
+
+                svg += `
+                    <rect x="${db.x}" y="224" width="104" height="92" rx="10" fill="${dFill}" stroke="${dStroke}" stroke-width="${isTarget ? '2.5' : '1.5'}" />
+                    <text x="${db.x + 52}" y="244" text-anchor="middle" font-size="10.5" font-weight="700" fill="${db.skipped ? '#94A3B8' : '#334155'}" class="mono">硬盘物理块 ${db.b}</text>
+                    <text x="${db.x + 52}" y="266" text-anchor="middle" font-size="10" font-weight="700" fill="${db.skipped ? '#94A3B8' : '#0F172A'}">${db.role}</text>
+                    <rect x="${db.x + 10}" y="278" width="84" height="26" rx="6" fill="${db.skipped ? '#F1F5F9' : '#EFF6FF'}" />
+                    <text x="${db.x + 52}" y="294" text-anchor="middle" font-size="9.5" font-weight="700" fill="${db.skipped ? '#94A3B8' : '#2563EB'}">
+                        ${db.skipped ? "直接跳过 不读盘" : "100%纯数据(无指针)"}
+                    </text>
+                `;
+            });
+
+            // 跨总线直接读取块 5 虚线箭头
+            if (currentStep >= 2) {
+                const cx = 240 + 52;
+                svg += `
+                    <path d="M ${cx} 222 L ${cx} 155" fill="none" stroke="#059669" stroke-width="3" marker-end="url(#arr-emerald)" class="animate-flow" />
+                    <rect x="${cx - 46}" y="178" width="92" height="18" rx="6" fill="#059669" />
+                    <text x="${cx}" y="190" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">直达读取 仅1次!</text>
+                `;
+            }
+
+            // 底部总结提示条
+            if (st.summaryBanner) {
+                svg += `
+                    <rect x="16" y="324" width="328" height="28" rx="8" fill="#059669" />
+                    <text x="180" y="342" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">${st.summaryBanner}</text>
+                `;
+            } else {
+                svg += `
+                    <text x="180" y="342" text-anchor="middle" font-size="10" font-weight="700" fill="#047857">
+                        所有路线指针全在上方【内存】FAT表中，找路根本不用碰硬盘！
+                    </text>
+                `;
+            }
+
+            document.getElementById('hardware-svg').innerHTML = svg;
+        }
+
+        function nextStep() {
+            stopAutoPlay();
+            const maxStep = getMaxStep();
+            if (currentStep < maxStep) {
+                currentStep++;
+                render();
+            } else {
+                resetDemo();
+            }
+        }
+
+        function prevStep() {
+            stopAutoPlay();
+            if (currentStep > 0) {
+                currentStep--;
+                render();
+            }
+        }
+
+        function resetDemo() {
+            stopAutoPlay();
+            currentStep = 0;
+            render();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            else if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        window.addEventListener('load', () => render());
+    </script>
+</body>
+</html>
