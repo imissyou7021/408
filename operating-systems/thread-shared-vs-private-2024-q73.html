@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>考研408 操作系统：同一进程内线程共享与独享资源动画图解（2024真题73题）</title>
+  <title>考研408 操作系统：同一进程内线程共享与独享资源动画图解（2024年408统考真题第26题）</title>
   <style>
     * {
       box-sizing: border-box;
@@ -320,7 +320,7 @@
 <body>
   <div class="container">
     <header>
-      <span class="badge">考研 408 操作系统 · 2024 统考真题第 73 题</span>
+      <span class="badge">考研 408 操作系统 · 2024 年 408 统考真题第 26 题</span>
       <h1>同一进程内线程共享与独享资源动画图解</h1>
     </header>
 
@@ -342,7 +342,7 @@
     <!-- 动画舞台 -->
     <section class="stage-card">
       <div class="stage-head">
-        <span>🎬 2024 真题第 73 题分步还原</span>
+        <span>🎬 2024 年 408 统考真题第 26 题分步还原</span>
         <span class="ans-pill">答案：B（仅 Ⅰ、Ⅲ）</span>
       </div>
 
@@ -575,7 +575,7 @@
 
     const QUIZZES = [
       {
-        q: '1.【2024 统考真题 73 题】若进程 P 中的线程 T 先打开文件，得到文件描述符 fd，再创建两个线程 Ta 和 Tb，则在下列资源中，Ta 与 Tb 可共享的是（ ）。Ⅰ. 进程 P 的地址空间 Ⅱ. 线程 T 的栈 Ⅲ. 文件描述符 fd',
+        q: '1.【2024 年 408 统考真题第 26 题】若进程 P 中的线程 T 先打开文件，得到文件描述符 fd，再创建两个线程 Ta 和 Tb，则在下列资源中，Ta 与 Tb 可共享的是（ ）。Ⅰ. 进程 P 的地址空间 Ⅱ. 线程 T 的栈 Ⅲ. 文件描述符 fd',
         opts: ['A. 仅 Ⅰ', 'B. 仅 Ⅰ、Ⅲ', 'C. 仅 Ⅱ、Ⅲ', 'D. Ⅰ、Ⅱ、Ⅲ'],
         ans: 1,
         exp: '选 B！进程地址空间（Ⅰ）和打开文件描述符 fd（Ⅲ）均属于进程 P 的资源，同进程线程共享；线程 T 的栈（Ⅱ）是 T 独享的私有资源。'
@@ -610,7 +610,7 @@
           <div class="q-opts">
             ${item.opts.map((o, j) => `<button class="opt-btn" id="q${i}_${j}" onclick="ansQ(${i},${j})">${o}</button>`).join('')}
           </div>
-          <div class="exp" id="e${i}">${item.exp}</div>
+          <div class="q-exp" id="e${i}">${item.exp}</div>
         </div>
       `).join('');
     }

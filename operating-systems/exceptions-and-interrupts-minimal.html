@@ -464,7 +464,7 @@
 
     <!-- 3 个切换标签 -->
     <nav class="tabs" role="tablist">
-      <button class="tab-btn active" onclick="switchTab('sim', this)">1. 18个例子分拣台</button>
+      <button class="tab-btn active" onclick="switchTab('sim', this)">1. 20个例子分拣台</button>
       <button class="tab-btn" onclick="switchTab('detail', this)">2. 故障/终止/陷入极简表</button>
       <button class="tab-btn" onclick="switchTab('quiz', this)">3. 真题秒杀闯关</button>
     </nav>
@@ -495,33 +495,35 @@
         </div>
       </div>
 
-      <!-- 第1组：故障 Fault（4项） -->
+      <!-- 第1组：故障 Fault（9项） -->
       <div class="group-card">
         <div class="group-head">
-          <span style="color:#d97706;">🟡 异常 · 故障（Fault）—— 可修复的小毛病</span>
-          <span class="pill-tag" style="background:#fef3c7; color:#92400e;">修好后：重做当前指令</span>
+          <span style="color:#d97706;">🟡 异常 · 故障（Fault）—— 指令执行时检测到的错误</span>
+          <span class="pill-tag" style="background:#fef3c7; color:#92400e;">可修复重做当前指令 / 不可修复终止进程</span>
         </div>
         <div class="btn-grid">
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault）', '返回去向：重做当前指令', '【2016真题】访存时页面不在内存，内核调页入内存后，重新执行刚才那条访存指令。')">访存时缺页（2016真题）</button>
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault）', '返回去向：重做当前指令', '段式管理中访存发现段不在内存，内核调段入内存后重做当前指令。')">访存时缺段</button>
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault）', '返回去向：重做当前指令', '写入父子共享只读页触发保护故障，内核复制出新物理页后重做写指令。')">写时复制（COW）</button>
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault）', '返回去向：重做当前指令', '执行浮点指令时硬件浮点单元未激活，内核唤醒协处理器后重做该指令。')">协处理器未就绪</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 可修复）', '返回去向：重做当前指令', '【2016真题】访存时页面不在内存，内核调页入内存后，重新执行刚才那条访存指令。')">访存时缺页（2016真题）</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 可修复）', '返回去向：重做当前指令', '段式管理中访存发现段不在内存，内核调段入内存后重做当前指令。')">访存时缺段</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 可修复）', '返回去向：重做当前指令', '写入父子共享只读页触发保护故障，内核复制出新物理页后重做写指令。')">写时复制（COW）</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 可修复）', '返回去向：重做当前指令', '执行浮点指令时硬件浮点单元未激活，内核唤醒协处理器后重做该指令。')">协处理器未就绪</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 不可修复）', '返回去向：无法修复，终止进程', '【2013/2016真题】除法指令除数为 0，属于故障（Fault）；无法修复，内核终止该进程。')">整数除以零（真题）</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 不可修复）', '返回去向：无法修复，终止进程', '【2016真题】访存地址越界或越权访问内核区，属于故障（Fault）；无法修复，内核终止进程。')">存储保护错 / 地址越界</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 不可修复）', '返回去向：无法修复，终止进程', '程序跑飞读到乱码，译码器不认识该操作码，属于故障（Fault）；无法修复，内核终止进程。')">非法操作码</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 不可修复）', '返回去向：无法修复，终止进程', '【2014真题】用户态执行关中断（CLI）、停机（HLT）等特权指令，触发特权指令故障并终止进程。')">特权指令越权</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：故障（Fault · 不可修复）', '返回去向：无法修复，终止进程', '访问 0x0 空指针或递归爆栈触碰保护页，触发访存保护故障并终止进程。')">空指针 / 栈溢出</button>
         </div>
       </div>
 
-      <!-- 第2组：终止 Abort（6项） -->
+      <!-- 第2组：终止 Abort（3项） -->
       <div class="group-card">
         <div class="group-head">
-          <span style="color:#dc2626;">🔴 异常 · 终止（Abort）—— 救不了的致命错误</span>
-          <span class="pill-tag" style="background:#fee2e2; color:#991b1b;">无法恢复：直接杀进程</span>
+          <span style="color:#dc2626;">🔴 异常 · 终止（Abort）—— 不可恢复的严重硬件错误</span>
+          <span class="pill-tag" style="background:#fee2e2; color:#991b1b;">无法恢复：直接终止进程 / 停机</span>
         </div>
         <div class="btn-grid">
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（杀进程）', '【2013/2016真题】除法指令除数为 0，ALU 报错，内核直接终止该进程。')">整数除以零（真题）</button>
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（杀进程）', '【2016真题】访存地址越界或越权访问内核区，地址检查电路拦截并杀进程。')">存储保护错 / 地址越界</button>
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（杀进程）', '程序跑飞读到乱码，译码器不认识该操作码，触发非法指令终止。')">非法操作码</button>
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（杀进程）', '【2014真题】用户态偷跑关中断（CLI）、停机（HLT）等特权指令，硬件拦截杀进程。')">特权指令越权</button>
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（杀进程）', '访问 0x0 空指针或递归爆栈触碰保护页，触发段错误终止。')">空指针 / 栈溢出</button>
-          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（杀进程/停机）', '内部总线或内存控制器检测到不可纠正的 ECC 硬件位翻转错误。')">内存 ECC / 总线校验错</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（终止进程/停机）', '主存或 Cache 检测到不可纠正的 ECC / 奇偶校验硬件位翻转错误。')">内存 ECC / 奇偶校验错</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（终止进程/停机）', '硬件控制器发生不可恢复的严重电路错误，直接触发终止（Abort）。')">控制器出错</button>
+          <button class="ex-btn" onclick="pick(this, 'exc', '🟠 异常（内中断）', '细分：终止（Abort）', '返回去向：不返回（终止进程/停机）', '系统总线发生不可纠正的致命硬件故障，直接触发终止（Abort）。')">总线硬件错</button>
         </div>
       </div>
 
@@ -566,25 +568,25 @@
 
       <div class="detail-card" style="border-left:4px solid #d97706;">
         <h3>
-          <span>1. 故障（Fault）—— 可修复的小毛病</span>
-          <span class="pill-tag" style="background:#fef3c7; color:#92400e;">修好后：重做当前指令</span>
+          <span>1. 故障（Fault）—— 指令执行时检测到的错误</span>
+          <span class="pill-tag" style="background:#fef3c7; color:#92400e;">可修复重做当前指令 / 不可修复终止进程</span>
         </h3>
         <ul class="detail-list">
-          <li><strong>访存缺页</strong>、<strong>访存缺段</strong>、<strong>写时复制（COW）</strong>、<strong>协处理器未就绪</strong></li>
+          <li><strong>可修复（重做当前指令）</strong>：<strong>访存缺页</strong>、<strong>访存缺段</strong>、<strong>写时复制（COW）</strong>、<strong>协处理器未就绪</strong></li>
+          <li><strong>不可修复（终止进程）</strong>：<strong>整数除以零</strong>、<strong>存储保护错 / 地址越界</strong>、<strong>非法操作码</strong>、<strong>特权指令越权</strong>、<strong>空指针 / 栈溢出</strong></li>
         </ul>
         <div class="note-inline">
-          <strong>考纲辨析：</strong>x86 底层硬件手册把除零算 Fault，但<strong>考研 408 / 王道按结果直接归入“终止”</strong>。
+          <strong>408 考纲标准辨析：</strong>整数除零、非法操作码、地址越界、特权指令越权均属于<strong>故障（Fault）</strong>（不可修复时终止进程）；<strong>终止（Abort）</strong>专指严重的致命硬件错误。
         </div>
       </div>
 
       <div class="detail-card" style="border-left:4px solid #dc2626;">
         <h3>
-          <span>2. 终止（Abort）—— 救不了的致命错误</span>
-          <span class="pill-tag" style="background:#fee2e2; color:#991b1b;">无法恢复：直接杀进程</span>
+          <span>2. 终止（Abort）—— 不可恢复的严重硬件错误</span>
+          <span class="pill-tag" style="background:#fee2e2; color:#991b1b;">无法恢复：终止进程 / 停机</span>
         </h3>
         <ul class="detail-list">
-          <li><strong>整数除以零</strong>、<strong>存储保护错 / 地址越界</strong>、<strong>非法操作码</strong></li>
-          <li><strong>特权指令越权</strong>、<strong>空指针 / 栈溢出</strong>、<strong>内存 ECC / 总线校验错</strong></li>
+          <li><strong>内存 ECC / 奇偶校验错</strong>、<strong>控制器出错</strong>、<strong>总线硬件错</strong></li>
         </ul>
       </div>
 
@@ -611,8 +613,8 @@
           <tr>
             <td><strong>异常<br>（内中断）</strong></td>
             <td>CPU 内部<br>（当前指令）</td>
-            <td>• <strong>故障</strong>：缺页、缺段、COW、协处理器未就绪<br>• <strong>终止</strong>：除零、越界、非法码、越权、爆栈、ECC错<br>• <strong>陷入</strong>：系统调用、断点 INT 3、INTO</td>
-            <td>• 故障：<strong>重做当前指令</strong><br>• 终止：<strong>不返回（杀进程）</strong><br>• 陷入：<strong>下一条指令</strong></td>
+            <td>• <strong>故障</strong>：缺页、缺段、COW、除零、越界、非法码、越权、爆栈<br>• <strong>终止</strong>：内存 ECC/奇偶校验错、控制器出错、总线硬件错<br>• <strong>陷入</strong>：系统调用、断点 INT 3、INTO</td>
+            <td>• 故障：<strong>可修复重做当前指令；不可修复终止进程</strong><br>• 终止：<strong>不返回（终止进程/停机）</strong><br>• 陷入：<strong>下一条指令</strong></td>
           </tr>
           <tr>
             <td><strong>中断<br>（外中断）</strong></td>
@@ -692,10 +694,10 @@
         exp: '选 B。口诀【故障重做，陷入下步】：缺页把页面调入内存后，刚才那条访存指令还没拿到数据，必须重做当前指令。'
       },
       {
-        q: '3.【终止类错误识别】下列异常中，发生后操作系统无法修复、只能直接终止（杀死）当前进程的是（ ）。',
-        opts: ['A. 访存时缺页', 'B. 写时复制（COW）', 'C. 遇到非法操作码或存储保护错', 'D. 执行 Trap 系统调用'],
+        q: '3.【故障 vs 终止（408 标准）】按考研 408 异常分类标准，下列事件中属于“终止（Abort）”而非“故障（Fault）”的是（ ）。',
+        opts: ['A. 访存时缺页', 'B. 整数除以零或非法操作码', 'C. 内存奇偶校验错 / 控制器硬件出错', 'D. 存储保护错（地址越界）'],
         ans: 2,
-        exp: '选 C。非法操作码、存储保护错（地址越界）、整数除零均属于“终止（Abort）”，无法恢复，直接杀死进程。'
+        exp: '选 C。按 408 标准，终止（Abort）专指不可恢复的严重硬件错误（如内存 ECC/奇偶校验错、控制器出错、总线硬件错）；缺页、整数除零、非法操作码、存储保护错均属于故障（Fault），其中可修复的重做当前指令，不可修复的终止进程。'
       },
       {
         q: '4.【响应时机】CPU 检测到“外中断（如键盘按键）”与检测到“异常（如除零）”的响应时机有何不同？',
@@ -725,7 +727,7 @@
         q: '8.【快速分拣】以下事件中，全部属于“异常（内中断）”的一组是（ ）。',
         opts: ['A. 时钟中断、整数除零、断点指令', 'B. 缺页、地址越界、Trap 系统调用', 'C. DMA 结束、非法操作码、键盘中断', 'D. 网卡收包、缺段、电源掉电'],
         ans: 1,
-        exp: '选 B。缺页（故障）、地址越界（终止）、Trap 系统调用（陷入）全由当前指令在 CPU 内部触发，均属于异常。'
+        exp: '选 B。缺页（故障）、地址越界（故障）、Trap 系统调用（陷入）全由当前指令在 CPU 内部触发，均属于异常。'
       }
     ];
 

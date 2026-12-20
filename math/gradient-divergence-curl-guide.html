@@ -662,25 +662,25 @@
         const maxR = Math.min(boxW, boxH) * 0.38 * scale;
         const rot = state.time * 2.2;
 
-        // 外围沿切线叉乘推动的绿色箭头环
+        // 外围沿切线叉乘推动的绿色箭头环（逆时针旋转，匹配右手定则 ⊙ 轴向）
         const arrowCount = 4;
         for (let i = 0; i < arrowCount; i++) {
-            const baseA = rot * 0.6 + (i * Math.PI * 2) / arrowCount;
+            const baseA = -rot * 0.6 + (i * Math.PI * 2) / arrowCount;
             const ringR = maxR * 0.88;
 
-            // 弧形轨迹
+            // 弧形轨迹（逆时针）
             ctx.beginPath();
-            ctx.arc(cx, cy, ringR, baseA, baseA + 0.65);
+            ctx.arc(cx, cy, ringR, baseA, baseA - 0.65, true);
             ctx.strokeStyle = 'rgba(5, 150, 105, 0.35)';
             ctx.lineWidth = 2.4 * scale;
             ctx.lineCap = 'round';
             ctx.stroke();
 
-            // 切线方向推动箭头
-            const tipA = baseA + 0.65;
+            // 切线方向推动箭头（逆时针切向）
+            const tipA = baseA - 0.65;
             const ax = cx + Math.cos(tipA) * ringR;
             const ay = cy + Math.sin(tipA) * ringR;
-            const tanA = tipA + Math.PI / 2;
+            const tanA = tipA - Math.PI / 2;
             drawArrow(
                 ax - Math.cos(tanA) * 6 * scale,
                 ay - Math.sin(tanA) * 6 * scale,
@@ -692,10 +692,10 @@
             );
         }
 
-        // 中心旋转的十字风车 “×”
+        // 中心旋转的十字风车 “×”（逆时针旋转，匹配右手定则 ⊙）
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate(rot + Math.PI / 4);
+        ctx.rotate(-rot + Math.PI / 4);
 
         const bladeR = maxR * 0.66;
         ctx.strokeStyle = C.green;

@@ -249,7 +249,7 @@
                     </button>
                 </div>
                 <div id="q3-question" class="text-[10.5px] font-black text-slate-900 mb-1.5 leading-snug">
-                    1. 已知一棵红黑树的黑高（从根到任一叶节点路径上的黑节点数）为 h，则该红黑树的最大高度（含叶节点）为（ ）。
+                    1. 已知一棵红黑树的黑高（从根出发不含根到任一 NIL 叶节点路径上的黑节点数）为 h，则该树的最大高度（不含 NIL 叶节点）为（ ）。
                 </div>
                 <div id="q3-options" class="grid grid-cols-2 gap-1 text-[9.5px] font-bold">
                     <!-- 由 JS 动态渲染 -->
@@ -322,10 +322,10 @@
 
         const QUIZ_BANK = [
             {
-                q: '1. 已知一棵红黑树从根到任一叶节点（NIL）路径上的黑节点数为 h（黑高=h），则该树的最大高度（含叶节点）为（ ）。',
+                q: '1. 已知一棵红黑树的黑高（从根出发不含根到任一 NIL 叶节点路径上的黑节点数）为 h，则该树的最大高度（不含 NIL 叶节点）为（ ）。',
                 opts: ['A. h', 'B. 2h - 1', 'C. 2h', 'D. 2ʰ - 1'],
                 ans: 2,
-                tip: '秒杀口诀：“黑路同”保证每条路都有 h 个黑节点；“不红红”保证红节点不能连着出现，所以最多在黑节点之间一黑一红穿插，总长最多 2h！'
+                tip: '王道经典结论：黑高为 h（不含根、含 NIL 叶），由“不红红”规则，除根和 NIL 外最多再交替插入 h 个红节点，因此不含 NIL 叶节点的树高最大为 2h（一黑一红穿插）！'
             },
             {
                 q: '2. 向红黑树中插入一个新节点时，为什么默认把它涂成【红色】而不是黑色？',
@@ -616,7 +616,7 @@
 
                 html += drawRBNode(180, 30, '20', false, { tag: '👑 根节点必黑', tagColor: '#0f172a' });
                 html += drawRBNode(115, 84, '10', true, { tag: '红节点', tagColor: '#e11d48' });
-                html += drawRBNode(245, 84, '30', false, { tag: '黑节点', tagColor: '#0f172a' });
+                html += drawRBNode(245, 84, '30', true, { tag: '红节点', tagColor: '#e11d48' });
 
                 analogy.innerHTML = `🛡️ <strong>为什么根和 NIL 叶都要涂黑？</strong>因为 2-3-4 树每个节点<strong>必须有一个黑色大哥坐镇</strong>，所以树根必黑；把所有空指针统一规定为“黑色 NIL 叶子”，纯粹是为了让后面数黑节点个数时<strong>边界整齐、写代码不用判空</strong>！`;
                 setExplain('bg-slate-50 border-slate-200', 'text-slate-900', '揭秘 2/5 · 根叶黑', '② “根叶黑”：408 考题里的“叶节点”专指最底下的黑色 NIL 节点！', '考场防坑：408 教材里红黑树的<strong>叶子节点（外部节点）指的是那些不存数据的黑色 NIL 空指针方块</strong>，它们全都是黑色的！');

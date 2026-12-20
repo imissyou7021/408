@@ -405,7 +405,7 @@
     <div class="origin-strip">
       <div class="origin-row">
         <span class="tag-pain">场景</span>
-        <span>药厂声称有效成分 <span class="mono" style="font-weight:800;">100mg</span>（默认好人 <span class="mono">H₀</span>），质检抽检只有 <span class="mono" style="font-weight:800;">96mg</span>，是手气差还是造假？</span>
+        <span>药厂声称杂质含量 <span class="mono" style="font-weight:800;">≤100mg</span>（默认好人 <span class="mono">H₀</span>），质检抽检高达 <span class="mono" style="font-weight:800;">104mg</span>，是手气差还是超标造假？</span>
       </div>
       <div class="origin-row">
         <span class="tag-born">判案</span>
@@ -416,7 +416,7 @@
     <div class="card" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
       <div class="row-between">
         <span style="font-size:10.5px; font-weight:900;">🎚️ 左右拖动“定罪门槛线”：</span>
-        <span id="t3-tradeoff-pill" class="pill-tag pill-amber mono">α=5% | β=18%</span>
+        <span id="t3-tradeoff-pill" class="pill-tag pill-amber mono">α=2.8% | β=9.3%</span>
       </div>
 
       <input id="crit-slider" type="range" min="150" max="230" step="5" value="190" oninput="onCritSlide(this.value)">
@@ -696,10 +696,10 @@ function renderTab1() {
   } else if (state.t1Sub === 1) {
     originEl.innerHTML = `
       <div class="origin-row"><span class="tag-pain">痛点</span><span>测误差时正负偏差直接相加会<strong>正负抵消</strong>，看不出波动大小。</span></div>
-      <div class="origin-row"><span class="tag-born">诞生</span><span>强行<strong>平方后再相加</strong>（<span class="mono">∑Xᵢ²</span>），全变正数挤在 0 右边，这就是 <strong>卡方 χ²</strong>！</span></div>
+      <div class="origin-row"><span class="tag-born">诞生</span><span>强行<strong>平方后再相加</strong>（<span class="mono">X₁,…,Xₙ</span> 独立同服从 <span class="mono">N(0,1)</span> 时，<span class="mono">∑Xᵢ²</span>），全变正数挤在 0 右边，这就是 <strong>卡方 χ²(n)</strong>！</span></div>
     `;
     titleEl.textContent = state.chiSquared ? '平方后全为正 → 图像全挤在 0 右边歪向长尾' : '直接相加 → 正负抵消归零，测不出波动！';
-    pillEl.textContent = state.chiSquared ? '∑ Xᵢ² ~ χ²(n)' : '正负抵消 = 0';
+    pillEl.textContent = state.chiSquared ? 'Xᵢ~N(0,1)独立 ⇒ ∑Xᵢ² ~ χ²(n)' : '正负抵消 = 0';
     pillEl.className = state.chiSquared ? 'pill-tag pill-amber mono' : 'pill-tag pill-rose mono';
 
     ctrlBar.innerHTML = `
@@ -741,12 +741,13 @@ function renderTab1() {
 
   } else if (state.t1Sub === 2) {
     const isSmall = state.tSampleN === 4;
+    const df = state.tSampleN - 1;
     originEl.innerHTML = `
-      <div class="origin-row"><span class="tag-pain">痛点</span><span>标准化本该除以总体方差 <span class="mono" style="font-weight:800;">σ</span>，但现实中<strong>根本不知道 σ 是多少</strong>！</span></div>
-      <div class="origin-row"><span class="tag-born">诞生</span><span>被迫拿样本方差 <span class="mono" style="font-weight:800;">S</span> 顶替，多了层不确定性，曲线被压成<strong>矮胖厚尾的 t 分布</strong>。</span></div>
+      <div class="origin-row"><span class="tag-pain">痛点</span><span>标准化本该除以总体标准差 <span class="mono" style="font-weight:800;">σ</span>，但现实中<strong>根本不知道 σ 是多少</strong>！</span></div>
+      <div class="origin-row"><span class="tag-born">诞生</span><span>被迫拿样本标准差 <span class="mono" style="font-weight:800;">S</span> 顶替，多了层不确定性，曲线被压成<strong>矮胖厚尾的 t 分布</strong>。</span></div>
     `;
-    titleEl.textContent = isSmall ? 'n=4 小样本：S 不太准 → t 分布比正态更矮更胖' : 'n=50 大样本：S 很准了 → t 分布几乎贴合正态！';
-    pillEl.textContent = `当前样本量 n = ${state.tSampleN}`;
+    titleEl.textContent = isSmall ? 'n=4 小样本 (df=3)：S 不太准 → t(3) 比正态更矮更胖' : 'n=50 大样本 (df=49)：S 很准了 → t(49) 几乎贴合正态！';
+    pillEl.textContent = `样本量 n = ${state.tSampleN} → t(${df})`;
     pillEl.className = 'pill-tag pill-blue mono';
 
     ctrlBar.innerHTML = `
@@ -760,8 +761,7 @@ function renderTab1() {
 
     let normPath = 'M 30 116 ';
     let tPath = 'M 30 116 ';
-    const df = isSmall ? 2.2 : 35;
-    const peakScale = isSmall ? 70 : 90;
+    const peakScale = isSmall ? 84.8 : 91.5;
     for (let x = 30; x <= 330; x += 3) {
       const z = (x - 180) / 42;
       const yn = baseLineY - 92 * Math.exp(-0.5 * z * z);
@@ -774,18 +774,18 @@ function renderTab1() {
     svg += `<line x1="20" y1="${baseLineY}" x2="340" y2="${baseLineY}" stroke="#64748b" stroke-width="1.5" />`;
     svg += `<text x="180" y="131" text-anchor="middle" class="mono" font-size="10.5" font-weight="900" fill="#475569">0 (左右对称)</text>`;
     svg += `<text x="262" y="34" font-size="9.5" font-weight="800" fill="#64748b">虚线：正态 N(0,1)</text>`;
-    svg += `<text x="262" y="49" font-size="9.5" font-weight="900" fill="#2563eb">实线：t(${state.tSampleN})</text>`;
+    svg += `<text x="262" y="49" font-size="9.5" font-weight="900" fill="#2563eb">实线：t(${df})</text>`;
 
     onelinerEl.innerHTML = `对称公式：<span style="color:#2563eb;">t_(1-α)(n) = -t_α(n)</span>`;
-    setExplain('③ t 分布怎么来的：拿样本方差 S 顶替未知 σ', '左右对称，n 越小越矮胖，n→∞ 时变回标准正态。');
+    setExplain('③ t 分布怎么来的：拿样本标准差 S 顶替未知 σ', '左右对称，自由度 n-1 越小越矮胖，n→∞ 时变回标准正态。');
 
   } else {
     originEl.innerHTML = `
       <div class="origin-row"><span class="tag-pain">痛点</span><span>买两台机器，想比较<strong>哪台机器生产的零件尺寸更稳（方差更小）</strong>。</span></div>
-      <div class="origin-row"><span class="tag-born">诞生</span><span>直接把两台机器的样本方差相除（<span class="mono" style="font-weight:800;">S₁² / S₂²</span>），比值服从 <strong>F 分布</strong>！</span></div>
+      <div class="origin-row"><span class="tag-born">诞生</span><span>把两台机器的方差比 <span class="mono" style="font-weight:800;">(S₁²/σ₁²)/(S₂²/σ₂²)</span> 构造为 <strong>F(n₁-1, n₂-1)</strong>（当 <span class="mono">σ₁²=σ₂²</span> 时简化为 <span class="mono" style="font-weight:800;">S₁²/S₂²</span>）！</span></div>
     `;
     titleEl.textContent = '两个卡方除以各自自由度之比 → F(n₁, n₂)';
-    pillEl.textContent = 'S₁² / S₂² ~ F(n₁, n₂)';
+    pillEl.textContent = '(S₁²/σ₁²)/(S₂²/σ₂²) ~ F(n₁-1, n₂-1)';
     pillEl.className = 'pill-tag pill-purple mono';
 
     ctrlBar.innerHTML = `
@@ -866,6 +866,18 @@ function renderTab2() {
   layer.innerHTML = svg;
 }
 
+function erfApprox(x) {
+  const sign = x < 0 ? -1 : 1;
+  const ax = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * ax);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
+  return sign * y;
+}
+
+function normCdf(z) {
+  return 0.5 * (1 + erfApprox(z / Math.SQRT2));
+}
+
 function renderTab3() {
   const cx = state.critX;
   const baseLine = 94;
@@ -891,8 +903,8 @@ function renderTab3() {
   alphaFill += 'L 235 94 Z';
   betaFill += `L ${cx} 94 Z`;
 
-  const alphaPct = Math.max(1, Math.min(45, Math.round(50 * Math.exp(-0.5 * Math.pow((cx - 125) / 34, 2)))));
-  const betaPct = Math.max(1, Math.min(45, Math.round(50 * Math.exp(-0.5 * Math.pow((235 - cx) / 34, 2)))));
+  const alphaPct = Math.max(0, Math.min(100, (1 - normCdf((cx - 125) / 34)) * 100)).toFixed(1);
+  const betaPct = Math.max(0, Math.min(100, normCdf((cx - 235) / 34) * 100)).toFixed(1);
   document.getElementById('t3-tradeoff-pill').textContent = `α=${alphaPct}% | β=${betaPct}%`;
 
   let svg = '';

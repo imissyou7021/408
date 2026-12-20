@@ -194,8 +194,8 @@
                 </div>
                 <div class="p-2 rounded-xl bg-white border border-slate-200">
                     <b class="text-emerald-700">2. fork()/dup() 与两次独立 open() 的指针拓扑差异：</b><br>
-                    • <b>fork() / dup() / dup2()</b>：仅复制进程 PCB 中的描述符指针 $\rightarrow$ <b>共享同一个系统打开文件表项</b>（读写指针 <span class="mono">f_pos</span> 同步推进，系统表 <span class="mono">count=2</span>，内存 inode <span class="mono">i_count=1</span>）。<br>
-                    • <b>两次独立 open()</b>：两次触发内核分配 $\rightarrow$ <b>建立两个独立的系统打开文件表项</b>（各自维护独立的 <span class="mono">f_pos</span>，两个系统表 <span class="mono">count=1</span>，但均指向同一个内存 inode，故 <span class="mono">i_count=2</span>）。
+                    • <b>fork() / dup() / dup2()</b>：仅复制进程 PCB 中的描述符指针 → <b>共享同一个系统打开文件表项</b>（读写指针 <span class="mono">f_pos</span> 同步推进，系统表 <span class="mono">count=2</span>，内存 inode <span class="mono">i_count=1</span>）。<br>
+                    • <b>两次独立 open()</b>：两次触发内核分配 → <b>建立两个独立的系统打开文件表项</b>（各自维护独立的 <span class="mono">f_pos</span>，两个系统表 <span class="mono">count=1</span>，但均指向同一个内存 inode，故 <span class="mono">i_count=2</span>）。
                 </div>
                 <div class="p-2 rounded-xl bg-white border border-slate-200">
                     <b class="text-amber-700">3. 易错陷阱：文件描述符 fd 是否全局唯一？</b><br>
@@ -344,7 +344,7 @@
                 activeLayer: 4,
                 detailTitle: "read(3, buf, 100) 三级表联查寻址与 f_pos 自动推进",
                 detailPoints: [
-                    "• <b>三级表顺链寻址：</b>内核根据传入的 <code>fd=3</code> 查 PCB 表找到<code>系统表项 #4</code> $\rightarrow$ 读取当前偏移量 <code>f_pos=0</code> 并沿指针找到内存 <code>inode#205</code> $\rightarrow$ 查盘块映射表定位外存<b>物理块 8</b>。",
+                    "• <b>三级表顺链寻址：</b>内核根据传入的 <code>fd=3</code> 查 PCB 表找到<code>系统表项 #4</code> → 读取当前偏移量 <code>f_pos=0</code> 并沿指针找到内存 <code>inode#205</code> → 查盘块映射表定位外存<b>物理块 8</b>。",
                     "• <b>磁盘 I/O 与指针更新：</b>发起磁盘读操作将物理块 8 中的 100 字节拷贝至用户缓冲区 <code>buf</code>，同时自动将系统表项 #4 中的读写指针 <b><code>f_pos</code> 从 0 推进至 100</b>，供下次顺序读取。"
                 ],
                 structBar: "内核状态变化：fd=3 → 表项#4 → inode#205 → 块8读100B | 系统表 f_pos: 0 ──▶ 100"

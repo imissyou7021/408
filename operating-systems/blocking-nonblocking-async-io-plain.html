@@ -268,6 +268,9 @@
       </tr>
     </tbody>
   </table>
+  <div style="margin-top:10px;padding:9px 11px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:12px;color:#92400e;line-height:1.55;">
+    <strong>📌 408 / POSIX 考纲必记：</strong><strong>阻塞 I/O 和非阻塞 I/O 都属于同步 I/O</strong>（因为阶段 2 将数据从内核缓冲区拷贝到用户空间时，进程仍处于阻塞状态）；只有<strong>异步 I/O</strong> 在数据准备和数据拷贝两个阶段均不阻塞进程。
+  </div>
 </div>
 
 <div id="bottom-bar" class="bottom-bar">
@@ -339,7 +342,7 @@ const DATA = {
       title: "3. 问到好了：停下来搬运数据（仍阻塞）",
       pc: "又问了一次，正好准备好了！程序必须暂停放音乐，自己把数据复制过来。",
       tea: "第 5 次跑去问时刚好做好了！你停下手机，在柜台接过奶茶并插上吸管。",
-      music: 80, status: "📥 搬运数据", statusColor: "#d97706", frozen: false,
+      music: 80, status: "⛔ 搬运中（阻塞）", statusColor: "#d97706", frozen: true,
       disk: "准备完毕 100%", diskProgress: 100,
       arrow: { dir: "left", text: "好了！搬运数据", color: "#d97706" }
     },

@@ -339,10 +339,10 @@
                 tip: '本质原因！B+ 树把真实数据指针全赶到底层叶子，上层节点变成轻装上阵的“纯路标”，同等 4KB 盘块能分出更多叉，树自然更矮！'
             },
             {
-                q: '2. 3 阶 B+ 树的叶子节点已有 [30, 40]，再插入 50 发生分裂时，中间关键字 40 如何处理？',
-                opts: ['A. 40 彻底抽走升入父节点，叶子只剩 [30] 和 [50]', 'B. 40 复制一份升入父节点当路标，本体仍留在右叶子 [40, 50]', 'C. 40 留在左叶子 [30, 40]', 'D. 直接丢弃 40'],
+                q: '2. 按 408 规范，3 阶 B+ 树的叶子节点已有 [20, 30, 40]，再插入 50 发生溢出分裂后，父节点与叶子节点如何变化？',
+                opts: ['A. 30 被彻底抽走升入父节点，叶子只剩 [20] 和 [40, 50]', 'B. 裂成 [20, 30] 和 [40, 50]，最大值 30 和 50 复制一份存入父节点作路标，叶子仍保留 30 和 50', 'C. 40 抽走升入父节点，叶子只剩 [20, 30] 和 [50]', 'D. 直接丢弃 50'],
                 ans: 1,
-                tip: '记住“留影分身”！B+ 树所有真实数据都在最底层叶子链表中，如果把 40 抽走，底层就找不到 40 了，所以必须复制一份上提！'
+                tip: '408 3 阶 B+ 树单节点最多 3 键、最少 ⌈3/2⌉=2 键！插入 50 溢出后裂为 [20, 30] 与 [40, 50]，各子树最大值 30、50 复制上提当路标，本体仍留在底层叶子链表中（留影分身）！'
             },
             {
                 q: '3. 在 m 阶 B+ 树中，若某个非叶子节点有 k 个关键字，则它有几棵子树？而 m 阶 B 树呢？',
@@ -351,10 +351,10 @@
                 tip: '408 必考对比！B 树是夹缝分叉（k 个键分出 k+1 叉）；B+ 树每个关键字刚好充当 1 棵子树的最值路标（k 个键对应 k 叉）！'
             },
             {
-                q: '4. 为什么 B 树和 B+ 树都硬性规定：除根节点外，每个节点至少要有 ⌈m/2⌉ - 1 个关键字（必须半满）？',
+                q: '4. 为什么 B 树（除根外至少 ⌈m/2⌉ - 1 键）和 408 规范的 B+ 树（除根外至少 ⌈m/2⌉ 键）都硬性规定非根节点必须“至少半满”？',
                 opts: ['A. 为了让代码更难写', 'B. 防止节点装太少退化成瘦高二叉树，保证磁盘空间利用率和树高够矮', 'C. 限制最多关键字数', 'D. 方便做中序遍历'],
                 ans: 1,
-                tip: '一切为了硬件！如果不规定“至少半满”，每个 4KB 盘块只放 1 个数字，树就会重新拉长成几十层的瘦竹竿，读盘次数暴增！'
+                tip: '一切为了硬件！注意 408 区分：B 树非根最少 ⌈m/2⌉-1 键，B+ 树（k键→k叉）非根最少 ⌈m/2⌉ 键。若不规定“至少半满”，每个 4KB 盘块只放 1 个数字，树就会退化成瘦竹竿，读盘次数暴增！'
             }
         ];
 
@@ -761,12 +761,12 @@
                 btHtml += svgNodeBox(175, 74, [30, 35], { cellW: 32, h: 20, stroke: '#059669', hasDataDot: true });
                 btHtml += svgNodeBox(278, 74, [50], { cellW: 32, h: 20, stroke: '#059669', hasDataDot: true });
 
-                // B+树：根纯路标[20, 40]（无数据点），底层叶子[10, 20] -> [30, 35] -> [40, 50]（全带数据点+链表）
-                bpHtml += `<line x1="155" y1="30" x2="66" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
-                bpHtml += `<line x1="175" y1="30" x2="175" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
-                bpHtml += `<line x1="195" y1="30" x2="284" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
+                // B+树（408 k键→k叉）：根纯路标[20, 35, 50]（每键=对应子树最大值），底层叶子[10, 20] -> [30, 35] -> [40, 50]
+                bpHtml += `<line x1="143" y1="32" x2="66" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
+                bpHtml += `<line x1="175" y1="32" x2="175" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
+                bpHtml += `<line x1="207" y1="32" x2="284" y2="68" stroke="#2563eb" stroke-width="1.6" />`;
 
-                bpHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, fill: '#eff6ff', stroke: '#2563eb', hasDataDot: false });
+                bpHtml += svgNodeBox(175, 22, [20, 35, 50], { cellW: 32, h: 20, fill: '#eff6ff', stroke: '#2563eb', hasDataDot: false });
                 bpHtml += svgNodeBox(66, 74, [10, 20], { cellW: 30, h: 20, fill: '#ecfdf5', stroke: '#059669', hasDataDot: true });
                 bpHtml += svgNodeBox(175, 74, [30, 35], { cellW: 30, h: 20, fill: '#ecfdf5', stroke: '#059669', hasDataDot: true });
                 bpHtml += svgNodeBox(284, 74, [40, 50], { cellW: 30, h: 20, fill: '#ecfdf5', stroke: '#059669', hasDataDot: true });
@@ -774,9 +774,9 @@
                 // 叶子链表箭头
                 bpHtml += `<line x1="98" y1="74" x2="141" y2="74" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-bp-green)" />`;
                 bpHtml += `<line x1="207" y1="74" x2="250" y2="74" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-bp-green)" />`;
-                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">绿色圆点● = 真实数据（B+树把数据全赶到底层，20和40在上面只是路标影子）</text>`;
+                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#047857">绿色圆点● = 真实数据（B+树 3键→3叉，20/35/50在上面只是各子树最大值路标）</text>`;
 
-                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', '同屏对比 1/4', '① 结构长相：B树“全员带货”，B+树“楼上纯指示牌、一楼全摆货”', '看图上的<strong>绿色圆点●（代表真实数据指针）</strong>：B 树每一层都有；B+ 树上层彻底去掉了数据指针，所以同等 4KB 盘块能塞进双倍路标！');
+                setExplain('bg-slate-50 border-slate-200', 'text-blue-700', '同屏对比 1/4', '① 结构长相：B树“全员带货”，B+树“楼上纯指示牌、一楼全摆货”', '看图上的<strong>绿色圆点●（代表真实数据指针）</strong>：B 树每一层都有；B+ 树上层彻底去掉了数据指针，按 408 规范采用 <strong>k 键 → k 叉</strong>（每个路标=对应子树最大值），同等 4KB 盘块能塞进更多路标！');
 
             } else if (m === 1) {
                 // ② 单点查找对比（查找关键字 20）
@@ -794,19 +794,19 @@
                 btHtml += svgNodeBox(175, 74, [30, 35], { cellW: 32, h: 20, stroke: '#cbd5e1' });
                 btHtml += svgNodeBox(278, 74, [50], { cellW: 32, h: 20, stroke: '#cbd5e1' });
 
-                // B+树：根里的 20 只是路标，必须走到叶子 [10, 20] 才算找到！
-                bpHtml += `<line x1="155" y1="30" x2="66" y2="68" stroke="#2563eb" stroke-width="2.4" class="flow-line" />`;
-                bpHtml += `<line x1="175" y1="30" x2="175" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
-                bpHtml += `<line x1="195" y1="30" x2="284" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                // B+树：根里的 20 只是对应子树 [10, 20] 的最大值路标，必须走到叶子 [10, 20] 才算找到！
+                bpHtml += `<line x1="143" y1="32" x2="66" y2="68" stroke="#2563eb" stroke-width="2.4" class="flow-line" />`;
+                bpHtml += `<line x1="175" y1="32" x2="175" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                bpHtml += `<line x1="207" y1="32" x2="284" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
 
-                bpHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb' });
-                bpHtml += `<text x="258" y="25" font-size="8.5" font-weight="900" fill="#1d4ed8">仅路标,继续往下↓</text>`;
+                bpHtml += svgNodeBox(175, 22, [20, 35, 50], { cellW: 32, h: 20, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb' });
+                bpHtml += `<text x="230" y="25" font-size="8.5" font-weight="900" fill="#1d4ed8">仅路标,继续往下↓</text>`;
                 bpHtml += svgNodeBox(66, 74, [10, 20], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [1], hlFill: '#a7f3d0', hlStroke: '#059669', hasDataDot: true });
                 bpHtml += svgNodeBox(175, 74, [30, 35], { cellW: 30, h: 20, stroke: '#cbd5e1' });
                 bpHtml += svgNodeBox(284, 74, [40, 50], { cellW: 30, h: 20, stroke: '#cbd5e1' });
                 bpHtml += `<line x1="98" y1="74" x2="141" y2="74" stroke="#cbd5e1" stroke-width="1.5" />`;
                 bpHtml += `<line x1="207" y1="74" x2="250" y2="74" stroke="#cbd5e1" stroke-width="1.5" />`;
-                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#1d4ed8">✅ 走到最底层叶子才拿到真实数据 20（每次查询耗时绝对稳定）</text>`;
+                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#1d4ed8">✅ 命中路标 20→下探 [10,20] 拿到真实数据 20（每次查询耗时绝对稳定）</text>`;
 
                 setExplain('bg-blue-50/75 border-blue-200', 'text-blue-800', '同屏对比 2/4', '② 单点查找 [20]：B树可能早停，B+树必须走到最底层叶子', '考场必考概念：B 树查找在<strong>非叶节点就可能结束</strong>（运气好 1 次盘，运气差 h 次盘）；B+ 树无论找谁都必须走完完整的树高到达叶子！');
 
@@ -827,12 +827,12 @@
                 btHtml += svgNodeBox(278, 74, [50], { cellW: 32, h: 20, stroke: '#cbd5e1' });
                 btHtml += `<text x="275" y="25" font-size="8" font-weight="900" fill="#be123c">上下反复爬树!</text>`;
 
-                // B+树：下探到叶子20 -> 顺着绿色链表横扫 20 -> 30 -> 35 -> 40
-                bpHtml += `<line x1="155" y1="30" x2="66" y2="68" stroke="#2563eb" stroke-width="2.2" class="flow-line" />`;
-                bpHtml += `<line x1="175" y1="30" x2="175" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
-                bpHtml += `<line x1="195" y1="30" x2="284" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                // B+树：命中路标 20 下探到叶子 [10, 20] -> 顺着绿色链表横扫 20 -> 30 -> 35 -> 40
+                bpHtml += `<line x1="143" y1="32" x2="66" y2="68" stroke="#2563eb" stroke-width="2.2" class="flow-line" />`;
+                bpHtml += `<line x1="175" y1="32" x2="175" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
+                bpHtml += `<line x1="207" y1="32" x2="284" y2="68" stroke="#cbd5e1" stroke-width="1.4" />`;
 
-                bpHtml += svgNodeBox(175, 22, [20, 40], { cellW: 32, h: 20, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb' });
+                bpHtml += svgNodeBox(175, 22, [20, 35, 50], { cellW: 32, h: 20, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb' });
                 bpHtml += svgNodeBox(66, 74, [10, 20], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [1], hlFill: '#a7f3d0', hlStroke: '#059669' });
                 bpHtml += svgNodeBox(175, 74, [30, 35], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [0, 1], hlFill: '#a7f3d0', hlStroke: '#059669' });
                 bpHtml += svgNodeBox(284, 74, [40, 50], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [0], hlFill: '#a7f3d0', hlStroke: '#059669' });
@@ -844,9 +844,9 @@
                 setExplain('bg-emerald-50/75 border-emerald-200', 'text-emerald-800', '同屏对比 3/4', '③ 范围查询 [20 ~ 40]：B+ 树靠底部链表实现“一马平川”', '这也是为什么所有关系型数据库（MySQL 等）都用 B+ 树——范围查询和全表排序直接顺着底层链表顺序读盘！');
 
             } else {
-                // ④ 分裂机制对比（叶子节点 [30, 40, 50] 满 3 分裂）
-                btBadge.textContent = '中间40直接抽走上提';
-                bpBadge.textContent = '中间40复制留影分身';
+                // ④ 分裂机制对比：3阶B树(最多2键) [30,40]插50溢出 vs 408 3阶B+树(最多3键,最少2键) [20,30,40]插50溢出
+                btBadge.textContent = '3阶B树(满2溢): 40抽走上提';
+                bpBadge.textContent = '3阶B+树(满3溢): 最大值复制上提';
 
                 // B树：40抽走上提，底层只剩 [30] 和 [50]
                 btHtml += `<line x1="162" y1="30" x2="115" y2="68" stroke="#059669" stroke-width="1.8" />`;
@@ -856,17 +856,17 @@
                 btHtml += svgNodeBox(115, 74, [30], { cellW: 34, h: 20, stroke: '#059669', hasDataDot: true });
                 btHtml += svgNodeBox(235, 74, [50], { cellW: 34, h: 20, stroke: '#059669', hasDataDot: true });
 
-                // B+树：40复制一份上提当路标，底层右叶子依然保留 [40, 50]！
-                bpHtml += `<line x1="162" y1="30" x2="110" y2="68" stroke="#2563eb" stroke-width="1.8" />`;
-                bpHtml += `<line x1="188" y1="30" x2="240" y2="68" stroke="#2563eb" stroke-width="1.8" />`;
-                bpHtml += svgNodeBox(175, 22, [40], { cellW: 34, h: 20, stroke: '#2563eb', hlIdxs: [0], hlFill: '#dbeafe', hlStroke: '#2563eb' });
-                bpHtml += `<text x="246" y="25" font-size="8" font-weight="900" fill="#1d4ed8">40复制路标</text>`;
-                bpHtml += svgNodeBox(110, 74, [30], { cellW: 30, h: 20, stroke: '#059669', hasDataDot: true });
-                bpHtml += svgNodeBox(240, 74, [40, 50], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [0], hlFill: '#fef3c7', hlStroke: '#d97706', hasDataDot: true });
-                bpHtml += `<line x1="127" y1="74" x2="206" y2="74" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-bp-green)" />`;
-                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.5" font-weight="900" fill="#b45309">✨ 右叶子依然留着 [40] 留影分身，保证底层链表 [30]→[40,50] 完整！</text>`;
+                // B+树（408 3阶：最多3键、最少⌈3/2⌉=2键）：[20, 30, 40]插入50溢出→裂成[20, 30]和[40, 50]，父节点存入最大值路标[30, 50]！
+                bpHtml += `<line x1="159" y1="32" x2="108" y2="68" stroke="#2563eb" stroke-width="1.8" />`;
+                bpHtml += `<line x1="191" y1="32" x2="242" y2="68" stroke="#2563eb" stroke-width="1.8" />`;
+                bpHtml += svgNodeBox(175, 22, [30, 50], { cellW: 32, h: 20, stroke: '#2563eb', hlIdxs: [0, 1], hlFill: '#dbeafe', hlStroke: '#2563eb' });
+                bpHtml += `<text x="216" y="25" font-size="8" font-weight="900" fill="#1d4ed8">30、50复制路标</text>`;
+                bpHtml += svgNodeBox(108, 74, [20, 30], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [1], hlFill: '#fef3c7', hlStroke: '#d97706', hasDataDot: true });
+                bpHtml += svgNodeBox(242, 74, [40, 50], { cellW: 30, h: 20, stroke: '#059669', hlIdxs: [1], hlFill: '#fef3c7', hlStroke: '#d97706', hasDataDot: true });
+                bpHtml += `<line x1="140" y1="74" x2="208" y2="74" stroke="#059669" stroke-width="2.2" marker-end="url(#arr-bp-green)" />`;
+                bpHtml += `<text x="175" y="98" text-anchor="middle" font-size="8.2" font-weight="900" fill="#b45309">✨ [20,30,40]插50溢出→裂成[20,30]→[40,50]，最大值30/50留影上提！</text>`;
 
-                setExplain('bg-amber-50/75 border-amber-200', 'text-amber-900', '同屏对比 4/4', '④ 满3分裂对比：B树“抽走”，B+树叶子“复制留影分身”', '因为 B+ 树所有真实数据都在最底层叶子链表上，如果把 40 抽走，一楼超市货架就少了一件货！所以必须<strong>复制一份上提当指示牌</strong>。');
+                setExplain('bg-amber-50/75 border-amber-200', 'text-amber-900', '同屏对比 4/4', '④ 满溢分裂对比：B树“抽走”，B+树叶子“复制留影分身”', '3 阶 B 树最多 2 键，插满 3 键时中间 40 <strong>直接抽走</strong>；408 规范的 3 阶 B+ 树最多 3 键、最少 2 键，[20,30,40] 插入 50 溢出后裂成 [20,30] 和 [40,50]，各自最大值 30、50 <strong>复制一份上提当路标</strong>，本体仍留在叶子链表！');
             }
 
             btLayer.innerHTML = btHtml;

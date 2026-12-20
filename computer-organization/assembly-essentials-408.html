@@ -324,7 +324,7 @@
                         title: "408 真题大题核心：完整函数栈帧（Stack Frame）内存布局",
                         plain: "一张图看穿 408 汇编大题的所有偏移量规律：以当前函数的 <code>EBP</code> 为分界线，<b>往高地址走（+4, +8, +12）</b>依次是“返回地址、第1个参数、第2个参数”；<b>往低地址走（-4, -8）</b>是当前函数自己的“局部变量”！",
                         pro: [
-                            "• <b>函数序言（Prologue）固定三件套：</b><code>pushl %ebp</code>（保存旧 EBP） $\rightarrow$ <code>movl %esp, %ebp</code>（建立新栈帧基址） $\rightarrow$ <code>subl $16, %esp</code>（为局部变量分配空间）。",
+                            "• <b>函数序言（Prologue）固定三件套：</b><code>pushl %ebp</code>（保存旧 EBP） → <code>movl %esp, %ebp</code>（建立新栈帧基址） → <code>subl $16, %esp</code>（为局部变量分配空间）。",
                             "• <b>408 真题参数与局部变量地址铁律（32位）：</b><br>  ① <code>(%ebp)</code>：保存的调用者旧 <code>EBP</code>；<br>  ② <code>4(%ebp)</code>：<b>返回地址</b>（<code>call</code> 指令压入）；<br>  ③ <code>8(%ebp)</code>：第 1 个函数参数；<code>12(%ebp)</code>：第 2 个参数（参数从右向左压栈）；<br>  ④ <code>-4(%ebp)</code>、<code>-8(%ebp)</code>：当前函数的局部变量。"
                         ],
                         formula: "记忆标尺：4(%ebp)=返回地址 | 8(%ebp)=参数1 | 12(%ebp)=参数2 | -4(%ebp)=局部变量"
@@ -759,26 +759,27 @@
 
                     <!-- 条件跳转对照表格 -->
                     <rect x="12" y="92" width="336" height="182" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6" />
-                    <text x="30" y="114" font-size="10.5" font-weight="700" fill="#475569">跳转指令</text>
-                    <text x="120" y="114" font-size="10.5" font-weight="700" fill="#475569">数据类型</text>
-                    <text x="235" y="114" font-size="10.5" font-weight="700" fill="#475569">跳转成立条件 (EAX vs EBX)</text>
+                    <text x="26" y="114" font-size="10.5" font-weight="700" fill="#475569">跳转指令</text>
+                    <text x="102" y="114" font-size="10.5" font-weight="700" fill="#475569">数据类型</text>
+                    <text x="168" y="114" font-size="10.5" font-weight="700" fill="#475569">跳转成立条件 (EAX vs EBX)</text>
                     <line x1="12" y1="122" x2="348" y2="122" stroke="#E2E8F0" />
 
-                    <text x="30" y="146" font-size="11.5" font-weight="700" fill="#2563EB" class="mono">je / jz</text>
-                    <text x="120" y="146" font-size="10.5" font-weight="600" fill="#334155">通用</text>
-                    <text x="235" y="146" font-size="10.5" font-weight="700" fill="#0F172A">EAX == EBX (ZF = 1)</text>
+                    <text x="26" y="146" font-size="11.5" font-weight="700" fill="#2563EB" class="mono">je / jz</text>
+                    <text x="102" y="146" font-size="10.5" font-weight="600" fill="#334155">通用</text>
+                    <text x="168" y="146" font-size="10.5" font-weight="700" fill="#0F172A">EAX == EBX (ZF = 1)</text>
 
-                    <text x="30" y="178" font-size="11.5" font-weight="700" fill="#7C3AED" class="mono">jg / jge</text>
-                    <text x="120" y="178" font-size="10.5" font-weight="700" fill="#7C3AED">有符号数</text>
-                    <text x="235" y="178" font-size="10.5" font-weight="700" fill="#0F172A">EAX &gt; / ≥ EBX (看 SF,OF,ZF)</text>
+                    <text x="26" y="178" font-size="11.5" font-weight="700" fill="#7C3AED" class="mono">jg / jge</text>
+                    <text x="102" y="178" font-size="10.5" font-weight="700" fill="#7C3AED">有符号数</text>
+                    <text x="168" y="178" font-size="10.5" font-weight="700" fill="#0F172A">EAX &gt; / ≥ EBX (看 SF,OF,ZF)</text>
 
-                    <text x="30" y="210" font-size="11.5" font-weight="700" fill="#7C3AED" class="mono">jl / jle</text>
-                    <text x="120" y="210" font-size="10.5" font-weight="700" fill="#7C3AED">有符号数</text>
-                    <text x="235" y="210" font-size="10.5" font-weight="700" fill="#0F172A">EAX &lt; / ≤ EBX (SF ≠ OF)</text>
+                    <text x="26" y="212" font-size="11.5" font-weight="700" fill="#7C3AED" class="mono">jl / jle</text>
+                    <text x="102" y="212" font-size="10.5" font-weight="700" fill="#7C3AED">有符号数</text>
+                    <text x="168" y="205" font-size="9.5" font-weight="700" fill="#0F172A">jl: EAX &lt; EBX (SF ≠ OF)</text>
+                    <text x="168" y="220" font-size="9.5" font-weight="700" fill="#0F172A">jle: EAX ≤ EBX (ZF=1 或 SF≠OF)</text>
 
-                    <text x="30" y="242" font-size="11.5" font-weight="700" fill="#059669" class="mono">ja / jb</text>
-                    <text x="120" y="242" font-size="10.5" font-weight="700" fill="#059669">无符号数</text>
-                    <text x="235" y="242" font-size="10.5" font-weight="700" fill="#0F172A">EAX &gt; / &lt; EBX (看 CF,ZF)</text>
+                    <text x="26" y="246" font-size="11.5" font-weight="700" fill="#059669" class="mono">ja / jb</text>
+                    <text x="102" y="246" font-size="10.5" font-weight="700" fill="#059669">无符号数</text>
+                    <text x="168" y="246" font-size="10.5" font-weight="700" fill="#0F172A">EAX &gt; / &lt; EBX (看 CF,ZF)</text>
                 `;
             }
         }

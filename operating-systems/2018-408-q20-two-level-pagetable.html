@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>2018统考真题第20题破题交互演示</title>
+    <title>2018年408统考真题第45题破题交互演示（王道第3章习题）</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <style>
@@ -78,7 +78,7 @@
     <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-3 pt-2.5 pb-2">
         <div class="max-w-md mx-auto flex flex-col gap-2">
             <div class="flex items-center justify-between px-0.5">
-                <h1 class="text-sm font-bold text-slate-900 tracking-tight">2018统考真题第20题图解</h1>
+                <h1 class="text-sm font-bold text-slate-900 tracking-tight">2018年408统考真题第45题图解</h1>
                 <div class="flex items-center gap-1.5">
                     <span id="top-badge" class="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 mono">
                         全局框图
@@ -397,7 +397,7 @@
                 steps: [
                     { caption: "画出[10位 | 10位 | 12位]三个二进制位宽卡槽", badge: "准备卡槽", dot: "bg-slate-500", btn: "bg-blue-600" },
                     { caption: "将6、6、8转为对应位宽的二进制并补齐前导0", badge: "展开二进制", dot: "bg-blue-600", btn: "bg-blue-600" },
-                    { caption: "从右往左每4位切一刀，注意第2、3组跨格拼接", badge: "每4位切刀", dot: "bg-rose-600", btn: "bg-rose-600" },
+                    { caption: "从右往左每4位切一刀，注意第3组跨页目录与页号边界", badge: "每4位切刀", dot: "bg-rose-600", btn: "bg-rose-600" },
                     { caption: "每4位转1位十六进制，拼出答案 0180 6008H", badge: "0180 6008H", dot: "bg-emerald-600", btn: "bg-emerald-600" }
                 ]
             },
@@ -534,7 +534,7 @@
             // 8组 4-bit 数据
             const nibbles = [
                 { bits: '0000', hex: '0', cross: false },
-                { bits: '0001', hex: '1', cross: true },  // 跨页目录号与页号边界
+                { bits: '0001', hex: '1', cross: false }, // 全部位于页目录号内（第4-7位）
                 { bits: '1000', hex: '8', cross: true },  // 跨页目录号与页号边界
                 { bits: '0000', hex: '0', cross: false },
                 { bits: '0110', hex: '6', cross: false },

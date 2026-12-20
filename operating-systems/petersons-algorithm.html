@@ -376,8 +376,8 @@ const scenes = [
     },
     {
       title: '步骤 6 ｜ P₁ 检查条件，原地忙等（自旋）',
-      badge: 'P₁忙等阻塞',
-      text: 'P₁ 执行 while(flag[0] && turn==0)：此时 flag[0] 为 true 且 turn 确实为 0，条件成立，P₁ 礼貌地卡在 while 循环里原地等待！',
+      badge: 'P₁忙等自旋（不满足让权等待）',
+      text: 'P₁ 执行 while(flag[0] && turn==0)：此时 flag[0] 为 true 且 turn 确实为 0，条件成立，P₁ 卡在 while 循环里原地忙等自旋（并未放弃 CPU 进入阻塞态，因此不满足“让权等待”）。',
       f0: true, f1: true, turn: 0, turnDesc: 'turn==0，P₁须等待', changed: [],
       csClass: '', csText: '空闲（P₁在门外自旋等待）',
       p0Line: 1, p0Spin: false, p0State: '准备检查',
